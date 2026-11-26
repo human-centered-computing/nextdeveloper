@@ -1,0 +1,3 @@
+# Contribution evidence
+
+NextDeveloper captures evidence for the planned NextContribution service. Record human ideas, design, review, debugging, code, research, testing, documentation, translation, mentorship, maintenance and verified outcome contributions, distinguishing AI assistance and upload identity. Use stable project/task/revision IDs, actor, role, source, evidence and validation status. Human contributors may inspect, correct and contest records; no surveillance, automated ranking or consequential decisions from commit counts. NextResult evaluates actual human benefit separately. Evidence may be private; do not publish personal data automatically.
