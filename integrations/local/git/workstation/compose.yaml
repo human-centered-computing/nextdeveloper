@@ -1,0 +1,26 @@
+# Template only. Preload reviewed, digest-pinned images before starting.
+name: hcc-local-git-workstation
+services:
+  forgejo:
+    image: "${FORGEJO_IMAGE:?Set an approved Forgejo image with immutable digest}"
+    pull_policy: never
+    restart: unless-stopped
+    environment:
+      USER_UID: "${FORGEJO_UID:-1000}"
+      USER_GID: "${FORGEJO_GID:-1000}"
+      FORGEJO__database__DB_TYPE: sqlite3
+      FORGEJO__server__ROOT_URL: "http://127.0.0.1:3000/"
+      FORGEJO__server__DISABLE_SSH: "true"
+      FORGEJO__service__DISABLE_REGISTRATION: "true"
+      FORGEJO__service__REQUIRE_SIGNIN_VIEW: "true"
+      FORGEJO__service__ENABLE_REVERSE_PROXY_AUTHENTICATION: "false"
+      FORGEJO__service__ENABLE_REVERSE_PROXY_AUTHENTICATION_API: "false"
+      FORGEJO__repository__FORCE_PRIVATE: "true"
+      FORGEJO__security__REVERSE_PROXY_TRUSTED_PROXIES: "127.0.0.0/8,::1/128"
+      FORGEJO__actions__ENABLED: "false"
+    ports:
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - forgejo_data:/data
+volumes:
+  forgejo_data:
