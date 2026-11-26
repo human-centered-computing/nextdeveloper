@@ -13,3 +13,7 @@ build/
 .vscode/
 *.iml
 .DS_Store
+
+# Local portable-check caches
+__pycache__/
+*.py[cod]
