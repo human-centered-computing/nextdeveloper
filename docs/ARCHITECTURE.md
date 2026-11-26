@@ -12,7 +12,7 @@ Status: design only. No deployment or runtime claim.
 | ai-providers | Provider contract, capability registry and adapters |
 | workflows | Durable state transitions and acceptance gates |
 | integrations | GitHub first, local backend and future NextLife adapters |
-| contribution | Evidence capture for NextContribution (no competing ledger) |
+| contribution | Evidence capture and receipts for NextContribution, which owns its internal blockchain component (no competing ledger) |
 | design | Product-specific UX/UI briefs and evaluation |
 | security | Isolation, access, classification, secret handling |
 | quality | Independent tests and review evidence |
@@ -24,11 +24,11 @@ Begin with modular Java/Spring Boot rather than deploying many microservices. Us
 
 ## Task contract
 
-A task has stable task/project IDs, source revision, actor type (human/AI/hybrid), role, allowed tools and permissions, scope, source evidence, data classification, acceptance criteria, cost/time limits and state. Results record artifact/revision IDs, test outputs, limitations, reviewer identity and approval. No approvals are inherited after revision changes. Audit evidence is tamper-aware, access-controlled and minimizes personal data.
+A task has stable task/project IDs, source revision, actor type (human/AI/hybrid), role, allowed tools and permissions, scope, source evidence, data classification, acceptance criteria, cost/time limits and state. Results record artifact/revision IDs, test outputs, limitations, reviewer identity and approval. No approvals are inherited after revision changes. Audit evidence is tamper-aware, access-controlled and minimizes personal data. See the proposed [task and authorization contract](../core/TASK-ROLE-CONTRACT.md).
 
 ## Integration boundaries
 
-Initially Projects/Issues, Git and PRs, Actions and local executable tests are the working infrastructure. Define domain IDs and adapter contracts independent of GitHub IDs. Integrate NextProject, NextCode, NextAI, NextContribution and NextAudit as they mature; use NextResult for actual human impact. No runtime dependency on factory services for the products themselves.
+Initially Projects/Issues, Git and PRs, Actions and local executable tests are the working infrastructure. Define domain IDs and adapter contracts independent of GitHub IDs. Integrate NextProject, NextCode, NextAI, NextContribution and NextAudit as they mature; use NextResult for actual human impact. No runtime dependency on factory services for the products themselves. NextContribution alone owns verified attribution and its blockchain integrity layer; NextDeveloper only exchanges evidence and receipts. See the [integration proposal](../contribution/BLOCKCHAIN.md).
 
 ## Provider adapters
 
