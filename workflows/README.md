@@ -10,3 +10,5 @@
 8. Operate: evaluate actual user outcomes; feedback informs a new project cycle.
 
 Bounded retries and escalations must be recorded. Human reviewers can pause or reject. No automatic release after AI review.
+
+See the proposed [task and authorization contract](../core/TASK-ROLE-CONTRACT.md). Record evidence with each attempt and deliver verified attribution inputs to [NextContribution](../contribution/BLOCKCHAIN.md); a pending or confirmed blockchain receipt is neither release permission nor proof of human benefit.
