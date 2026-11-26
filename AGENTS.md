@@ -1,0 +1,3 @@
+# NextDeveloper working rules
+
+Read [HCC policies](https://github.com/human-centered-computing/.github/blob/main/POLICIES.md) and repository architecture, role and security documents before changing code. Treat this file as instructions, not a technical security boundary. Do not bypass access controls or review, approve your own output, change the scope without human decision, or deploy without human authorization. Never transmit restricted inputs or secrets to unauthorized providers. Work only on the assigned revision and task. Report actual tests, risks, provenance, attribution and limitations. Product repositories are independent. Documentation scaffolds must not be represented as implemented capabilities.

@@ -1,0 +1,15 @@
+# Local configuration and credentials
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.jks
+# Build and editor output
+target/
+build/
+.idea/
+.vscode/
+*.iml
+.DS_Store
