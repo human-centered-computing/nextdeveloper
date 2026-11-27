@@ -1,7 +1,7 @@
 # Delivery workflows
 
 1. Intake: authorized project, requirements, human-benefit hypothesis, acceptance criteria.
-2. Analysis: Analyst reads and updates the project's NextRoadmap folder; HCTA identifies human needs and transformation objectives, consults affected stakeholders where authorized, and defines measurable benefit/harms. Review alternatives, constraints, risks and scope.
+2. Analysis: Analyst reads and updates the project's NextRoadmap folder; HCTA identifies human needs and transformation objectives in [Next Human-Centered Transformation Architect](https://github.com/human-centered-computing/nexthumancenteredtransformationarchitect), consults affected stakeholders where authorized, defines measurable benefit/harms, and provides reviewed findings and exact revisions to the Analyst for the canonical NextRoadmap analysis. Review alternatives, constraints, risks and scope.
 3. Design: original UX/UI in NextDesign and technical decisions/contracts in NextArchitecture, human approval where material.
 4. Implementation: native or upstream-adaptation track informed by NextOpenSource evaluations; isolated, scoped execution in product repositories.
 5. Verification: Test and Security specialists submit exact-revision functional, regression, performance, accessibility and security evidence in the independent NextSecurity workspace; product test code stays with the product. NextAudit independently reviews evidence, including license and design checks as applicable.
