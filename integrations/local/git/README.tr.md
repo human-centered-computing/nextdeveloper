@@ -1,5 +1,7 @@
 # NextDeveloper — Yerel Git altyapısı
 
+[English](README.md) · [Türkçe](README.tr.md) · [Deutsch](README.de.md) · [العربية](README.ar.md)
+
 **Durum:** Docker tabanlı kurulum şablonları; henüz kurulum yapılmadı, çalıştırılmadı veya güvenlik doğrulaması tamamlanmadı.
 
 ## İki çalışma modeli

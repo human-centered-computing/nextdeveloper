@@ -1,0 +1,34 @@
+# الأدوار وأنماط الفاعلين
+
+[English](README.md) · [Türkçe](README.tr.md) · [Deutsch](README.de.md) · [العربية](README.ar.md)
+
+> هذه خلاصة مترجمة قيد المراجعة وليست ترجمة كاملة. يرجع إلى [المصدر الإنجليزي](README.md) للتفاصيل ومعايير القبول.
+
+الدور مسؤولية والفاعل بشري أو آلي أو هجين؛ يبقى إنسان مسؤول. افصل نطاقات واعتمادات المؤلف والمدقق والناشر. تدقيق الذكاء الاصطناعي دليل لا بديل للمراجعة البشرية المؤهلة اللازمة؛ عند غيابها يوقف الإصدار. لكل متخصص مساحة مستقلة وتبقى الشفرة والاختبارات في المنتج. NextOpenSource المنشأ والتقييم، NextDevOps التشغيل، NextRoadmap التحليل، HCTA التحول، NextArchitecture التقنية، NextDesign تجربة أصيلة، NextSecurity الاختبار والأمن، NextAudit مراجعة مستقلة. لا تكامل تشغيلي أو صلاحيات جديدة.
+
+| الدور | مساحة العمل الأساسية | المسؤولية | الوصف التفصيلي |
+|---|---|---|---|
+| Orchestrator | [NextDeveloper](https://github.com/human-centered-computing/nextdeveloper) | إسناد المهام والتنسيق والتصعيد | ينسق دورة التسليم كاملة؛ يقرأ النطاق المعتمد ويسند العمل إلى متخصص بشري أو آلي أو هجين، ويدير التبعيات والتسليمات ويصعّد المسائل المفتوحة ومتطلبات الموافقة. يربط الإصدارات الدقيقة ولا يوسع صلاحياته أو يعتمد عمله أو يتجاوز القرار البشري. |
+| Analyst | [NextRoadmap](https://github.com/human-centered-computing/nextroadmap) | التحليل والتخطيط المرجعيان | يدرس الوضع والاحتياجات البشرية والمتطلبات والفجوات والبدائل وفرص إعادة استخدام المصدر المفتوح والمخاطر والتبعيات ومعايير القبول قبل التنفيذ. يحدث مجلد المشروع في NextRoadmap ويربط الأدلة المراجعة ويقدم تغييرات محددة للمراجعة. التحليل وحده لا يفوض التطوير. |
+| Human-Centered Transformation Architect | [Next Human-Centered Transformation Architect](https://github.com/human-centered-computing/nexthumancenteredtransformationarchitect) | الاحتياجات البشرية والتحول التشاركي والحقوق ومعايير النتائج | يحدد الاحتياجات الجذرية للأفراد والمجتمع ويقارن البدائل الاجتماعية والتنظيمية والإجرائية والتقنية بما فيها عدم التغيير، ويحمي المشاركة والحقوق والشمول والاستقلالية. يسجل خط الأساس والأهداف ومؤشرات المنفعة والضرر في مجلد المشروع المخصص، ويربط النتائج المراجعة بـ NextRoadmap وينسق التحقق مع NextResult وNextAudit. لا يحل محل المعماري التقني أو الموافقة البشرية. |
+| Architect | [NextArchitecture](https://github.com/human-centered-computing/nextarchitecture) | قرارات البنية التقنية والعقود والحدود | يترجم المتطلبات المراجعة وأهداف المنفعة البشرية إلى حدود النطاقات والخدمات وملكية البيانات وعقود API والأحداث والتبعيات والأداء والمرونة وقابلية الصيانة. يوثق البدائل والمفاضلات في ADRs داخل NextArchitecture ويعرضها للمراجعة قبل التنفيذ. |
+| UX/UI designer | [NextDesign](https://github.com/human-centered-computing/nextdesign) | تصميم أصيل للمنتج وإتاحة الاستخدام | يدرس احتياجات المستخدمين ومهامهم المصرح بها ويصمم رحلات الاستخدام وبنية المعلومات والتفاعل والهوية المرئية والنماذج الأولية. يحدد معايير الإتاحة وسهولة الاستخدام والتنقل بلوحة المفاتيح والتوطين في NextDesign ويقيم البدائل مع المستخدمين ضمن التفويض ويحصل على موافقة بشرية قبل التنفيذ. لا ينسخ واجهات مملوكة. |
+| Developer | [NextDeveloper](https://github.com/human-centered-computing/nextdeveloper) · [NextCode](https://github.com/human-centered-computing/nextroadmap/tree/main/NextCode) | تنسيق التسليم؛ المصدر في مستودعات المنتجات | ينفذ المتطلبات المعتمدة وقرارات التقنية والتصميم المراجعة كتغييرات محددة في الشفرة والاختبارات والتوثيق في مستودع المنتج المستقل. يستخدم التطوير الأصلي أو التكييف المحافظ على المصدر الأصلي ويوثق التغييرات والحدود والتحقق القابل لإعادة الإنتاج ويقدم طلبات دمج للمراجعة المستقلة. لا يعتمد عمله أو يصدره ذاتياً. |
+| Open-source specialist | [NextOpenSource](https://github.com/human-centered-computing/nextopensource) | اختيار Core والمصدر الأصلي وأدلة الترخيص والتكييف | يبحث بدائل Core والمشاريع الأصلية قبل اقتراح التطوير الذاتي، ويسجل الإصدارات الدقيقة والتراخيص والإشعارات والمنشأ والصيانة والتبعيات والمخاطر وحدود التكييف وخطة التحديث في NextOpenSource. يصون النسب والتاريخ ويميز التوطين وقيمة المنتج الأصلية ويعرض التوصية للمراجعة. |
+| Test specialist | [NextSecurity](https://github.com/human-centered-computing/nextsecurity) | أدلة الاختبار والجودة المستقلة | يخطط وينفذ اختبارات وظيفية وتكاملية وانحدارية وأداء وإتاحة مستقلة ومصرحاً بها حسب معايير القبول المراجعة. يسجل إصدارات القطع المختبرة والأساليب القابلة للإعادة والنتائج والإخفاقات والحدود وإعادة الاختبار في NextSecurity؛ تبقى الاختبارات التنفيذية مع المنتج. القبول مستقل عن المؤلف. |
+| Security specialist | [NextSecurity](https://github.com/human-centered-computing/nextsecurity) | نمذجة التهديدات وأدلة الأمن والمعالجة | يحدد التهديدات والثغرات ومخاطر الخصوصية والوصول وسلسلة التوريد ضمن نطاق صريح. يوثق نماذج التهديد والفحوص المسموح بها والنتائج المنقحة وأولويات الإصلاح وإعادة اختبار الإصدار الدقيق في NextSecurity؛ الأدلة الحساسة في قنوات مقيدة معتمدة. لا وصول إنتاجي افتراضي ولا صلاحية إصدار. |
+| Auditor | [NextAudit](https://github.com/human-centered-computing/nextroadmap/tree/main/NextAudit) | مراجعة مستقلة للأدلة دون اعتماد ذاتي | يفحص استقلالياً أدلة الإصدار حسب المتطلبات ومبادئ التركيز على الإنسان والجودة والأمن والترخيص والحوكمة. يسجل النتائج وتعارض المصالح والحدود والخلاصة في NextAudit عند التكامل ويطلب التصحيحات أو التصعيد. لا يغير المخرجات المراجعة ولا يدقق عمله ولا يحل محل الموافقة البشرية. |
+| DevOps | [NextDevOps](https://github.com/human-centered-computing/nextdevops) | البناء وجاهزية الإصدار والتراجع واستمرارية التشغيل | يعد بناء قابلاً للإعادة ومنشأ القطع ومتطلبات البيئة وخطط التسليم والتراجع والمراقبة والنسخ الاحتياطي والاستعادة وأدلة الاستمرارية. يدير سجلات المشروع في NextDevOps وينسق التحقق المصرح به مع NextSecurity وNextAudit وNextMonitor وNextLog. النشر الإنتاجي والأسرار والإصدار تحتاج تفويضاً بشرياً مستقلاً. |
+| Human approver | [NextApproval](https://github.com/human-centered-computing/nextroadmap/tree/main/NextApproval) | قرار بشري مصرح به حصراً؛ مراجعة مستقلة لازمة | يراجع إنسان مسؤول ومخول النطاق والمخاطر والأدلة المستقلة والمسائل المفتوحة وإصدار القطعة الدقيق ويوافق أو يرفض أو يؤجل أو يطلب التصحيح. يسجل القرار وأسبابه عبر عملية الموافقة (NextApproval عند التكامل). الإصدار المتغير يتطلب مراجعة جديدة؛ الذكاء الاصطناعي لا يحل محله. |
+
+[NextDeveloper](../README.md)
+
+## روابط المصدر
+
+- [Next Human-Centered Transformation Architect](https://github.com/human-centered-computing/nexthumancenteredtransformationarchitect)
+- [NextRoadmap](https://github.com/human-centered-computing/nextroadmap)
+- [Workspace](https://github.com/human-centered-computing/nextarchitecture)
+- [Workspace](https://github.com/human-centered-computing/nextdesign)
+- [Workspace](https://github.com/human-centered-computing/nextopensource)
+- [Workspace](https://github.com/human-centered-computing/nextdevops)
+- [root role-to-workspace table](../README.md#roles-and-workspaces)
