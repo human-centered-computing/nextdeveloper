@@ -28,7 +28,7 @@ A task has stable task/project IDs, source revision, actor type (human/AI/hybrid
 
 ## Integration boundaries
 
-Initially Projects/Issues, Git and PRs, Actions and local executable tests are the working infrastructure. Define domain IDs and adapter contracts independent of GitHub IDs. Integrate NextProject, NextCode, NextAI, NextContribution and NextAudit as they mature; use NextResult for actual human impact. No runtime dependency on factory services for the products themselves. NextContribution alone owns verified attribution and its blockchain integrity layer; NextDeveloper only exchanges evidence and receipts. See the [integration proposal](../contribution/BLOCKCHAIN.md).
+Initially Projects/Issues, Git and PRs, Actions and local executable tests are the working infrastructure. Define domain IDs and adapter contracts independent of GitHub IDs. Integrate NextProject, NextCode, NextAI, NextContribution and NextAudit as they mature; use NextResult for actual human impact. NextRoadmap owns canonical analysis records; NextSecurity is proposed as the independent test/security evidence workspace. NextDeveloper assigns specialist tasks and links exact revisions, not duplicate records. HCTA connects human needs and transformation objectives with the approved analysis, without replacing the technical Architect or independent outcome verification. No runtime dependency on factory services for the products themselves. NextContribution alone owns verified attribution and its blockchain integrity layer; NextDeveloper only exchanges evidence and receipts. See the [integration proposal](../contribution/BLOCKCHAIN.md).
 
 ## Provider adapters
 
