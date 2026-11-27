@@ -1,8 +1,8 @@
 # NextDeveloper
 
-**Human-centered software factory — human and AI collaboration, independent verification, open-source delivery.**
+[English](README.md) · [Türkçe](README.tr.md) · [Deutsch](README.de.md) · [العربية](README.ar.md)
 
-[English](README.md) · [Türkçe](README.tr.md)
+**Human-centered software factory — human and AI collaboration, independent verification, open-source delivery.**
 
 NextDeveloper is an independent Human-Centered Computing project. It coordinates software delivery; it does not own other products' code repositories or runtime. Every product has its own repository, maintainer, release cycle and license.
 
