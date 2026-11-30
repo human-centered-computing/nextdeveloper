@@ -1,5 +1,7 @@
 # NextDeveloper Local Git — distributed development templates
 
+[English](README.md) · [Türkçe](README.tr.md) · [Deutsch](README.de.md) · [العربية](README.ar.md)
+
 Status: **proposed templates, not an installed or security-certified service**. Docker is the target runtime. No deployment, credentials, new public endpoint, or GitHub access change is authorized by this document.
 
 ## Two independent installation profiles

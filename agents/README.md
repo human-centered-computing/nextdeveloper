@@ -1,5 +1,7 @@
 # Roles and actor modes
 
+[English](README.md) · [Türkçe](README.tr.md) · [Deutsch](README.de.md) · [العربية](README.ar.md)
+
 A role is a responsibility; the actor may be human, AI, or hybrid. A human maintainer remains accountable. Assign separate scopes and credentials to authors, auditors and deployment actors.
 
 | Role | Output | Constraint |
