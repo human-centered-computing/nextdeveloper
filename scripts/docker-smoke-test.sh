@@ -221,4 +221,74 @@ CODE=$(curl -s -o /dev/null -w "%{http_code}" -X POST "${BASE_URL}/api/v1/tasks/
   -d "{\"eventId\":\"evt-del-v1-${TASK_ID}\",\"revisionId\":\"rev-v1\",\"deliveryNote\":\"Simulated delivery after restart recovery\"}")
 assert_status "200" "$CODE" "Simulated delivery after container restart"
 
-echo "ALL DOCKER SMOKE TESTS PASSED (taskId=${TASK_ID})."
+echo "==> 9. Verify 12 canonical roles catalog and autonomous pipeline (isolated Git workspace + bounded correction loop)"
+ROLES_JSON=$(curl -fsS "${BASE_URL}/api/v1/roles")
+echo "$ROLES_JSON" | jq -e 'length == 12' >/dev/null
+echo "PASS [12 Roles]: /api/v1/roles returned all 12 canonical NextDeveloper roles."
+
+AUTO_TASK_ID="task-docker-auto-$(date +%s)"
+AUTO_PROPOSE=$(cat <<JSON
+{
+  "eventId": "evt-prop-${AUTO_TASK_ID}",
+  "taskId": "${AUTO_TASK_ID}",
+  "requestId": "req-${AUTO_TASK_ID}",
+  "projectId": "proj-nextcode-synthetic",
+  "repositoryRef": "human-centered-computing/nextcode-synthetic",
+  "sourceRevision": "2222222222222222222222222222222222222222",
+  "title": "Autonomous factory pipeline smoke feature",
+  "naturalLanguageNeed": "Generate an isolated Git patch, run real executable tests, self-correct on initial failure, and stop at INDEPENDENT_REVIEW for human approval",
+  "purpose": "Verify isolated Git workspace worker and bounded correction loop inside hardened Docker container",
+  "benefitHypothesis": "Faster verified draft preparation with mandatory human approval gate",
+  "acceptanceCriteria": "Executable test suite passes, exact-commit security scan has 0 findings, and task stops at INDEPENDENT_REVIEW",
+  "acceptanceCriteriaVersion": "ac-v1",
+  "dataClassification": "INTERNAL",
+  "approvedScope": "Isolated temporary Git sandbox inside container /tmp",
+  "budgetLimitUsd": 4.00,
+  "timeLimitMinutes": 30,
+  "accountableHumanId": "human-maintainer-1",
+  "requiredRole": "DEVELOPER",
+  "securityPolicyRevision": "policy-rev-2026-12-01",
+  "requiredChecks": ["AUTOMATED_TESTS", "SECURITY_CHECK"],
+  "humanApprovalRequired": true
+}
+JSON
+)
+
+CODE=$(curl -s -o /dev/null -w "%{http_code}" -X POST "${BASE_URL}/api/v1/tasks" \
+  -H "Content-Type: application/json" \
+  -H "X-ND-Actor-Id: orch-human-1" \
+  -H "X-ND-Actor-Token: pilot-orch-token-01" \
+  -d "$AUTO_PROPOSE")
+assert_status "201" "$CODE" "Propose autonomous pipeline task"
+
+CODE=$(curl -s -o /dev/null -w "%{http_code}" -X POST "${BASE_URL}/api/v1/tasks/${AUTO_TASK_ID}/scope" \
+  -H "Content-Type: application/json" \
+  -H "X-ND-Actor-Id: human-maintainer-1" \
+  -H "X-ND-Actor-Token: pilot-maint-token-01" \
+  -d "{\"eventId\":\"evt-scope-${AUTO_TASK_ID}\",\"rationale\":\"Human maintainer approved autonomous pipeline scope\"}")
+assert_status "200" "$CODE" "Approve autonomous pipeline scope"
+
+RUN_JSON=$(curl -fsS -X POST "${BASE_URL}/api/v1/tasks/${AUTO_TASK_ID}/run-pipeline" \
+  -H "Content-Type: application/json" \
+  -H "X-ND-Actor-Id: human-maintainer-1" \
+  -H "X-ND-Actor-Token: pilot-maint-token-01" \
+  -d '{"producerProviderId":"mock-codex","reviewerProviderId":"mock-gemini","maxRounds":3,"simulateInitialTestFailure":true}')
+
+echo "$RUN_JSON" | jq -e '
+  .status == "READY_FOR_HUMAN_APPROVAL" and
+  .roundsExecuted == 2 and
+  (.unifiedDiff | length) > 20 and
+  (.testOutput | contains("ALL FEATURE ACCEPTANCE CHECKS PASSED")) and
+  (.securityScanJson | contains("\"passed\"")) and
+  (.finalCommitSha | length) == 40
+' >/dev/null
+echo "PASS [Autonomous Pipeline]: Bounded 2-round self-correction produced verified Git commit, unified diff, passing executable tests, and halted at INDEPENDENT_REVIEW."
+
+AUTO_INSPECT=$(curl -fsS "${BASE_URL}/api/v1/tasks/${AUTO_TASK_ID}" \
+  -H "X-ND-Actor-Id: human-maintainer-1" \
+  -H "X-ND-Actor-Token: pilot-maint-token-01")
+echo "$AUTO_INSPECT" | jq -e '.task.state == "INDEPENDENT_REVIEW" and (.pipelineRuns | length) == 1' >/dev/null
+echo "PASS [Human Gate Enforced]: Autonomous pipeline persisted run record and stopped cleanly at INDEPENDENT_REVIEW."
+
+echo "ALL DOCKER SMOKE TESTS PASSED (taskId=${TASK_ID}, autoTaskId=${AUTO_TASK_ID})."
+

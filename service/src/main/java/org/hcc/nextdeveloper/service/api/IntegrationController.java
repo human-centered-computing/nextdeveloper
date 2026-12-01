@@ -94,6 +94,24 @@ public class IntegrationController {
         return authService.listActiveActors();
     }
 
+    @GetMapping("/api/v1/roles")
+    public List<Map<String, Object>> listCanonicalRoles() {
+        return List.of(
+                Map.of("role", "ORCHESTRATOR", "workspace", "NextDeveloper", "humanOnly", false, "responsibility", "Task assignment, coordination, bounded retries and escalation"),
+                Map.of("role", "ANALYST", "workspace", "NextRoadmap", "humanOnly", false, "responsibility", "Canonical project analysis, alternatives and acceptance criteria"),
+                Map.of("role", "HUMAN_CENTERED_TRANSFORMATION_ARCHITECT", "workspace", "NextHCTA", "humanOnly", false, "responsibility", "Human needs, participatory transformation, rights and outcome criteria"),
+                Map.of("role", "ARCHITECT", "workspace", "NextArchitecture", "humanOnly", false, "responsibility", "Technical ADRs, domain/API contracts and boundaries"),
+                Map.of("role", "UX_UI_DESIGNER", "workspace", "NextDesign", "humanOnly", false, "responsibility", "Original product UX/UI, localization and accessibility"),
+                Map.of("role", "DEVELOPER", "workspace", "NextDeveloper / Product Repo", "humanOnly", false, "responsibility", "Scoped implementation and tests in independent product repository"),
+                Map.of("role", "OPEN_SOURCE_SPECIALIST", "workspace", "NextOpenSource", "humanOnly", false, "responsibility", "Upstream/Core provenance, license and adaptation boundaries"),
+                Map.of("role", "TEST_SPECIALIST", "workspace", "NextSecurity", "humanOnly", false, "responsibility", "Independent functional, regression and accessibility verification"),
+                Map.of("role", "SECURITY_SPECIALIST", "workspace", "NextSecurity", "humanOnly", false, "responsibility", "Threat modeling, snapshot security checks and remediation"),
+                Map.of("role", "AUDITOR", "workspace", "NextAudit", "humanOnly", false, "responsibility", "Independent evidence review; never approves own work"),
+                Map.of("role", "DEVOPS", "workspace", "NextDevOps", "humanOnly", false, "responsibility", "Reproducible builds, rollback and operational continuity"),
+                Map.of("role", "HUMAN_APPROVER", "workspace", "NextApproval", "humanOnly", true, "responsibility", "Authorized human-only scope and release decision")
+        );
+    }
+
     @GetMapping("/api/v1/providers")
     public Collection<AiProviderDescriptor> listProviders(
             @RequestHeader(value = ActorAuthenticationService.HEADER_ACTOR_ID, required = false) String actorId,

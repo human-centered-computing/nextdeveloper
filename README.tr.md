@@ -6,7 +6,7 @@
 
 NextDeveloper bağımsız bir Human-Centered Computing projesidir. Yazılım teslimatını koordine eder; diğer ürünlerin kod depolarına veya çalışma zamanına sahip değildir. Her ürünün kendi deposu, sorumlusu, sürüm döngüsü ve lisansı vardır.
 
-**Durum:** Faz A yerel pilotu uygulandı (`core/` harici bağımlılıksız Java 21 ND-01 alan çekirdeği + 12 kabul testi; `service/` Spring Boot + PostgreSQL ND-02/03/04 mock iş akışı servisi ve Docker Compose pilotu). Henüz canlı yapay zekâ sağlayıcı anahtarı, zorunlu GitHub dal koruması, NextHuman Faz B servisi, çevrimdışı kurtarma doğrulaması veya üretim dağıtım yetkisi yoktur.
+**Durum:** Faz A yazılım fabrikası pilotu uygulandı (`core/` harici bağımlılıksız Java 21 ND-01 alan çekirdeği + 12 kabul testi; `service/` NextID OIDC JWT destekli, isteğe bağlı NextLog aktarımlı, izole Git çalışma alanında sınırlı öz-düzeltme ve kesin-commit güvenlik taramalı otonom boru hattına sahip Spring Boot 3.4.5 + PostgreSQL 17 servisi ile deterministik mock ve yapılandırılabilir yerel/bulut yapay zekâ adaptörleri; `ui/` `/nextdeveloper/` alt yoluna hazır 4 dilli NextLife arayüzü). Canlı bulut/yerel yapay zekâ uç noktaları operatör tarafından sağlanan çalışma zamanı ortam değişkenlerini gerektirir ve yapılandırılmadığında güvenli kapanır; henüz GitHub yazma kimlik bilgisi, NextHuman Faz B servisi (`UNAVAILABLE_DEFERRED`), NextContribution blokzinciri (yalnızca yerel mock) veya üretim dağıtım yetkisi yoktur.
 
 ## Roller ve çalışma alanları
 

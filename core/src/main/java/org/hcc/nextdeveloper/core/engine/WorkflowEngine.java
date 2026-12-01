@@ -344,8 +344,24 @@ public final class WorkflowEngine {
             nextState = WorkflowState.CHANGES_REQUESTED;
             reason = "Independent check " + checkType + " failed; correction required: " + summary;
         } else {
-            nextState = WorkflowState.INDEPENDENT_REVIEW;
-            reason = "Independent check " + checkType + " passed for revision " + revisionId;
+            boolean anyUnavailableOnRevision = task.getCheckEvidence().stream()
+                    .filter(e -> revisionId.equals(e.revisionId()))
+                    .collect(Collectors.toMap(IndependentCheckEvidence::checkType, IndependentCheckEvidence::outcome, (a, b) -> b))
+                    .values().contains(CheckOutcome.UNAVAILABLE);
+            boolean anyFailedOnRevision = task.getCheckEvidence().stream()
+                    .filter(e -> revisionId.equals(e.revisionId()))
+                    .collect(Collectors.toMap(IndependentCheckEvidence::checkType, IndependentCheckEvidence::outcome, (a, b) -> b))
+                    .values().contains(CheckOutcome.FAILED);
+            if (anyUnavailableOnRevision) {
+                nextState = WorkflowState.BLOCKED;
+                reason = "Independent check " + checkType + " passed, but another check on revision " + revisionId + " is unavailable";
+            } else if (anyFailedOnRevision) {
+                nextState = WorkflowState.CHANGES_REQUESTED;
+                reason = "Independent check " + checkType + " passed, but another check on revision " + revisionId + " failed; correction required";
+            } else {
+                nextState = WorkflowState.INDEPENDENT_REVIEW;
+                reason = "Independent check " + checkType + " passed for revision " + revisionId;
+            }
         }
 
         task.applyStateTransition(nextState, reason, now);

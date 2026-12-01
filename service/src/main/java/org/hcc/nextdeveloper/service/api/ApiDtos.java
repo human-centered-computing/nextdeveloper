@@ -123,4 +123,12 @@ public final class ApiDtos {
             Instant expiresAt
     ) {
     }
+
+    public record RunPipelineRequest(
+            String producerProviderId,
+            String reviewerProviderId,
+            Integer maxRounds,
+            Boolean simulateInitialTestFailure
+    ) {
+    }
 }

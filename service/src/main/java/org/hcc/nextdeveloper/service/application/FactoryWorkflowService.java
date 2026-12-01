@@ -30,6 +30,7 @@ import org.hcc.nextdeveloper.core.model.TaskSpec;
 import org.hcc.nextdeveloper.service.contracts.NextLogAuditForwarder;
 import org.hcc.nextdeveloper.service.persistence.GrantJdbcRepository;
 import org.hcc.nextdeveloper.service.persistence.OutboxJdbcRepository;
+import org.hcc.nextdeveloper.service.persistence.PipelineRunJdbcRepository;
 import org.hcc.nextdeveloper.service.persistence.TaskJdbcRepository;
 import org.hcc.nextdeveloper.service.provider.AiProviderRouter;
 import org.hcc.nextdeveloper.service.security.ActorAuthenticationService;
@@ -55,6 +56,7 @@ public class FactoryWorkflowService {
     private final NextHumanOversightPort nextHumanOversightPort;
     private final NextRoadmapPort nextRoadmapPort;
     private final NextLogAuditForwarder nextLogAuditForwarder;
+    private final PipelineRunJdbcRepository pipelineRunRepository;
     private final Clock clock;
 
     public FactoryWorkflowService(
@@ -69,6 +71,7 @@ public class FactoryWorkflowService {
             NextHumanOversightPort nextHumanOversightPort,
             NextRoadmapPort nextRoadmapPort,
             NextLogAuditForwarder nextLogAuditForwarder,
+            PipelineRunJdbcRepository pipelineRunRepository,
             Clock clock
     ) {
         this.engine = engine;
@@ -82,6 +85,7 @@ public class FactoryWorkflowService {
         this.nextHumanOversightPort = nextHumanOversightPort;
         this.nextRoadmapPort = nextRoadmapPort;
         this.nextLogAuditForwarder = nextLogAuditForwarder;
+        this.pipelineRunRepository = pipelineRunRepository;
         this.clock = clock;
     }
 
@@ -300,7 +304,8 @@ public class FactoryWorkflowService {
                 .findCanonicalAnalysis(task.getSpec().projectId())
                 .orElse(null);
         List<TaskJdbcRepository.AiExecutionRow> aiExecutions = taskRepository.findAiExecutions(taskId);
-        return new TaskInspectionView(task, oversightStatus, roadmapRef, aiExecutions);
+        List<PipelineRunJdbcRepository.PipelineRunRecord> pipelineRuns = pipelineRunRepository.findByTaskId(taskId);
+        return new TaskInspectionView(task, oversightStatus, roadmapRef, aiExecutions, pipelineRuns);
     }
 
     @Transactional(readOnly = true)
@@ -352,7 +357,8 @@ public class FactoryWorkflowService {
             FactoryTask task,
             NextHumanOversightPort.ReviewResponse nextHumanOversight,
             NextRoadmapPort.RoadmapAnalysisRef nextRoadmapReference,
-            List<TaskJdbcRepository.AiExecutionRow> aiExecutions
+            List<TaskJdbcRepository.AiExecutionRow> aiExecutions,
+            List<PipelineRunJdbcRepository.PipelineRunRecord> pipelineRuns
     ) {
     }
 }

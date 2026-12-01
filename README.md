@@ -6,7 +6,7 @@
 
 NextDeveloper is an independent Human-Centered Computing project. It coordinates software delivery; it does not own other products' code repositories or runtime. Every product has its own repository, maintainer, release cycle and license.
 
-**Status:** Phase A local pilot implemented (`core/` dependency-free Java 21 ND-01 domain + 12 acceptance tests; `service/` Spring Boot + PostgreSQL ND-02/03/04 mock workflow service and Docker Compose pilot). No live AI provider credentials, enforced GitHub branch gates, NextHuman Phase B service, offline recovery validation, or production deployment authorization yet.
+**Status:** Phase A software factory pilot implemented (`core/` zero-dependency Java 21 ND-01 domain + 12 acceptance tests; `service/` Spring Boot 3.4.5 + PostgreSQL 17 ND-02/03/04 persistent service with NextID OIDC JWT support, optional NextLog forwarding, autonomous isolated-Git workspace pipeline with bounded self-correction and exact-commit security scanning, plus deterministic mock and configurable local/cloud AI provider adapters; `ui/` 4-language NextLife subpath UI ready for `/nextdeveloper/`). Live cloud/local AI endpoints require operator-supplied runtime environment variables and fail closed when unconfigured; no GitHub write credentials, NextHuman Phase B service (`UNAVAILABLE_DEFERRED`), NextContribution blockchain (local mock only), or production deployment authorization yet.
 
 ## Roles and workspaces
 

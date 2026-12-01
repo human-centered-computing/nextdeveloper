@@ -29,7 +29,7 @@ FROM eclipse-temurin:21-jre-noble@sha256:5112224de7021c323cbd1ba750c49c4366525aa
 
 RUN groupadd --gid 10001 nextdev && \
     useradd --uid 10001 --gid 10001 --create-home --shell /usr/sbin/nologin nextdev && \
-    apt-get update && apt-get install -y --no-install-recommends curl && \
+    apt-get update && apt-get install -y --no-install-recommends curl git && \
     rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app

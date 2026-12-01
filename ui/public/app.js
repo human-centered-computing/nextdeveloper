@@ -1,10 +1,10 @@
 const PILOT_ACTORS = [
-  { id: 'orch-human-1', label: 'Orchestrator (orch-human-1)', token: 'pilot-orch-token-01' },
   { id: 'human-maintainer-1', label: 'Maintainer (human-maintainer-1)', token: 'pilot-maint-token-01' },
+  { id: 'human-approver-1', label: 'Human Approver (human-approver-1)', token: 'pilot-approver-token-01' },
+  { id: 'orch-human-1', label: 'Orchestrator (orch-human-1)', token: 'pilot-orch-token-01' },
   { id: 'human-dev-1', label: 'Developer (human-dev-1)', token: 'pilot-dev-token-01' },
   { id: 'ai-worker-codex-sim', label: 'AI Worker Codex (ai-worker-codex-sim)', token: 'pilot-ai-codex-token-01' },
   { id: 'human-sec-reviewer-1', label: 'Independent Reviewer (human-sec-reviewer-1)', token: 'pilot-reviewer-token-01' },
-  { id: 'human-approver-1', label: 'Human Approver (human-approver-1)', token: 'pilot-approver-token-01' },
   { id: 'human-other-proj', label: 'Other Project Actor (human-other-proj)', token: 'pilot-other-token-01' }
 ];
 
@@ -12,16 +12,19 @@ const BASE_PATH = window.location.pathname.startsWith('/nextdeveloper') ? '/next
 
 const state = {
   lang: localStorage.getItem('nd_lang') || 'tr',
+  activeTab: 'factory',
   dict: {},
   config: null,
   oidcMode: false,
   accessToken: sessionStorage.getItem('nd_access_token') || null,
-  userProfile: null,
   pilotActor: PILOT_ACTORS[0],
   tasks: [],
   selectedTaskId: null,
   selectedDetail: null,
-  integrationStatus: null
+  integrationStatus: null,
+  providers: [],
+  roles: [],
+  outbox: []
 };
 
 function apiUrl(subPath) {
@@ -63,8 +66,7 @@ function base64Url(bytes) {
 
 async function startOidcLogin() {
   const { url, realm, clientId } = state.config.auth;
-  const verifierBytes = crypto.getRandomValues(new Uint8Array(32));
-  const verifier = base64Url(verifierBytes);
+  const verifier = base64Url(crypto.getRandomValues(new Uint8Array(32)));
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier));
   const challenge = base64Url(new Uint8Array(digest));
   const stateVal = base64Url(crypto.getRandomValues(new Uint8Array(16)));
@@ -72,10 +74,9 @@ async function startOidcLogin() {
   sessionStorage.setItem('nd_pkce_verifier', verifier);
   sessionStorage.setItem('nd_oidc_state', stateVal);
 
-  const redirectUri = `${window.location.origin}${BASE_PATH}/auth/callback`;
   const params = new URLSearchParams({
     client_id: clientId,
-    redirect_uri: redirectUri,
+    redirect_uri: `${window.location.origin}${BASE_PATH}/auth/callback`,
     response_type: 'code',
     scope: 'openid profile email',
     state: stateVal,
@@ -86,8 +87,7 @@ async function startOidcLogin() {
 }
 
 async function handleOidcCallbackIfPresent() {
-  const callbackPath = `${BASE_PATH}/auth/callback`;
-  if (!window.location.pathname.startsWith(callbackPath)) return;
+  if (!window.location.pathname.startsWith(`${BASE_PATH}/auth/callback`)) return;
   const params = new URLSearchParams(window.location.search);
   const code = params.get('code');
   const returnedState = params.get('state');
@@ -102,18 +102,16 @@ async function handleOidcCallbackIfPresent() {
 
   const { url, realm, clientId } = state.config.auth;
   const tokenUrl = `${url.replace(/\/+$/, '')}/realms/${realm}/protocol/openid-connect/token`;
-  const body = new URLSearchParams({
-    grant_type: 'authorization_code',
-    client_id: clientId,
-    code,
-    redirect_uri: `${window.location.origin}${BASE_PATH}/auth/callback`,
-    code_verifier: verifier
-  });
-
   const resp = await fetch(tokenUrl, {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body
+    body: new URLSearchParams({
+      grant_type: 'authorization_code',
+      client_id: clientId,
+      code,
+      redirect_uri: `${window.location.origin}${BASE_PATH}/auth/callback`,
+      code_verifier: verifier
+    })
   });
   const data = await resp.json();
   if (!resp.ok || !data.access_token) {
@@ -130,9 +128,7 @@ function parseJwtPayload(token) {
   try {
     const part = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
     return JSON.parse(atob(part));
-  } catch {
-    return null;
-  }
+  } catch { return null; }
 }
 
 function signOutOidc() {
@@ -150,26 +146,17 @@ function authHeaders() {
   if (state.oidcMode && state.accessToken) {
     return { Authorization: `Bearer ${state.accessToken}` };
   }
-  return {
-    'X-ND-Actor-Id': state.pilotActor.id,
-    'X-ND-Actor-Token': state.pilotActor.token
-  };
+  return { 'X-ND-Actor-Id': state.pilotActor.id, 'X-ND-Actor-Token': state.pilotActor.token };
 }
 
 async function apiFetch(path, options = {}) {
-  const headers = {
-    'Content-Type': 'application/json',
-    ...authHeaders(),
-    ...(options.headers || {})
-  };
+  const headers = { 'Content-Type': 'application/json', ...authHeaders(), ...(options.headers || {}) };
   const res = await fetch(apiUrl(path), { ...options, headers });
   const text = await res.text();
   let json = null;
   try { json = text ? JSON.parse(text) : null; } catch { json = { raw: text }; }
   if (!res.ok) {
-    const code = json?.errorCode || `HTTP_${res.status}`;
-    const msg = json?.message || text || `HTTP ${res.status}`;
-    throw new Error(`[${code}] ${msg}`);
+    throw new Error(`[${json?.errorCode || `HTTP_${res.status}`}] ${json?.message || text || res.status}`);
   }
   return json;
 }
@@ -183,31 +170,24 @@ function renderAuthControls() {
       const span = document.createElement('span');
       span.textContent = payload?.preferred_username || payload?.sub || 'NextID User';
       const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'btn';
-      btn.textContent = t('signOut');
+      btn.type = 'button'; btn.className = 'btn'; btn.textContent = t('signOut');
       btn.onclick = signOutOidc;
       box.append(span, btn);
     } else {
       const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'btn btn-primary';
-      btn.textContent = t('signIn');
+      btn.type = 'button'; btn.className = 'btn btn-primary'; btn.textContent = t('signIn');
       btn.onclick = startOidcLogin;
       box.append(btn);
     }
     return;
   }
-
   const label = document.createElement('span');
   label.textContent = `${t('actorLabel')}:`;
   const select = document.createElement('select');
   select.setAttribute('aria-label', t('actorLabel'));
   PILOT_ACTORS.forEach((a) => {
     const opt = document.createElement('option');
-    opt.value = a.id;
-    opt.textContent = a.label;
-    opt.selected = a.id === state.pilotActor.id;
+    opt.value = a.id; opt.textContent = a.label; opt.selected = a.id === state.pilotActor.id;
     select.append(opt);
   });
   select.onchange = () => {
@@ -215,6 +195,21 @@ function renderAuthControls() {
     showToast(`${t('actorLabel')}: ${state.pilotActor.id}`);
   };
   box.append(label, select);
+}
+
+function switchTab(tab) {
+  state.activeTab = tab;
+  document.querySelectorAll('.tab-btn').forEach((btn) => {
+    const active = btn.dataset.tab === tab;
+    btn.classList.toggle('active', active);
+    btn.setAttribute('aria-selected', String(active));
+  });
+  ['factory', 'roles', 'providers', 'outbox'].forEach((id) => {
+    document.getElementById(`tab-${id}`).classList.toggle('hidden', id !== tab);
+  });
+  if (tab === 'roles') loadRoles();
+  if (tab === 'providers') loadProvidersAndContracts();
+  if (tab === 'outbox') loadOutbox();
 }
 
 async function loadNextLifeModules() {
@@ -227,14 +222,10 @@ async function loadNextLifeModules() {
     (data.modules || []).forEach((m) => {
       const a = document.createElement('a');
       a.className = `module-chip ${m.id === 'nextdeveloper' ? 'active' : ''}`;
-      a.href = m.url;
-      a.textContent = m.label;
-      a.title = m.description || m.label;
+      a.href = m.url; a.textContent = m.label; a.title = m.description || m.label;
       nav.append(a);
     });
-  } catch {
-    // Standalone mode without NextLife gateway/module-registry
-  }
+  } catch { /* standalone without gateway */ }
 }
 
 async function loadIntegrationStatus() {
@@ -244,14 +235,75 @@ async function loadIntegrationStatus() {
     state.integrationStatus = await res.json();
     const s = state.integrationStatus;
     strip.innerHTML = `
-      <span class="status-pill"><strong>${t('nextIdStatusLabel')}:</strong> ${s.nextIdOidc?.mode || 'N/A'}</span>
-      <span class="status-pill"><strong>${t('nextLogStatusLabel')}:</strong> ${s.nextLogAudit?.mode || 'N/A'}</span>
-      <span class="status-pill"><strong>${t('nextHumanStatusLabel')}:</strong> ${s.nextHumanOversight?.status || 'UNAVAILABLE_DEFERRED'}</span>
-      <span class="status-pill"><strong>AI:</strong> ${(s.aiProviders?.registeredMockAdapters || []).join(', ')} (mock)</span>
+      <span class="status-pill"><strong>${t('nextIdStatusLabel')}:</strong> ${escapeHtml(s.nextIdOidc?.mode)}</span>
+      <span class="status-pill"><strong>${t('nextLogStatusLabel')}:</strong> ${escapeHtml(s.nextLogAudit?.mode)}</span>
+      <span class="status-pill"><strong>${t('nextHumanStatusLabel')}:</strong> ${escapeHtml(s.nextHumanOversight?.status)}</span>
+      <span class="status-pill"><strong>Adapters:</strong> ${escapeHtml((s.aiProviders?.registeredMockAdapters || []).join(', '))}</span>
     `;
   } catch (err) {
     strip.textContent = `Status error: ${err.message}`;
   }
+}
+
+async function loadRoles() {
+  try {
+    const res = await fetch(apiUrl('/api/v1/roles'), { cache: 'no-store' });
+    state.roles = await res.json();
+    document.getElementById('roles-table-wrap').innerHTML = `
+      <table class="data-table">
+        <thead><tr><th>Role</th><th>Canonical Workspace</th><th>Actor Mode</th><th>Responsibility</th></tr></thead>
+        <tbody>
+          ${state.roles.map((r) => `
+            <tr>
+              <td><code>${escapeHtml(r.role)}</code></td>
+              <td><strong>${escapeHtml(r.workspace)}</strong></td>
+              <td><span class="badge ${r.humanOnly ? 'badge-warn' : 'badge-ok'}">${r.humanOnly ? 'HUMAN ONLY' : 'Human / AI / Hybrid'}</span></td>
+              <td>${escapeHtml(r.responsibility)}</td>
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>
+    `;
+  } catch (err) { showToast(err.message, true); }
+}
+
+async function loadProvidersAndContracts() {
+  try {
+    state.providers = await apiFetch('/api/v1/providers');
+    document.getElementById('providers-grid').innerHTML = state.providers.map((p) => `
+      <div class="info-card">
+        <div class="task-row">
+          <strong><code>${escapeHtml(p.providerId)}</code></strong>
+          <span class="badge ${p.mockOnly ? 'badge-warn' : 'badge-ok'}">${p.mockOnly ? 'MOCK' : 'CONFIGURABLE'}</span>
+        </div>
+        <p>${escapeHtml(p.displayName)}</p>
+        <div class="muted">Model: <code>${escapeHtml(p.modelVersion)}</code> · Max cost: $${p.maxCostPerCallUsd} · Max retries: ${p.maxRetries}</div>
+        <div class="muted">Capabilities: <code>${escapeHtml(p.supportedCapabilities.join(', '))}</code></div>
+        <div class="muted">Allowed data: <code>${escapeHtml(p.allowedClassifications.join(', '))}</code></div>
+        <div class="muted">Config ref: <code>${escapeHtml(p.secretReferenceName)}</code></div>
+      </div>
+    `).join('');
+
+    const s = state.integrationStatus || {};
+    document.getElementById('contracts-grid').innerHTML = `
+      <div class="info-card"><strong>NextID OIDC</strong><br/><code>${escapeHtml(s.nextIdOidc?.mode)}</code></div>
+      <div class="info-card"><strong>NextLog Audit</strong><br/><code>${escapeHtml(s.nextLogAudit?.mode)}</code></div>
+      <div class="info-card"><strong>NextHuman Oversight</strong><br/><code>${escapeHtml(s.nextHumanOversight?.status)}</code> (verified=${s.nextHumanOversight?.humanCenterednessVerified})<br/><span class="muted">${escapeHtml(s.nextHumanOversight?.fallbackGate)}</span></div>
+      <div class="info-card"><strong>NextContribution</strong><br/><code>${escapeHtml(s.nextContribution?.status)}</code><br/><span class="muted">${escapeHtml(s.nextContribution?.disclosure)}</span></div>
+      <div class="info-card"><strong>NextRoadmap</strong><br/><code>${escapeHtml(s.nextRoadmap?.status)}</code></div>
+    `;
+  } catch (err) { showToast(err.message, true); }
+}
+
+async function loadOutbox() {
+  try {
+    state.outbox = await apiFetch('/api/v1/outbox?limit=50');
+    document.getElementById('outbox-list').innerHTML = state.outbox.map((o) => `
+      <div class="evidence-item">
+        <strong>${escapeHtml(o.eventType)}</strong> · task: <code>${escapeHtml(o.taskId)}</code> · status: <code>${escapeHtml(o.status)}</code> · <span class="muted">${escapeHtml(o.createdAt)}</span>
+      </div>
+    `).join('') || '<div class="muted">—</div>';
+  } catch (err) { showToast(err.message, true); }
 }
 
 async function loadTasks() {
@@ -267,9 +319,7 @@ async function loadTasks() {
     } else if (state.tasks.length > 0) {
       await loadTaskDetail(state.tasks[0].taskId);
     }
-  } catch (err) {
-    showToast(err.message, true);
-  }
+  } catch (err) { showToast(err.message, true); }
 }
 
 function renderTaskList() {
@@ -302,9 +352,18 @@ async function loadTaskDetail(taskId) {
   try {
     state.selectedDetail = await apiFetch(`/api/v1/tasks/${encodeURIComponent(taskId)}`);
     renderTaskDetail();
-  } catch (err) {
-    showToast(err.message, true);
-  }
+  } catch (err) { showToast(err.message, true); }
+}
+
+function renderUnifiedDiff(diffText) {
+  if (!diffText) return '<span class="muted">No diff recorded yet.</span>';
+  return diffText.split('\n').map((line) => {
+    const safe = escapeHtml(line);
+    if (line.startsWith('+') && !line.startsWith('+++')) return `<span class="diff-add">${safe}</span>`;
+    if (line.startsWith('-') && !line.startsWith('---')) return `<span class="diff-del">${safe}</span>`;
+    if (line.startsWith('@@')) return `<span class="diff-hunk">${safe}</span>`;
+    return `<span>${safe}</span>\n`;
+  }).join('');
 }
 
 function renderTaskDetail() {
@@ -314,52 +373,89 @@ function renderTaskDetail() {
   const task = d.task;
   const spec = task.spec;
   const rev = task.currentRevisionId || 'rev-v1';
+  const latestRun = (d.pipelineRuns && d.pipelineRuns.length > 0) ? d.pipelineRuns[0] : null;
 
   container.innerHTML = `
     <div class="card-header">
       <div>
         <h2>${escapeHtml(spec.title)}</h2>
-        <div class="muted"><code>${escapeHtml(spec.taskId)}</code> · ${escapeHtml(spec.projectId)} · ${escapeHtml(spec.dataClassification)}</div>
+        <div class="muted"><code>${escapeHtml(spec.taskId)}</code> · ${escapeHtml(spec.projectId)} · <code>${escapeHtml(spec.repositoryRef)}</code> · ${escapeHtml(spec.dataClassification)}</div>
       </div>
       <span class="badge badge-state-${task.state}">${task.state}</span>
     </div>
 
     <div class="meta-grid">
-      <div class="meta-box"><strong>Need:</strong><br/>${escapeHtml(spec.naturalLanguageNeed)}</div>
+      <div class="meta-box"><strong>Natural Language Need:</strong><br/>${escapeHtml(spec.naturalLanguageNeed)}</div>
       <div class="meta-box"><strong>Purpose & Benefit Hypothesis:</strong><br/>${escapeHtml(spec.purpose)}<br/><span class="muted">${escapeHtml(spec.benefitHypothesis)}</span></div>
       <div class="meta-box"><strong>State Reason:</strong><br/>${escapeHtml(task.stateReason)}</div>
       <div class="meta-box"><strong>NextHuman Oversight:</strong><br/><code>${escapeHtml(d.nextHumanOversight?.availabilityStatus)}</code> (verified=${d.nextHumanOversight?.humanCenterednessVerified})</div>
     </div>
 
-    <h3>${t('sectionActions')}</h3>
+    <div class="pipeline-box">
+      <h3>${t('pipelineTitle')}</h3>
+      <p class="muted" style="margin:0 0 8px">${t('pipelineDesc')}</p>
+      <div class="pipeline-controls">
+        <label>
+          <span>${t('fieldProducer')}</span>
+          <select id="pipe-producer">
+            <option value="mock-codex" selected>mock-codex (Synthetic)</option>
+            <option value="local-llm">local-llm (llama.cpp / Ollama)</option>
+            <option value="openai-codex">openai-codex (Live API)</option>
+            <option value="google-gemini">google-gemini (Live API)</option>
+          </select>
+        </label>
+        <label>
+          <span>${t('fieldReviewer')}</span>
+          <select id="pipe-reviewer">
+            <option value="mock-gemini" selected>mock-gemini (Synthetic)</option>
+            <option value="local-llm">local-llm (llama.cpp / Ollama)</option>
+            <option value="google-gemini">google-gemini (Live API)</option>
+          </select>
+        </label>
+        <label>
+          <span>${t('fieldMaxRounds')}</span>
+          <input id="pipe-rounds" type="number" min="1" max="3" value="3" />
+        </label>
+      </div>
+      <label class="checkbox-row">
+        <input id="pipe-sim-fail" type="checkbox" />
+        <span>${t('fieldSimFail')}</span>
+      </label>
+      <div class="actions-grid" style="margin-bottom:0">
+        <button type="button" class="btn" id="act-scope">${t('btnScope')}</button>
+        <button type="button" class="btn btn-primary" id="act-run-pipeline">▶ ${t('btnRunPipeline')}</button>
+      </div>
+    </div>
+
+    <h3>${t('sectionHumanGate')}</h3>
     <div class="actions-grid">
-      <button type="button" class="btn" id="act-scope">${t('btnScope')}</button>
-      <button type="button" class="btn" id="act-assign">${t('btnAssignHybrid')}</button>
-      <button type="button" class="btn" id="act-start">${t('btnStart')}</button>
-      <button type="button" class="btn" id="act-codex">${t('btnRunCodex')}</button>
-      <button type="button" class="btn" id="act-gemini">${t('btnRunGemini')}</button>
-      <button type="button" class="btn" id="act-rev">${t('btnSubmitRev')}</button>
-      <button type="button" class="btn" id="act-chk-test">${t('btnCheckTests')}</button>
-      <button type="button" class="btn" id="act-chk-sec">${t('btnCheckSec')}</button>
-      <button type="button" class="btn btn-primary" id="act-approve">${t('btnApprove')}</button>
+      <button type="button" class="btn btn-success" id="act-approve">${t('btnApprove')}</button>
       <button type="button" class="btn btn-primary" id="act-deliver">${t('btnDeliver')}</button>
       <button type="button" class="btn btn-warn" id="act-block">${t('btnStopBlock')}</button>
       <button type="button" class="btn btn-danger" id="act-cancel">${t('btnCancel')}</button>
     </div>
 
-    <h3>${t('tabRevisions')} (${task.revisions.length})</h3>
+    ${latestRun ? `
+      <h3>${t('sectionPrProposal')}</h3>
+      <div class="meta-grid">
+        <div class="meta-box"><strong>PR Proposal:</strong><br/>${escapeHtml(latestRun.prProposalTitle)}<br/><span class="muted">Branch: <code>${escapeHtml(latestRun.branchName)}</code></span></div>
+        <div class="meta-box"><strong>Exact Commit SHA:</strong><br/><code>${escapeHtml(latestRun.finalCommitSha)}</code><br/><span class="muted">Rounds: ${latestRun.roundsExecuted}/${latestRun.maxRounds} · ${escapeHtml(latestRun.status)}</span></div>
+        <div class="meta-box"><strong>Independent Technical Review:</strong><br/>${escapeHtml(latestRun.independentReviewNotes)}</div>
+        <div class="meta-box"><strong>Security Snapshot Scan:</strong><br/><code>${escapeHtml(latestRun.securityScanJson)}</code></div>
+      </div>
+      <div class="diff-view">${renderUnifiedDiff(latestRun.unifiedDiff)}</div>
+      <div class="console-view" style="margin-top:8px">$ ${escapeHtml(latestRun.testCommand)}\n${escapeHtml(latestRun.testOutput)}</div>
+      <p class="muted" style="margin-top:6px">${escapeHtml(latestRun.limitations)}</p>
+    ` : ''}
+
+    <h3 style="margin-top:16px">${t('tabRevisions')} (${task.revisions.length})</h3>
     <div class="evidence-list">
-      ${task.revisions.map((r) => `<div class="evidence-item"><code>${escapeHtml(r.revisionId)}</code> · uploader: <code>${escapeHtml(r.submittedByUploaderId)}</code> · ${escapeHtml(r.summary)}</div>`).join('') || '<div class="muted">—</div>'}
+      ${task.revisions.map((r) => `<div class="evidence-item"><code>${escapeHtml(r.revisionId)}</code> · digest: <code>${escapeHtml(r.contentDigest)}</code> · uploader: <code>${escapeHtml(r.submittedByUploaderId)}</code> · ${escapeHtml(r.summary)}</div>`).join('') || '<div class="muted">—</div>'}
     </div>
 
     <h3 style="margin-top:14px">${t('tabChecks')} (${task.checkEvidence.length})</h3>
     <div class="evidence-list">
       ${task.checkEvidence.map((c) => `<div class="evidence-item"><strong>${c.checkType}: ${c.outcome}</strong> on <code>${escapeHtml(c.revisionId)}</code> by <code>${escapeHtml(c.reviewerActorId)}</code> — ${escapeHtml(c.summary)}</div>`).join('') || '<div class="muted">—</div>'}
-    </div>
-
-    <h3 style="margin-top:14px">${t('tabAi')} (${(d.aiExecutions || []).length})</h3>
-    <div class="evidence-list">
-      ${(d.aiExecutions || []).map((a) => `<div class="evidence-item"><strong>${escapeHtml(a.providerId)}</strong> (${escapeHtml(a.modelVersion)}, mock=${a.mockExecution}) — ${escapeHtml(a.proposedArtifactSummary)}</div>`).join('') || '<div class="muted">—</div>'}
     </div>
 
     <h3 style="margin-top:14px">${t('tabAudit')} (${task.auditTrail.length})</h3>
@@ -369,95 +465,42 @@ function renderTaskDetail() {
   `;
 
   const id = spec.taskId;
-  const nextRev = `rev-v${task.revisions.length + 1}`;
   const runAction = async (fn, successMsg) => {
     try {
       await fn();
       showToast(successMsg);
       await loadTasks();
       await loadTaskDetail(id);
-    } catch (err) {
-      showToast(err.message, true);
-    }
+    } catch (err) { showToast(err.message, true); }
   };
 
   document.getElementById('act-scope').onclick = () => runAction(() =>
-    apiFetch(`/api/v1/tasks/${id}/scope`, { method: 'POST', body: JSON.stringify({ rationale: 'Human scope approved via UI' }) }),
-    'Scope approved.'
+    apiFetch(`/api/v1/tasks/${id}/scope`, { method: 'POST', body: JSON.stringify({ rationale: 'Human scope approved via Factory UI' }) }),
+    'Scope approved by human.'
   );
-  document.getElementById('act-assign').onclick = () => runAction(() =>
-    apiFetch(`/api/v1/tasks/${id}/assign`, {
+  document.getElementById('act-run-pipeline').onclick = () => runAction(() =>
+    apiFetch(`/api/v1/tasks/${id}/run-pipeline`, {
       method: 'POST',
       body: JSON.stringify({
-        mode: 'HYBRID',
-        accountableHumanId: state.oidcMode ? (parseJwtPayload(state.accessToken)?.preferred_username || 'human-maintainer-1') : 'human-maintainer-1',
-        participants: [
-          { actorId: state.oidcMode ? (parseJwtPayload(state.accessToken)?.preferred_username || 'human-dev-1') : 'human-dev-1', actorType: 'HUMAN', role: 'DEVELOPER', workSegment: 'Implementation', authority: 'author' },
-          { actorId: 'ai-worker-codex-sim', actorType: 'AI_WORKLOAD', role: 'DEVELOPER', workSegment: 'Test scaffolding', authority: 'assistant', aiProvider: 'mock-codex', aiModelVersion: 'mock-codex-sim-1.0' }
-        ]
+        producerProviderId: document.getElementById('pipe-producer').value,
+        reviewerProviderId: document.getElementById('pipe-reviewer').value,
+        maxRounds: Number(document.getElementById('pipe-rounds').value || 3),
+        simulateInitialTestFailure: document.getElementById('pipe-sim-fail').checked
       })
     }),
-    'Assigned in HYBRID mode.'
-  );
-  document.getElementById('act-start').onclick = () => runAction(() =>
-    apiFetch(`/api/v1/tasks/${id}/start`, { method: 'POST', body: JSON.stringify({}) }),
-    'Work started.'
-  );
-  document.getElementById('act-codex').onclick = () => runAction(() =>
-    apiFetch(`/api/v1/tasks/${id}/execute-ai`, {
-      method: 'POST',
-      body: JSON.stringify({ providerId: 'mock-codex', role: 'DEVELOPER', promptSummary: spec.naturalLanguageNeed, requiredCapabilities: ['CODE_GENERATION'], maxAttempts: 2 })
-    }),
-    'Mock Codex executed.'
-  );
-  document.getElementById('act-gemini').onclick = () => runAction(() =>
-    apiFetch(`/api/v1/tasks/${id}/execute-ai`, {
-      method: 'POST',
-      body: JSON.stringify({ providerId: 'mock-gemini', role: 'DEVELOPER', promptSummary: spec.naturalLanguageNeed, requiredCapabilities: ['TECHNICAL_REVIEW'], maxAttempts: 2 })
-    }),
-    'Mock Gemini executed.'
-  );
-  document.getElementById('act-rev').onclick = () => runAction(() =>
-    apiFetch(`/api/v1/tasks/${id}/revisions`, {
-      method: 'POST',
-      body: JSON.stringify({
-        artifactId: `art-${id}`,
-        revisionId: nextRev,
-        contentDigest: `sha256:ui-${Date.now()}`,
-        contributors: [
-          { actorId: state.oidcMode ? (parseJwtPayload(state.accessToken)?.preferred_username || 'human-dev-1') : 'human-dev-1', actorType: 'HUMAN', role: 'DEVELOPER', workSegment: 'Core changes', humanAuthorshipProof: true },
-          { actorId: 'ai-worker-codex-sim', actorType: 'AI_WORKLOAD', role: 'DEVELOPER', workSegment: 'Mock draft', aiProvider: 'mock-codex', aiModelVersion: 'mock-codex-sim-1.0', humanAuthorshipProof: false }
-        ],
-        summary: `Revision ${nextRev} submitted via UI`
-      })
-    }),
-    `Submitted ${nextRev}.`
-  );
-  document.getElementById('act-chk-test').onclick = () => runAction(() =>
-    apiFetch(`/api/v1/tasks/${id}/checks`, {
-      method: 'POST',
-      body: JSON.stringify({ revisionId: rev, checkType: 'AUTOMATED_TESTS', outcome: 'PASSED', summary: 'Automated tests passed', reproducibleCommand: 'mvn -B test' })
-    }),
-    `AUTOMATED_TESTS PASSED recorded for ${rev}.`
-  );
-  document.getElementById('act-chk-sec').onclick = () => runAction(() =>
-    apiFetch(`/api/v1/tasks/${id}/checks`, {
-      method: 'POST',
-      body: JSON.stringify({ revisionId: rev, checkType: 'SECURITY_CHECK', outcome: 'PASSED', summary: 'Repository guard passed', reproducibleCommand: 'repository_guard.py' })
-    }),
-    `SECURITY_CHECK PASSED recorded for ${rev}.`
+    'Factory pipeline completed; inspect diff & test evidence before human approval.'
   );
   document.getElementById('act-approve').onclick = () => runAction(() =>
     apiFetch(`/api/v1/tasks/${id}/decisions`, {
       method: 'POST',
-      body: JSON.stringify({ revisionId: rev, decisionType: 'APPROVE', rationale: 'Independent checks verified', limitations: 'Phase A local pilot only' })
+      body: JSON.stringify({ revisionId: rev, decisionType: 'APPROVE', rationale: 'Independent diff, test and security evidence verified', limitations: 'Phase A isolated factory pilot' })
     }),
     `Human approval recorded for ${rev}.`
   );
   document.getElementById('act-deliver').onclick = () => runAction(() =>
     apiFetch(`/api/v1/tasks/${id}/deliver`, {
       method: 'POST',
-      body: JSON.stringify({ revisionId: rev, deliveryNote: 'Simulated delivery via UI' })
+      body: JSON.stringify({ revisionId: rev, deliveryNote: 'Simulated delivery authorized by human' })
     }),
     `Simulated delivery complete for ${rev}.`
   );
@@ -504,6 +547,10 @@ async function init() {
     };
   });
 
+  document.querySelectorAll('.tab-btn').forEach((btn) => {
+    btn.onclick = () => switchTab(btn.dataset.tab);
+  });
+
   if (state.oidcMode) {
     await handleOidcCallbackIfPresent();
   }
@@ -513,6 +560,7 @@ async function init() {
   await loadTasks();
 
   document.getElementById('refresh-tasks').onclick = () => loadTasks();
+  document.getElementById('refresh-outbox').onclick = () => loadOutbox();
 
   document.getElementById('propose-form').onsubmit = async (e) => {
     e.preventDefault();
@@ -522,16 +570,16 @@ async function init() {
         method: 'POST',
         body: JSON.stringify({
           projectId: fd.get('projectId'),
-          repositoryRef: 'human-centered-computing/nextcode-synthetic',
+          repositoryRef: fd.get('repositoryRef'),
           sourceRevision: '1111111111111111111111111111111111111111',
           title: fd.get('title'),
           naturalLanguageNeed: fd.get('naturalLanguageNeed'),
           purpose: fd.get('purpose'),
           benefitHypothesis: fd.get('benefitHypothesis'),
-          acceptanceCriteria: 'Independent tests, security check, and human approval pass on exact revision',
+          acceptanceCriteria: 'Isolated Git tests, exact-commit security scan, and independent review pass',
           acceptanceCriteriaVersion: 'ac-v1',
           dataClassification: fd.get('dataClassification'),
-          approvedScope: 'Isolated synthetic branch only',
+          approvedScope: 'Isolated feature branch only; human merge decision required',
           budgetLimitUsd: 3.0,
           timeLimitMinutes: 45,
           accountableHumanId: state.oidcMode ? (parseJwtPayload(state.accessToken)?.preferred_username || 'human-maintainer-1') : 'human-maintainer-1',
@@ -544,9 +592,7 @@ async function init() {
       showToast(`Created task ${created.spec.taskId}`);
       state.selectedTaskId = created.spec.taskId;
       await loadTasks();
-    } catch (err) {
-      showToast(err.message, true);
-    }
+    } catch (err) { showToast(err.message, true); }
   };
 }
 

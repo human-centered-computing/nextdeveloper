@@ -351,4 +351,74 @@ class PhaseAServiceIntegrationTests {
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.errorCode", is("DATA_POLICY_VIOLATION")));
     }
+
+    @Test
+    @DisplayName("ND-P01 / A3-A4: Autonomous factory pipeline runs isolated Git branch, recovers via bounded correction loop, and halts for human approval")
+    void autonomousPipelineWithBoundedCorrectionLoop() throws Exception {
+        String taskId = "task-auto-pipe-1";
+        ProposeTaskRequest propose = new ProposeTaskRequest(
+                "evt-prop-pipe-1", taskId, "req-pipe-1", "proj-nextcode-synthetic",
+                "human-centered-computing/nextcode-synthetic", "cccccccccccccccccccccccccccccccccccccccc",
+                "Autonomous accessible status endpoint", "Users need a status command with accessible output",
+                "Validate autonomous isolated Git worker and bounded correction loop",
+                "Expected lower manual orchestration effort (unverified until NextResult)",
+                "Real shell tests and Git snapshot security scan pass", "ac-v1",
+                DataClassification.INTERNAL, "Isolated ephemeral branch only; no direct push to main",
+                new BigDecimal("3.00"), 45, "human-maintainer-1", Role.DEVELOPER,
+                "policy-rev-2026-12-01", Set.of(CheckType.AUTOMATED_TESTS, CheckType.SECURITY_CHECK), true
+        );
+        mockMvc.perform(post("/api/v1/tasks")
+                        .header(ActorAuthenticationService.HEADER_ACTOR_ID, "orch-human-1")
+                        .header(ActorAuthenticationService.HEADER_ACTOR_TOKEN, "pilot-orch-token-01")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(propose)))
+                .andExpect(status().isCreated());
+
+        // Running pipeline BEFORE human scope approval must fail closed (422)
+        mockMvc.perform(post("/api/v1/tasks/" + taskId + "/run-pipeline")
+                        .header(ActorAuthenticationService.HEADER_ACTOR_ID, "human-maintainer-1")
+                        .header(ActorAuthenticationService.HEADER_ACTOR_TOKEN, "pilot-maint-token-01")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"producerProviderId\":\"mock-codex\",\"reviewerProviderId\":\"mock-gemini\",\"maxRounds\":3,\"simulateInitialTestFailure\":true}"))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.errorCode", is("INVALID_STATE_TRANSITION")));
+
+        // Human approves scope
+        mockMvc.perform(post("/api/v1/tasks/" + taskId + "/scope")
+                        .header(ActorAuthenticationService.HEADER_ACTOR_ID, "human-maintainer-1")
+                        .header(ActorAuthenticationService.HEADER_ACTOR_TOKEN, "pilot-maint-token-01")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new ScopeApprovalRequest("evt-sc-pipe-1", "Approved for isolated factory run"))))
+                .andExpect(status().isOk());
+
+        // Run autonomous pipeline with simulateInitialTestFailure=true -> round 1 fails real test, round 2 fixes & passes!
+        mockMvc.perform(post("/api/v1/tasks/" + taskId + "/run-pipeline")
+                        .header(ActorAuthenticationService.HEADER_ACTOR_ID, "human-maintainer-1")
+                        .header(ActorAuthenticationService.HEADER_ACTOR_TOKEN, "pilot-maint-token-01")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"producerProviderId\":\"mock-codex\",\"reviewerProviderId\":\"mock-gemini\",\"maxRounds\":3,\"simulateInitialTestFailure\":true}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status", is("READY_FOR_HUMAN_APPROVAL")))
+                .andExpect(jsonPath("$.roundsExecuted", is(2)))
+                .andExpect(jsonPath("$.unifiedDiff", containsString("src/status.sh")))
+                .andExpect(jsonPath("$.testOutput", containsString("ALL FEATURE ACCEPTANCE CHECKS PASSED")))
+                .andExpect(jsonPath("$.securityScanJson", containsString("\"passed\"")));
+
+        // Task must be stopped cleanly at INDEPENDENT_REVIEW (NEVER auto-approved or auto-delivered!)
+        mockMvc.perform(get("/api/v1/tasks/" + taskId)
+                        .header(ActorAuthenticationService.HEADER_ACTOR_ID, "human-maintainer-1")
+                        .header(ActorAuthenticationService.HEADER_ACTOR_TOKEN, "pilot-maint-token-01"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.task.state", is("INDEPENDENT_REVIEW")))
+                .andExpect(jsonPath("$.pipelineRuns.length()", is(1)));
+
+        // Unconfigured live provider fails closed cleanly (422 CAPABILITY_UNSUPPORTED)
+        mockMvc.perform(post("/api/v1/tasks/" + taskId + "/run-pipeline")
+                        .header(ActorAuthenticationService.HEADER_ACTOR_ID, "human-maintainer-1")
+                        .header(ActorAuthenticationService.HEADER_ACTOR_TOKEN, "pilot-maint-token-01")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"producerProviderId\":\"openai-codex\",\"reviewerProviderId\":\"mock-gemini\",\"maxRounds\":1,\"simulateInitialTestFailure\":false}"))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.errorCode", is("CAPABILITY_UNSUPPORTED")));
+    }
 }

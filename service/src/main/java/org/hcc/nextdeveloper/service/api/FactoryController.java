@@ -17,13 +17,16 @@ import org.hcc.nextdeveloper.service.api.ApiDtos.ExecuteAiRequest;
 import org.hcc.nextdeveloper.service.api.ApiDtos.HumanDecisionRequest;
 import org.hcc.nextdeveloper.service.api.ApiDtos.IndependentCheckRequest;
 import org.hcc.nextdeveloper.service.api.ApiDtos.ProposeTaskRequest;
+import org.hcc.nextdeveloper.service.api.ApiDtos.RunPipelineRequest;
 import org.hcc.nextdeveloper.service.api.ApiDtos.ScopeApprovalRequest;
 import org.hcc.nextdeveloper.service.api.ApiDtos.StartWorkRequest;
 import org.hcc.nextdeveloper.service.api.ApiDtos.SubmitRevisionRequest;
+import org.hcc.nextdeveloper.service.application.FactoryPipelineOrchestrator;
 import org.hcc.nextdeveloper.service.application.FactoryWorkflowService;
 import org.hcc.nextdeveloper.service.application.FactoryWorkflowService.RevisionSubmissionResult;
 import org.hcc.nextdeveloper.service.application.FactoryWorkflowService.TaskInspectionView;
 import org.hcc.nextdeveloper.service.config.PilotProperties;
+import org.hcc.nextdeveloper.service.persistence.PipelineRunJdbcRepository.PipelineRunRecord;
 import org.hcc.nextdeveloper.service.persistence.TaskJdbcRepository.TaskSummaryRow;
 import org.hcc.nextdeveloper.service.security.ActorAuthenticationService;
 import org.springframework.http.HttpStatus;
@@ -37,24 +40,27 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Versioned operator/workflow REST API (ND-02 / ND-03 / ND-04).
+ * Versioned operator/workflow REST API (ND-02 / ND-03 / ND-04 / ND-05 pipeline).
  */
 @RestController
 @RequestMapping("/api/v1/tasks")
 public class FactoryController {
 
     private final FactoryWorkflowService workflowService;
+    private final FactoryPipelineOrchestrator pipelineOrchestrator;
     private final ActorAuthenticationService authService;
     private final PilotProperties pilotProperties;
     private final Clock clock;
 
     public FactoryController(
             FactoryWorkflowService workflowService,
+            FactoryPipelineOrchestrator pipelineOrchestrator,
             ActorAuthenticationService authService,
             PilotProperties pilotProperties,
             Clock clock
     ) {
         this.workflowService = workflowService;
+        this.pipelineOrchestrator = pipelineOrchestrator;
         this.authService = authService;
         this.pilotProperties = pilotProperties;
         this.clock = clock;
@@ -238,6 +244,31 @@ public class FactoryController {
         ActorPrincipal actor = authService.authenticate(actorId, token);
         String eventId = nonBlankOrDefault(req.eventId(), "evt-del-" + UUID.randomUUID());
         return workflowService.deliverSimulated(actor, taskId, eventId, req.revisionId(), req.deliveryNote());
+    }
+
+    @PostMapping("/{taskId}/run-pipeline")
+    public PipelineRunRecord runPipeline(
+            @RequestHeader(value = ActorAuthenticationService.HEADER_ACTOR_ID, required = false) String actorId,
+            @RequestHeader(value = ActorAuthenticationService.HEADER_ACTOR_TOKEN, required = false) String token,
+            @PathVariable String taskId,
+            @RequestBody(required = false) RunPipelineRequest req
+    ) {
+        ActorPrincipal actor = authService.authenticate(actorId, token);
+        String producer = req != null ? req.producerProviderId() : "mock-codex";
+        String reviewer = req != null ? req.reviewerProviderId() : "mock-gemini";
+        int maxRounds = (req != null && req.maxRounds() != null) ? req.maxRounds() : 3;
+        boolean simFail = req != null && Boolean.TRUE.equals(req.simulateInitialTestFailure());
+        return pipelineOrchestrator.runAutonomousPipeline(actor, taskId, producer, reviewer, maxRounds, simFail);
+    }
+
+    @GetMapping("/{taskId}/runs")
+    public List<PipelineRunRecord> listPipelineRuns(
+            @RequestHeader(value = ActorAuthenticationService.HEADER_ACTOR_ID, required = false) String actorId,
+            @RequestHeader(value = ActorAuthenticationService.HEADER_ACTOR_TOKEN, required = false) String token,
+            @PathVariable String taskId
+    ) {
+        authService.authenticate(actorId, token);
+        return pipelineOrchestrator.listRunsForTask(taskId);
     }
 
     private String nonBlankOrDefault(String value, String fallback) {

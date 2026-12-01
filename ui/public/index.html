@@ -20,7 +20,7 @@
       <span class="brand-badge">DV</span>
       <div>
         <h1 class="brand-title" data-i18n="appTitle">NextDeveloper</h1>
-        <p class="brand-sub" data-i18n="subtitle">Human-Centered Software Factory — Phase A Pilot</p>
+        <p class="brand-sub" data-i18n="subtitle">Human-Centered Software Factory</p>
       </div>
     </div>
     <nav id="nextlife-modules" class="module-nav" aria-label="NextLife Modules"></nav>
@@ -36,66 +36,112 @@
   </header>
 
   <section class="disclosure-bar" role="status" aria-live="polite">
-    <span class="badge badge-warn">PHASE A PILOT</span>
+    <span class="badge badge-warn">PHASE A FACTORY</span>
     <span data-i18n="disclosureBanner"></span>
   </section>
 
+  <nav class="subnav" role="tablist" aria-label="NextDeveloper Sections">
+    <button type="button" class="tab-btn active" data-tab="factory" role="tab" aria-selected="true" data-i18n="navFactory">Factory & Tasks</button>
+    <button type="button" class="tab-btn" data-tab="roles" role="tab" aria-selected="false" data-i18n="navRoles">12 Roles & Workspaces</button>
+    <button type="button" class="tab-btn" data-tab="providers" role="tab" aria-selected="false" data-i18n="navProviders">AI Providers & Contracts</button>
+    <button type="button" class="tab-btn" data-tab="outbox" role="tab" aria-selected="false" data-i18n="navOutbox">Transactional Outbox</button>
+  </nav>
+
   <section class="status-strip" id="integration-strip" aria-label="Integration status summary"></section>
 
-  <main class="layout" role="main">
-    <aside class="panel panel-left">
-      <section class="card">
-        <h2 data-i18n="intakeTitle">New Task Request</h2>
-        <form id="propose-form" class="form-grid">
-          <label>
-            <span data-i18n="fieldProject">Project ID</span>
-            <input name="projectId" value="proj-nextcode-synthetic" required />
-          </label>
-          <label>
-            <span data-i18n="fieldTitle">Task Title</span>
-            <input name="title" placeholder="e.g. Add accessible status endpoint" required />
-          </label>
-          <label>
-            <span data-i18n="fieldNeed">Natural Language Need</span>
-            <textarea name="naturalLanguageNeed" rows="2" required placeholder="Describe what people need, not the manual steps..."></textarea>
-          </label>
-          <label>
-            <span data-i18n="fieldPurpose">Purpose</span>
-            <input name="purpose" value="Deliver accountable, independently reviewed software increment" required />
-          </label>
-          <label>
-            <span data-i18n="fieldBenefit">Expected Benefit Hypothesis</span>
-            <input name="benefitHypothesis" value="Expected clearer review evidence (unverified until NextResult)" required />
-          </label>
-          <label>
-            <span data-i18n="fieldClassification">Data Classification</span>
-            <select name="dataClassification">
-              <option value="INTERNAL" selected>INTERNAL</option>
-              <option value="PUBLIC">PUBLIC</option>
-              <option value="CONFIDENTIAL">CONFIDENTIAL</option>
-              <option value="RESTRICTED">RESTRICTED</option>
-            </select>
-          </label>
-          <button type="submit" class="btn btn-primary" data-i18n="btnPropose">Create Task Proposal</button>
-        </form>
-      </section>
+  <div class="page-wrap">
+    <div id="feedback-toast" class="toast hidden" role="alert"></div>
 
-      <section class="card">
-        <div class="card-header">
-          <h2 data-i18n="tasksTitle">Factory Tasks</h2>
-          <button type="button" id="refresh-tasks" class="btn btn-ghost" data-i18n="btnRefresh">Refresh</button>
+    <!-- TAB 1: FACTORY & TASKS -->
+    <main id="tab-factory" class="layout" role="main">
+      <aside class="panel panel-left">
+        <section class="card">
+          <h2 data-i18n="intakeTitle">State Your Need (Natural Language)</h2>
+          <form id="propose-form" class="form-grid">
+            <label>
+              <span data-i18n="fieldProject">Project ID</span>
+              <input name="projectId" value="proj-nextcode-synthetic" required />
+            </label>
+            <label>
+              <span data-i18n="fieldRepo">Target Product Repository</span>
+              <input name="repositoryRef" value="human-centered-computing/nextcode-synthetic" required />
+            </label>
+            <label>
+              <span data-i18n="fieldTitle">Task Title</span>
+              <input name="title" placeholder="e.g. Accessible health & status command" required />
+            </label>
+            <label>
+              <span data-i18n="fieldNeed">Natural Language Need</span>
+              <textarea name="naturalLanguageNeed" rows="3" required placeholder="Describe what people need; the factory plans, executes, tests, and proposes a reviewed revision..."></textarea>
+            </label>
+            <label>
+              <span data-i18n="fieldPurpose">Purpose</span>
+              <input name="purpose" value="Deliver accountable, independently verified software increment" required />
+            </label>
+            <label>
+              <span data-i18n="fieldBenefit">Expected Benefit Hypothesis</span>
+              <input name="benefitHypothesis" value="Expected clearer review evidence (unverified until NextResult)" required />
+            </label>
+            <label>
+              <span data-i18n="fieldClassification">Data Classification</span>
+              <select name="dataClassification">
+                <option value="INTERNAL" selected>INTERNAL</option>
+                <option value="PUBLIC">PUBLIC</option>
+                <option value="CONFIDENTIAL">CONFIDENTIAL</option>
+                <option value="RESTRICTED">RESTRICTED</option>
+              </select>
+            </label>
+            <button type="submit" class="btn btn-primary" data-i18n="btnPropose">Create Task Proposal</button>
+          </form>
+        </section>
+
+        <section class="card">
+          <div class="card-header">
+            <h2 data-i18n="tasksTitle">Factory Tasks</h2>
+            <button type="button" id="refresh-tasks" class="btn btn-ghost" data-i18n="btnRefresh">Refresh</button>
+          </div>
+          <ul id="task-list" class="task-list"></ul>
+        </section>
+      </aside>
+
+      <section class="panel panel-right">
+        <div id="task-detail" class="card">
+          <p class="muted" data-i18n="selectTaskHint">Select a task to run the factory pipeline, inspect diffs, and record human decisions.</p>
         </div>
-        <ul id="task-list" class="task-list"></ul>
       </section>
-    </aside>
+    </main>
 
-    <section class="panel panel-right">
-      <div id="feedback-toast" class="toast hidden" role="alert"></div>
-      <div id="task-detail" class="card">
-        <p class="muted" data-i18n="selectTaskHint">Select a task to inspect revisions, independent checks, AI executions, and governance controls.</p>
+    <!-- TAB 2: 12 ROLES & WORKSPACES -->
+    <section id="tab-roles" class="single-col hidden">
+      <div class="card">
+        <h2 data-i18n="rolesTitle">12 Canonical Roles & Specialist Workspaces</h2>
+        <div id="roles-table-wrap"></div>
       </div>
     </section>
-  </main>
+
+    <!-- TAB 3: AI PROVIDERS & NEXTLIFE CONTRACTS -->
+    <section id="tab-providers" class="single-col hidden">
+      <div class="card">
+        <h2 data-i18n="providersTitle">Provider-Neutral AI Adapters</h2>
+        <div id="providers-grid" class="cards-grid"></div>
+      </div>
+      <div class="card">
+        <h2 data-i18n="contractsTitle">NextLife Ecosystem Integration Contracts</h2>
+        <div id="contracts-grid" class="cards-grid"></div>
+      </div>
+    </section>
+
+    <!-- TAB 4: TRANSACTIONAL OUTBOX -->
+    <section id="tab-outbox" class="single-col hidden">
+      <div class="card">
+        <div class="card-header">
+          <h2 data-i18n="outboxTitle">Transactional Outbox Events</h2>
+          <button type="button" id="refresh-outbox" class="btn btn-ghost" data-i18n="btnRefresh">Refresh</button>
+        </div>
+        <div id="outbox-list" class="evidence-list"></div>
+      </div>
+    </section>
+  </div>
 
   <script src="app.js" type="module"></script>
 </body>

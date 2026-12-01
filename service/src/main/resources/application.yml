@@ -32,6 +32,18 @@ nextdeveloper:
   audit:
     nextlog-url: ${NEXTLOG_AUDIT_URL:}
     nextlog-api-key: ${NEXTLOG_INGEST_API_KEY:}
+  providers:
+    local-llm:
+      url: ${NEXTAI_LOCAL_LLM_URL:}
+      model: ${NEXTAI_LOCAL_LLM_MODEL:qwen3:8b}
+      api-key: ${NEXTAI_LOCAL_LLM_API_KEY:}
+    openai:
+      base-url: ${NEXTAI_OPENAI_BASE_URL:https://api.openai.com/v1/chat/completions}
+      model: ${NEXTAI_OPENAI_MODEL:gpt-4.1-mini}
+      api-key: ${NEXTAI_OPENAI_API_KEY:}
+    gemini:
+      model: ${NEXTAI_GEMINI_MODEL:gemini-2.5-flash}
+      api-key: ${NEXTAI_GEMINI_API_KEY:}
   pilot:
     seed-synthetic-actors: ${ND_SEED_SYNTHETIC_ACTORS:true}
     policy-revision: ${ND_POLICY_REVISION:policy-rev-2026-12-01}
