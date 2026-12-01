@@ -79,7 +79,7 @@ function base64Url(bytes) {
   return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 
-async function startOidcLogin() {
+async function startOidcLogin({ silent = false } = {}) {
   const { url, realm, clientId } = state.config.auth;
   const verifier = base64Url(crypto.getRandomValues(new Uint8Array(32)));
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier));
@@ -88,6 +88,13 @@ async function startOidcLogin() {
 
   sessionStorage.setItem('nd_pkce_verifier', verifier);
   sessionStorage.setItem('nd_oidc_state', stateVal);
+  if (silent) {
+    sessionStorage.setItem('nd_oidc_silent', '1');
+  } else {
+    sessionStorage.removeItem('nd_oidc_silent');
+    sessionStorage.removeItem('nd_signed_out');
+    sessionStorage.removeItem('nd_silent_sso_checked');
+  }
 
   const params = new URLSearchParams({
     client_id: clientId,
@@ -98,21 +105,90 @@ async function startOidcLogin() {
     code_challenge: challenge,
     code_challenge_method: 'S256'
   });
+  if (silent) {
+    params.set('prompt', 'none');
+  }
   window.location.href = `${url.replace(/\/+$/, '')}/realms/${realm}/protocol/openid-connect/auth?${params}`;
 }
 
+function isTokenExpiredOrExpiring(token, skewSeconds = 30) {
+  const payload = parseJwtPayload(token);
+  if (!payload || typeof payload.exp !== 'number') return true;
+  return payload.exp <= Math.floor(Date.now() / 1000) + skewSeconds;
+}
+
+function clearOidcTokens() {
+  sessionStorage.removeItem('nd_access_token');
+  sessionStorage.removeItem('nd_refresh_token');
+  sessionStorage.removeItem('nd_id_token');
+  state.accessToken = null;
+}
+
+async function refreshAccessToken() {
+  const refreshToken = sessionStorage.getItem('nd_refresh_token');
+  if (!refreshToken || !state.config?.auth) return false;
+  try {
+    const { url, realm, clientId } = state.config.auth;
+    const tokenUrl = `${url.replace(/\/+$/, '')}/realms/${realm}/protocol/openid-connect/token`;
+    const resp = await fetch(tokenUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        grant_type: 'refresh_token',
+        client_id: clientId,
+        refresh_token: refreshToken
+      })
+    });
+    const data = await resp.json();
+    if (!resp.ok || !data.access_token) {
+      clearOidcTokens();
+      return false;
+    }
+    state.accessToken = data.access_token;
+    sessionStorage.setItem('nd_access_token', data.access_token);
+    if (data.refresh_token) sessionStorage.setItem('nd_refresh_token', data.refresh_token);
+    if (data.id_token) sessionStorage.setItem('nd_id_token', data.id_token);
+    sessionStorage.removeItem('nd_signed_out');
+    sessionStorage.removeItem('nd_silent_sso_checked');
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 async function handleOidcCallbackIfPresent() {
-  if (!window.location.pathname.startsWith(`${BASE_PATH}/auth/callback`)) return;
+  if (!window.location.pathname.startsWith(`${BASE_PATH}/auth/callback`)) {
+    return { handled: false, signedIn: false };
+  }
   const params = new URLSearchParams(window.location.search);
+  const error = params.get('error');
+  const wasSilent = sessionStorage.getItem('nd_oidc_silent') === '1';
+  sessionStorage.removeItem('nd_oidc_silent');
+
+  if (error) {
+    sessionStorage.removeItem('nd_pkce_verifier');
+    sessionStorage.removeItem('nd_oidc_state');
+    if (wasSilent && ['login_required', 'interaction_required', 'consent_required'].includes(error)) {
+      sessionStorage.setItem('nd_silent_sso_checked', '1');
+    } else {
+      showToast(`OIDC login error: ${params.get('error_description') || error}`, true);
+    }
+    window.history.replaceState({}, '', `${BASE_PATH}/`);
+    return { handled: true, signedIn: false };
+  }
+
   const code = params.get('code');
   const returnedState = params.get('state');
   const expectedState = sessionStorage.getItem('nd_oidc_state');
   const verifier = sessionStorage.getItem('nd_pkce_verifier');
 
   if (!code || !verifier || returnedState !== expectedState) {
-    showToast('OIDC callback state/PKCE verification failed.', true);
+    if (!wasSilent) {
+      showToast('OIDC callback state/PKCE verification failed.', true);
+    }
+    sessionStorage.setItem('nd_silent_sso_checked', '1');
     window.history.replaceState({}, '', `${BASE_PATH}/`);
-    return;
+    return { handled: true, signedIn: false };
   }
 
   const { url, realm, clientId } = state.config.auth;
@@ -131,12 +207,18 @@ async function handleOidcCallbackIfPresent() {
   const data = await resp.json();
   if (!resp.ok || !data.access_token) {
     showToast(`OIDC token exchange failed: ${data.error_description || data.error || resp.status}`, true);
-  } else {
-    state.accessToken = data.access_token;
-    sessionStorage.setItem('nd_access_token', data.access_token);
-    if (data.id_token) sessionStorage.setItem('nd_id_token', data.id_token);
+    sessionStorage.setItem('nd_silent_sso_checked', '1');
+    window.history.replaceState({}, '', `${BASE_PATH}/`);
+    return { handled: true, signedIn: false };
   }
+  state.accessToken = data.access_token;
+  sessionStorage.setItem('nd_access_token', data.access_token);
+  if (data.refresh_token) sessionStorage.setItem('nd_refresh_token', data.refresh_token);
+  if (data.id_token) sessionStorage.setItem('nd_id_token', data.id_token);
+  sessionStorage.removeItem('nd_signed_out');
+  sessionStorage.removeItem('nd_silent_sso_checked');
   window.history.replaceState({}, '', `${BASE_PATH}/`);
+  return { handled: true, signedIn: true };
 }
 
 function parseJwtPayload(token) {
@@ -148,9 +230,10 @@ function parseJwtPayload(token) {
 
 function signOutOidc() {
   const idToken = sessionStorage.getItem('nd_id_token');
-  sessionStorage.removeItem('nd_access_token');
-  sessionStorage.removeItem('nd_id_token');
-  state.accessToken = null;
+  clearOidcTokens();
+  sessionStorage.setItem('nd_signed_out', '1');
+  sessionStorage.removeItem('nd_silent_sso_checked');
+  sessionStorage.removeItem('nd_oidc_silent');
   const { url, realm } = state.config.auth;
   const params = new URLSearchParams({ post_logout_redirect_uri: `${window.location.origin}${BASE_PATH}/` });
   if (idToken) params.set('id_token_hint', idToken);
@@ -164,17 +247,25 @@ function authHeaders() {
   return { 'X-ND-Actor-Id': state.pilotActor.id, 'X-ND-Actor-Token': state.pilotActor.token };
 }
 
-async function apiFetch(path, options = {}) {
+async function apiFetch(path, options = {}, retriedAfterRefresh = false) {
+  if (state.oidcMode && state.accessToken && isTokenExpiredOrExpiring(state.accessToken)) {
+    await refreshAccessToken();
+  }
   const headers = { 'Content-Type': 'application/json', ...authHeaders(), ...(options.headers || {}) };
   const res = await fetch(apiUrl(path), { ...options, headers });
   const text = await res.text();
   let json = null;
   try { json = text ? JSON.parse(text) : null; } catch { json = { raw: text }; }
   if (!res.ok) {
-    if (res.status === 401 && state.oidcMode && state.accessToken) {
-      sessionStorage.removeItem('nd_access_token');
-      sessionStorage.removeItem('nd_id_token');
-      state.accessToken = null;
+    if (res.status === 401 && state.oidcMode) {
+      if (!retriedAfterRefresh && await refreshAccessToken()) {
+        return apiFetch(path, options, true);
+      }
+      clearOidcTokens();
+      if (sessionStorage.getItem('nd_signed_out') !== '1' && sessionStorage.getItem('nd_silent_sso_checked') !== '1') {
+        await startOidcLogin({ silent: true });
+        return null;
+      }
       renderAuthControls();
       renderTaskList();
       if (state.activeTab === 'providers') renderSignInCard('providers-grid');
@@ -636,7 +727,19 @@ async function init() {
   });
 
   if (state.oidcMode) {
-    await handleOidcCallbackIfPresent();
+    const cb = await handleOidcCallbackIfPresent();
+    if (!cb.handled) {
+      if (state.accessToken && isTokenExpiredOrExpiring(state.accessToken)) {
+        const refreshed = await refreshAccessToken();
+        if (!refreshed) clearOidcTokens();
+      }
+      if (!state.accessToken
+          && sessionStorage.getItem('nd_signed_out') !== '1'
+          && sessionStorage.getItem('nd_silent_sso_checked') !== '1') {
+        await startOidcLogin({ silent: true });
+        return;
+      }
+    }
   }
 
   renderAuthControls();
