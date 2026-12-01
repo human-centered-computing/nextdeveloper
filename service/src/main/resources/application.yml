@@ -32,6 +32,13 @@ nextdeveloper:
   audit:
     nextlog-url: ${NEXTLOG_AUDIT_URL:}
     nextlog-api-key: ${NEXTLOG_INGEST_API_KEY:}
+  integrations:
+    nexthuman:
+      url: ${NEXTHUMAN_API_URL:}
+    nextcontribution:
+      url: ${NEXTCONTRIBUTION_API_URL:}
+    nextai:
+      url: ${NEXTAI_API_URL:}
   providers:
     local-llm:
       url: ${NEXTAI_LOCAL_LLM_URL:}

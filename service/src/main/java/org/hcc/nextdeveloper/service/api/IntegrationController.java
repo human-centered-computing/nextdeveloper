@@ -17,6 +17,7 @@ import org.hcc.nextdeveloper.service.persistence.OutboxJdbcRepository;
 import org.hcc.nextdeveloper.service.persistence.OutboxJdbcRepository.OutboxEventRow;
 import org.hcc.nextdeveloper.service.persistence.TaskJdbcRepository.TaskSummaryRow;
 import org.hcc.nextdeveloper.service.provider.AiProviderRouter;
+import org.hcc.nextdeveloper.service.provider.NextAiGatewayProviderAdapter;
 import org.hcc.nextdeveloper.service.security.ActorAuthenticationService;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestHeader;
@@ -35,6 +36,8 @@ public class IntegrationController {
     private final AiProviderRouter aiProviderRouter;
     private final OutboxJdbcRepository outboxRepository;
     private final NextHumanOversightPort nextHumanOversightPort;
+    private final MockNextContributionAdapter nextContributionAdapter;
+    private final NextAiGatewayProviderAdapter nextAiGatewayAdapter;
     private final NextLogAuditForwarder nextLogAuditForwarder;
     private final FactoryWorkflowService workflowService;
     private final ActorAuthenticationService authService;
@@ -44,6 +47,8 @@ public class IntegrationController {
             AiProviderRouter aiProviderRouter,
             OutboxJdbcRepository outboxRepository,
             NextHumanOversightPort nextHumanOversightPort,
+            MockNextContributionAdapter nextContributionAdapter,
+            NextAiGatewayProviderAdapter nextAiGatewayAdapter,
             NextLogAuditForwarder nextLogAuditForwarder,
             FactoryWorkflowService workflowService,
             ActorAuthenticationService authService,
@@ -52,6 +57,8 @@ public class IntegrationController {
         this.aiProviderRouter = aiProviderRouter;
         this.outboxRepository = outboxRepository;
         this.nextHumanOversightPort = nextHumanOversightPort;
+        this.nextContributionAdapter = nextContributionAdapter;
+        this.nextAiGatewayAdapter = nextAiGatewayAdapter;
         this.nextLogAuditForwarder = nextLogAuditForwarder;
         this.workflowService = workflowService;
         this.authService = authService;
@@ -153,12 +160,23 @@ public class IntegrationController {
                 "contractVersion", NextHumanOversightPort.CONTRACT_VERSION,
                 "status", probe.availabilityStatus().name(),
                 "humanCenterednessVerified", probe.humanCenterednessVerified(),
-                "fallbackGate", probe.requiredFallbackGate()
+                "fallbackGate", probe.requiredFallbackGate(),
+                "summary", probe.summary()
         ));
         status.put("nextContribution", Map.of(
                 "contractVersion", NextContributionPort.CONTRACT_VERSION,
-                "status", "LOCAL_MOCK_ADAPTER",
-                "disclosure", MockNextContributionAdapter.MODE_DISCLOSURE
+                "status", nextContributionAdapter.isRemoteConfigured()
+                        ? "LIVE_NEXTCONTRIBUTION_SERVICE"
+                        : "LOCAL_MOCK_ADAPTER",
+                "disclosure", nextContributionAdapter.isRemoteConfigured()
+                        ? MockNextContributionAdapter.LIVE_MODE_DISCLOSURE
+                        : MockNextContributionAdapter.MODE_DISCLOSURE
+        ));
+        status.put("nextAiGateway", Map.of(
+                "configured", nextAiGatewayAdapter.isConfigured(),
+                "mode", nextAiGatewayAdapter.isConfigured()
+                        ? "SHARED_ASSIST_GATEWAY_FAIL_CLOSED"
+                        : "UNCONFIGURED_FAIL_CLOSED"
         ));
         status.put("nextRoadmap", Map.of(
                 "contractVersion", NextRoadmapPort.CONTRACT_VERSION,
