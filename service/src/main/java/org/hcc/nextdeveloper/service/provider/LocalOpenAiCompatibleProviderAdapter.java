@@ -89,16 +89,17 @@ public class LocalOpenAiCompatibleProviderAdapter implements AiProviderAdapter {
             Map<String, Object> payload = Map.of(
                     "model", modelName,
                     "temperature", 0.2,
+                    "max_tokens", 256,
                     "messages", List.of(
                             Map.of("role", "system", "content",
                                     "You are a scoped NextDeveloper specialist (" + request.role()
-                                            + "). Produce concise, testable technical output and note uncertainties."),
+                                            + "). Produce concise, testable technical output in at most 4 short bullet points and note uncertainties. /no_think"),
                             Map.of("role", "user", "content", request.promptSummary())
                     )
             );
             HttpRequest.Builder builder = HttpRequest.newBuilder()
                     .uri(URI.create(endpointUrl))
-                    .timeout(Duration.ofSeconds(60))
+                    .timeout(Duration.ofSeconds(120))
                     .header("Content-Type", "application/json")
                     .POST(HttpRequest.BodyPublishers.ofString(objectMapper.writeValueAsString(payload)));
             if (!apiKey.isBlank()) {
