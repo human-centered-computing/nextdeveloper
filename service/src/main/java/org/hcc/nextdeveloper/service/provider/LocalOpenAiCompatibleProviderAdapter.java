@@ -89,11 +89,10 @@ public class LocalOpenAiCompatibleProviderAdapter implements AiProviderAdapter {
             Map<String, Object> payload = Map.of(
                     "model", modelName,
                     "temperature", 0.2,
-                    "max_tokens", 256,
+                    "max_tokens", request.role() == org.hcc.nextdeveloper.core.model.Role.DEVELOPER ? 8192 : 256,
                     "messages", List.of(
                             Map.of("role", "system", "content",
-                                    "You are a scoped NextDeveloper specialist (" + request.role()
-                                            + "). Produce concise, testable technical output in at most 4 short bullet points and note uncertainties. /no_think"),
+                                    ProviderOutput.instruction(request.role())),
                             Map.of("role", "user", "content", request.promptSummary())
                     )
             );
@@ -125,7 +124,7 @@ public class LocalOpenAiCompatibleProviderAdapter implements AiProviderAdapter {
                     false,
                     1,
                     BigDecimal.ZERO,
-                    content.length() > 1500 ? content.substring(0, 1500) + "..." : content,
+                    ProviderOutput.requireComplete(content),
                     digest,
                     "Local LLM output; requires independent verification and human approval before merge.",
                     clock.instant()

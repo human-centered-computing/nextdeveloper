@@ -86,10 +86,10 @@ public class OpenAiCodexProviderAdapter implements AiProviderAdapter {
             Map<String, Object> payload = Map.of(
                     "model", modelName,
                     "temperature", 0.2,
+                    "max_tokens", request.role() == org.hcc.nextdeveloper.core.model.Role.DEVELOPER ? 8192 : 1024,
                     "messages", List.of(
                             Map.of("role", "system", "content",
-                                    "You are a scoped NextDeveloper specialist (" + request.role()
-                                            + "). Produce concise technical output and list limitations."),
+                                    ProviderOutput.instruction(request.role())),
                             Map.of("role", "user", "content", request.promptSummary())
                     )
             );
@@ -117,7 +117,7 @@ public class OpenAiCodexProviderAdapter implements AiProviderAdapter {
                     false,
                     1,
                     new BigDecimal("0.05"),
-                    content.length() > 1500 ? content.substring(0, 1500) + "..." : content,
+                    ProviderOutput.requireComplete(content),
                     digest,
                     "External OpenAI API output; requires independent verification and human decision.",
                     clock.instant()

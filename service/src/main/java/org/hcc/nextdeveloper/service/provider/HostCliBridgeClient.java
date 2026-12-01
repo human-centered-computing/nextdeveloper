@@ -27,8 +27,6 @@ import org.springframework.stereotype.Component;
 @Component
 public class HostCliBridgeClient {
 
-    private static final int MAX_RESULT_CHARS = 48000;
-
     private final String bridgeBaseUrl;
     private final String bridgeToken;
     private final ObjectMapper objectMapper;
@@ -131,9 +129,7 @@ public class HostCliBridgeClient {
                         "Host CLI bridge returned empty output for '" + providerId + "'"
                 );
             }
-            String bounded = output.length() > MAX_RESULT_CHARS
-                    ? output.substring(0, MAX_RESULT_CHARS) + "..."
-                    : output;
+            String bounded = ProviderOutput.requireComplete(output);
             String digest = "sha256:" + DigestUtils.sha256Hex(providerId, modelVersion, request.taskId(), bounded);
             return new AiExecutionResult(
                     request.requestId(),

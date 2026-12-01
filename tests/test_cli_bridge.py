@@ -55,6 +55,12 @@ class CliBridgeTests(unittest.TestCase):
         except urllib.error.HTTPError as err:
             return err.code, json.loads(err.read().decode("utf-8"))
 
+    def test_structured_output_is_preserved_or_explicitly_rejected(self):
+        output = '{"files":[]}' + " " * 2000
+        self.assertEqual(output, cli_bridge._require_complete_output(output))
+        with self.assertRaises(RuntimeError):
+            cli_bridge._require_complete_output("x" * (cli_bridge.MAX_OUTPUT_CHARS + 1))
+
     def test_health_exposes_provider_status_without_secrets(self):
         code, data = self._request("GET", "/health")
         self.assertEqual(code, 200)

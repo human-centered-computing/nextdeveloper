@@ -113,7 +113,7 @@ public class GeminiProviderAdapter implements AiProviderAdapter {
                     false,
                     1,
                     new BigDecimal("0.04"),
-                    content.length() > 1500 ? content.substring(0, 1500) + "..." : content,
+                    ProviderOutput.requireComplete(content),
                     digest,
                     "External Gemini API output; AI review is evidence only, never final release permission.",
                     clock.instant()

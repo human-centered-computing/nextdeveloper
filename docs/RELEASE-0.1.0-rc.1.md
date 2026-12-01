@@ -17,6 +17,9 @@ remains the review and merge path. Repository visibility and branch protection a
 - English default UI; Turkish, German and Arabic resources retained, including new controls.
 - Generated code execution disabled by default. Mock synthetic execution remains available.
   Real generated tests require a separate disposable environment without credentials.
+- Complete provider output retained up to 48,000 characters; empty/oversized output fails
+  explicitly instead of silently truncating project JSON. Local producer prompts and output
+  token limit support structured projects; live inference remains unverified.
 - CI explicitly installs Java 21 and runs package verification, Python contracts and UI syntax.
 - Docker build uses a dependency cache with the actual verify step, avoiding a separate
   reactor-wide `dependency:go-offline` prefetch that stalled during this validation.
@@ -49,10 +52,10 @@ not require dropping V3 data. Never remove a production volume as rollback.
 ## Validation evidence
 
 - Host OpenJDK 26.0.1 compiling with Java 21 release target: `mvn -B verify` passed,
-  **29 Java tests** (14 core, 15 service), zero failures/errors/skips; executable service JAR built.
-- Python: **15 tests** passed (9 repository guard, 4 CLI bridge, 2 localization).
+  **32 Java tests** (14 core, 18 service), zero failures/errors/skips; executable service JAR built.
+- Python: **16 tests** passed (9 repository guard, 5 CLI bridge, 2 localization).
 - JavaScript syntax, shell syntax and whitespace checks passed.
-- Java 21 container build passed, including dependency-free core compilation and all 29 Java tests.
+- Java 21 container build passed, including dependency-free core compilation and all 32 Java tests.
 - Dedicated `nd-rc-validation` PostgreSQL 17/API/UI stack passed the smoke script: authentication,
   cross-project denial, idempotent contribution replay, two mock providers, failed-check and AI
   approval rejection, human approval, state/evidence recovery after restart, two-round synthetic

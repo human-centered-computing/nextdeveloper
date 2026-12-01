@@ -17,6 +17,7 @@ patch or push the requested product repository or validate its source revision. 
 checkout, revision binding and PR publication adapters remain production-track work.
 
 The producer may return a bounded JSON multi-file bundle (20 files, 64 KiB each, 256 KiB total).
+Provider responses are capped at 48,000 characters without silent JSON truncation.
 Paths reject traversal, Git metadata and duplicate normalized destinations. Test runner arguments
 are allowlisted; a runner allowlist and temporary directory do not isolate generated programs.
 Generated tests are disabled by default (`ND_EXECUTE_GENERATED_TESTS=false`). Explicit execution

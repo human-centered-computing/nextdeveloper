@@ -171,7 +171,7 @@ def execute_cli(provider_id: str, prompt: str, role: str, timeout_seconds: int) 
             return {
                 "providerId": "codex-cli",
                 "modelVersion": status["version"],
-                "output": output[:MAX_OUTPUT_CHARS],
+                "output": _require_complete_output(output),
                 "durationMs": int((time.time() - started) * 1000),
             }
 
@@ -201,9 +201,15 @@ def execute_cli(provider_id: str, prompt: str, role: str, timeout_seconds: int) 
         return {
             "providerId": "gemini-cli",
             "modelVersion": f"gemini-cli-{status['version']}",
-            "output": output[:MAX_OUTPUT_CHARS],
+            "output": _require_complete_output(output),
             "durationMs": int((time.time() - started) * 1000),
         }
+
+
+def _require_complete_output(output: str) -> str:
+    if not output or len(output) > MAX_OUTPUT_CHARS:
+        raise RuntimeError("Provider output empty or over size limit; partial artifacts are rejected")
+    return output
 
 
 def make_handler(expected_token: str, executor=execute_cli, prober=probe_providers):
