@@ -1,0 +1,27 @@
+name: Java Phase A pilot checks (advisory)
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  java-pilot:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - name: Checkout exact workflow revision
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: Verify ND-01 pure JDK 21 core compilation (zero external dependencies)
+        run: |
+          java -version
+          javac -version
+          mkdir -p /tmp/nd01-pure-check
+          javac --release 21 -d /tmp/nd01-pure-check $(find core/src/main/java -name '*.java')
+          rm -rf /tmp/nd01-pure-check
+      - name: Run ND-01 core and ND-02/03/04 service tests
+        run: mvn -B test

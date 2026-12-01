@@ -8,7 +8,7 @@
 
 NextDeveloper ist ein eigenständiges HCC-Projekt zur Lieferkoordination; Produkt-Repositorys, Laufzeit, Maintainer, Releases und Lizenzen bleiben eigenständig.
 
-**Status:** Dokumentations- und Architekturgrundlage; keine laufende Fabrik, eingesetzten Agenten, erzwungenen CI-Freigaben oder Offline-Wiederherstellung.
+**Status:** Phase-A-Lokalpilot umgesetzt (`core/` abhängigkeitsfreier Java-21-ND-01-Domänenkern + 12 Abnahmetests; `service/` Spring-Boot- + PostgreSQL-ND-02/03/04-Mock-Workflow-Dienst und Docker-Compose-Pilot). Noch keine Live-KI-Zugangsdaten, erzwungenen GitHub-Branch-Gates, kein NextHuman-Phase-B-Dienst, keine Offline-Wiederherstellungsprüfung und keine Produktionsfreigabe.
 
 ## Rollen und Arbeitsbereiche
 

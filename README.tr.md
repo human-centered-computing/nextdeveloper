@@ -6,7 +6,7 @@
 
 NextDeveloper bağımsız bir Human-Centered Computing projesidir. Yazılım teslimatını koordine eder; diğer ürünlerin kod depolarına veya çalışma zamanına sahip değildir. Her ürünün kendi deposu, sorumlusu, sürüm döngüsü ve lisansı vardır.
 
-**Durum:** Dokümantasyon ve mimari temeller. Henüz çalışan fabrika, konuşlandırılmış ajan, uygulanan CI geçitleri veya doğrulanmış çevrimdışı kurtarma yeteneği yoktur.
+**Durum:** Faz A yerel pilotu uygulandı (`core/` harici bağımlılıksız Java 21 ND-01 alan çekirdeği + 12 kabul testi; `service/` Spring Boot + PostgreSQL ND-02/03/04 mock iş akışı servisi ve Docker Compose pilotu). Henüz canlı yapay zekâ sağlayıcı anahtarı, zorunlu GitHub dal koruması, NextHuman Faz B servisi, çevrimdışı kurtarma doğrulaması veya üretim dağıtım yetkisi yoktur.
 
 ## Roller ve çalışma alanları
 

@@ -1,0 +1,246 @@
+package org.hcc.nextdeveloper.service.api;
+
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.List;
+import java.util.UUID;
+import org.hcc.nextdeveloper.core.contracts.AiExecutionRequest;
+import org.hcc.nextdeveloper.core.contracts.AiExecutionResult;
+import org.hcc.nextdeveloper.core.model.ActorPrincipal;
+import org.hcc.nextdeveloper.core.model.FactoryTask;
+import org.hcc.nextdeveloper.core.model.TaskAssignment;
+import org.hcc.nextdeveloper.core.model.TaskSpec;
+import org.hcc.nextdeveloper.service.api.ApiDtos.AssignTaskRequest;
+import org.hcc.nextdeveloper.service.api.ApiDtos.DeliverRequest;
+import org.hcc.nextdeveloper.service.api.ApiDtos.ExecuteAiRequest;
+import org.hcc.nextdeveloper.service.api.ApiDtos.HumanDecisionRequest;
+import org.hcc.nextdeveloper.service.api.ApiDtos.IndependentCheckRequest;
+import org.hcc.nextdeveloper.service.api.ApiDtos.ProposeTaskRequest;
+import org.hcc.nextdeveloper.service.api.ApiDtos.ScopeApprovalRequest;
+import org.hcc.nextdeveloper.service.api.ApiDtos.StartWorkRequest;
+import org.hcc.nextdeveloper.service.api.ApiDtos.SubmitRevisionRequest;
+import org.hcc.nextdeveloper.service.application.FactoryWorkflowService;
+import org.hcc.nextdeveloper.service.application.FactoryWorkflowService.RevisionSubmissionResult;
+import org.hcc.nextdeveloper.service.application.FactoryWorkflowService.TaskInspectionView;
+import org.hcc.nextdeveloper.service.config.PilotProperties;
+import org.hcc.nextdeveloper.service.persistence.TaskJdbcRepository.TaskSummaryRow;
+import org.hcc.nextdeveloper.service.security.ActorAuthenticationService;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+
+/**
+ * Versioned operator/workflow REST API (ND-02 / ND-03 / ND-04).
+ */
+@RestController
+@RequestMapping("/api/v1/tasks")
+public class FactoryController {
+
+    private final FactoryWorkflowService workflowService;
+    private final ActorAuthenticationService authService;
+    private final PilotProperties pilotProperties;
+    private final Clock clock;
+
+    public FactoryController(
+            FactoryWorkflowService workflowService,
+            ActorAuthenticationService authService,
+            PilotProperties pilotProperties,
+            Clock clock
+    ) {
+        this.workflowService = workflowService;
+        this.authService = authService;
+        this.pilotProperties = pilotProperties;
+        this.clock = clock;
+    }
+
+    @GetMapping
+    public List<TaskSummaryRow> listTasks(
+            @RequestHeader(value = ActorAuthenticationService.HEADER_ACTOR_ID, required = false) String actorId,
+            @RequestHeader(value = ActorAuthenticationService.HEADER_ACTOR_TOKEN, required = false) String token
+    ) {
+        authService.authenticate(actorId, token);
+        return workflowService.listTasks();
+    }
+
+    @GetMapping("/{taskId}")
+    public TaskInspectionView inspectTask(
+            @RequestHeader(value = ActorAuthenticationService.HEADER_ACTOR_ID, required = false) String actorId,
+            @RequestHeader(value = ActorAuthenticationService.HEADER_ACTOR_TOKEN, required = false) String token,
+            @PathVariable String taskId
+    ) {
+        authService.authenticate(actorId, token);
+        return workflowService.inspectTask(taskId);
+    }
+
+    @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
+    public FactoryTask proposeTask(
+            @RequestHeader(value = ActorAuthenticationService.HEADER_ACTOR_ID, required = false) String actorId,
+            @RequestHeader(value = ActorAuthenticationService.HEADER_ACTOR_TOKEN, required = false) String token,
+            @RequestBody ProposeTaskRequest req
+    ) {
+        ActorPrincipal actor = authService.authenticate(actorId, token);
+        String taskId = nonBlankOrDefault(req.taskId(), "task-" + UUID.randomUUID());
+        String requestId = nonBlankOrDefault(req.requestId(), "req-" + UUID.randomUUID());
+        String eventId = nonBlankOrDefault(req.eventId(), "evt-propose-" + taskId);
+        String policyRev = nonBlankOrDefault(req.securityPolicyRevision(), pilotProperties.getPolicyRevision());
+        boolean approvalReq = req.humanApprovalRequired() == null || req.humanApprovalRequired();
+
+        TaskSpec spec = new TaskSpec(
+                taskId, requestId, req.projectId(), req.repositoryRef(), req.sourceRevision(),
+                req.title(), req.naturalLanguageNeed(), req.purpose(), req.benefitHypothesis(),
+                req.acceptanceCriteria(), req.acceptanceCriteriaVersion(), req.dataClassification(),
+                req.approvedScope(), req.budgetLimitUsd(), req.timeLimitMinutes(),
+                req.accountableHumanId(), req.requiredRole(), policyRev,
+                req.requiredChecks(), approvalReq
+        );
+        return workflowService.proposeTask(actor, eventId, spec);
+    }
+
+    @PostMapping("/{taskId}/scope")
+    public FactoryTask approveScope(
+            @RequestHeader(value = ActorAuthenticationService.HEADER_ACTOR_ID, required = false) String actorId,
+            @RequestHeader(value = ActorAuthenticationService.HEADER_ACTOR_TOKEN, required = false) String token,
+            @PathVariable String taskId,
+            @RequestBody ScopeApprovalRequest req
+    ) {
+        ActorPrincipal actor = authService.authenticate(actorId, token);
+        String eventId = nonBlankOrDefault(req.eventId(), "evt-scope-" + UUID.randomUUID());
+        return workflowService.approveScope(actor, taskId, eventId, req.rationale());
+    }
+
+    @PostMapping("/{taskId}/assign")
+    public FactoryTask assignTask(
+            @RequestHeader(value = ActorAuthenticationService.HEADER_ACTOR_ID, required = false) String actorId,
+            @RequestHeader(value = ActorAuthenticationService.HEADER_ACTOR_TOKEN, required = false) String token,
+            @PathVariable String taskId,
+            @RequestBody AssignTaskRequest req
+    ) {
+        ActorPrincipal actor = authService.authenticate(actorId, token);
+        TaskInspectionView current = workflowService.inspectTask(taskId);
+        Instant now = clock.instant();
+        Instant expiresAt = req.expiresAt() != null ? req.expiresAt() : now.plus(Duration.ofHours(4));
+        String assignmentId = nonBlankOrDefault(req.assignmentId(), "assign-" + UUID.randomUUID());
+        String eventId = nonBlankOrDefault(req.eventId(), "evt-assign-" + UUID.randomUUID());
+
+        TaskAssignment assignment = new TaskAssignment(
+                assignmentId,
+                taskId,
+                current.task().getSpec().projectId(),
+                req.mode(),
+                req.participants(),
+                req.accountableHumanId(),
+                actor.actorId(),
+                now,
+                expiresAt
+        );
+        return workflowService.assignTask(actor, taskId, eventId, assignment);
+    }
+
+    @PostMapping("/{taskId}/start")
+    public FactoryTask startWork(
+            @RequestHeader(value = ActorAuthenticationService.HEADER_ACTOR_ID, required = false) String actorId,
+            @RequestHeader(value = ActorAuthenticationService.HEADER_ACTOR_TOKEN, required = false) String token,
+            @PathVariable String taskId,
+            @RequestBody(required = false) StartWorkRequest req
+    ) {
+        ActorPrincipal actor = authService.authenticate(actorId, token);
+        String eventId = req != null ? nonBlankOrDefault(req.eventId(), "evt-start-" + UUID.randomUUID())
+                : "evt-start-" + UUID.randomUUID();
+        return workflowService.startWork(actor, taskId, eventId);
+    }
+
+    @PostMapping("/{taskId}/execute-ai")
+    public AiExecutionResult executeAi(
+            @RequestHeader(value = ActorAuthenticationService.HEADER_ACTOR_ID, required = false) String actorId,
+            @RequestHeader(value = ActorAuthenticationService.HEADER_ACTOR_TOKEN, required = false) String token,
+            @PathVariable String taskId,
+            @RequestBody ExecuteAiRequest req
+    ) {
+        ActorPrincipal actor = authService.authenticate(actorId, token);
+        FactoryTask task = workflowService.inspectTask(taskId).task();
+        String requestId = nonBlankOrDefault(req.requestId(), "aireq-" + UUID.randomUUID());
+        int maxAttempts = req.maxAttempts() == null ? 2 : req.maxAttempts();
+        AiExecutionRequest execReq = new AiExecutionRequest(
+                requestId,
+                taskId,
+                task.getSpec().projectId(),
+                task.getSpec().sourceRevision(),
+                req.role() != null ? req.role() : task.getSpec().requiredRole(),
+                req.promptSummary(),
+                req.requiredCapabilities(),
+                task.getSpec().dataClassification(),
+                task.getSpec().budgetLimitUsd(),
+                maxAttempts
+        );
+        return workflowService.executeAiProvider(actor, taskId, req.providerId(), execReq);
+    }
+
+    @PostMapping("/{taskId}/revisions")
+    public RevisionSubmissionResult submitRevision(
+            @RequestHeader(value = ActorAuthenticationService.HEADER_ACTOR_ID, required = false) String actorId,
+            @RequestHeader(value = ActorAuthenticationService.HEADER_ACTOR_TOKEN, required = false) String token,
+            @PathVariable String taskId,
+            @RequestBody SubmitRevisionRequest req
+    ) {
+        ActorPrincipal uploader = authService.authenticate(actorId, token);
+        String eventId = nonBlankOrDefault(req.eventId(), "evt-rev-" + UUID.randomUUID());
+        return workflowService.submitRevision(
+                uploader, taskId, eventId, req.artifactId(), req.revisionId(),
+                req.contentDigest(), req.contributors(), req.summary()
+        );
+    }
+
+    @PostMapping("/{taskId}/checks")
+    public FactoryTask recordCheck(
+            @RequestHeader(value = ActorAuthenticationService.HEADER_ACTOR_ID, required = false) String actorId,
+            @RequestHeader(value = ActorAuthenticationService.HEADER_ACTOR_TOKEN, required = false) String token,
+            @PathVariable String taskId,
+            @RequestBody IndependentCheckRequest req
+    ) {
+        ActorPrincipal reviewer = authService.authenticate(actorId, token);
+        String eventId = nonBlankOrDefault(req.eventId(), "evt-chk-" + UUID.randomUUID());
+        return workflowService.recordIndependentCheck(
+                reviewer, taskId, eventId, req.revisionId(), req.checkType(),
+                req.outcome(), req.summary(), req.reproducibleCommand()
+        );
+    }
+
+    @PostMapping("/{taskId}/decisions")
+    public FactoryTask recordDecision(
+            @RequestHeader(value = ActorAuthenticationService.HEADER_ACTOR_ID, required = false) String actorId,
+            @RequestHeader(value = ActorAuthenticationService.HEADER_ACTOR_TOKEN, required = false) String token,
+            @PathVariable String taskId,
+            @RequestBody HumanDecisionRequest req
+    ) {
+        ActorPrincipal approver = authService.authenticate(actorId, token);
+        String eventId = nonBlankOrDefault(req.eventId(), "evt-dec-" + UUID.randomUUID());
+        return workflowService.recordHumanDecision(
+                approver, taskId, eventId, req.revisionId(), req.decisionType(),
+                req.rationale(), req.limitations()
+        );
+    }
+
+    @PostMapping("/{taskId}/deliver")
+    public FactoryTask deliverSimulated(
+            @RequestHeader(value = ActorAuthenticationService.HEADER_ACTOR_ID, required = false) String actorId,
+            @RequestHeader(value = ActorAuthenticationService.HEADER_ACTOR_TOKEN, required = false) String token,
+            @PathVariable String taskId,
+            @RequestBody DeliverRequest req
+    ) {
+        ActorPrincipal actor = authService.authenticate(actorId, token);
+        String eventId = nonBlankOrDefault(req.eventId(), "evt-del-" + UUID.randomUUID());
+        return workflowService.deliverSimulated(actor, taskId, eventId, req.revisionId(), req.deliveryNote());
+    }
+
+    private String nonBlankOrDefault(String value, String fallback) {
+        return (value == null || value.isBlank()) ? fallback : value;
+    }
+}
