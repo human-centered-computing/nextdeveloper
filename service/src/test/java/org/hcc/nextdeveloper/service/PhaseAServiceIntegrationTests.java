@@ -391,8 +391,16 @@ class PhaseAServiceIntegrationTests {
                         .content(objectMapper.writeValueAsString(new ScopeApprovalRequest("evt-sc-pipe-1", "Approved for isolated factory run"))))
                 .andExpect(status().isOk());
 
-        // Run autonomous pipeline with simulateInitialTestFailure=true -> round 1 fails real test, round 2 fixes & passes!
+        // An authenticated human outside the project cannot mint pipeline worker grants.
         mockMvc.perform(post("/api/v1/tasks/" + taskId + "/run-pipeline")
+                        .header(ActorAuthenticationService.HEADER_ACTOR_ID, "human-other-proj")
+                        .header(ActorAuthenticationService.HEADER_ACTOR_TOKEN, "pilot-other-token-01")
+                        .contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.errorCode", is("WRONG_PROJECT")));
+
+        // Run autonomous pipeline with simulateInitialTestFailure=true -> round 1 fails real test, round 2 fixes & passes!
+        var pipelineResult = mockMvc.perform(post("/api/v1/tasks/" + taskId + "/run-pipeline")
                         .header(ActorAuthenticationService.HEADER_ACTOR_ID, "human-maintainer-1")
                         .header(ActorAuthenticationService.HEADER_ACTOR_TOKEN, "pilot-maint-token-01")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -402,7 +410,19 @@ class PhaseAServiceIntegrationTests {
                 .andExpect(jsonPath("$.roundsExecuted", is(2)))
                 .andExpect(jsonPath("$.unifiedDiff", containsString("src/status.sh")))
                 .andExpect(jsonPath("$.testOutput", containsString("ALL FEATURE ACCEPTANCE CHECKS PASSED")))
-                .andExpect(jsonPath("$.securityScanJson", containsString("\"passed\"")));
+                .andExpect(jsonPath("$.securityScanJson", containsString("\"passed\""))).andReturn();
+
+        String runId = objectMapper.readTree(pipelineResult.getResponse().getContentAsString()).path("runId").asText();
+        mockMvc.perform(get("/api/v1/tasks/" + taskId + "/runs/" + runId + "/bundle.zip"))
+                .andExpect(status().isUnauthorized());
+        var zipResult = mockMvc.perform(get("/api/v1/tasks/" + taskId + "/runs/" + runId + "/bundle.zip")
+                        .header(ActorAuthenticationService.HEADER_ACTOR_ID, "human-maintainer-1")
+                        .header(ActorAuthenticationService.HEADER_ACTOR_TOKEN, "pilot-maint-token-01"))
+                .andExpect(status().isOk()).andReturn();
+        try (var zip = new java.util.zip.ZipInputStream(new java.io.ByteArrayInputStream(
+                zipResult.getResponse().getContentAsByteArray()))) {
+            org.junit.jupiter.api.Assertions.assertNotNull(zip.getNextEntry());
+        }
 
         // Task must be stopped cleanly at INDEPENDENT_REVIEW (NEVER auto-approved or auto-delivered!)
         mockMvc.perform(get("/api/v1/tasks/" + taskId)
@@ -410,7 +430,21 @@ class PhaseAServiceIntegrationTests {
                         .header(ActorAuthenticationService.HEADER_ACTOR_TOKEN, "pilot-maint-token-01"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.task.state", is("INDEPENDENT_REVIEW")))
-                .andExpect(jsonPath("$.pipelineRuns.length()", is(1)));
+                .andExpect(jsonPath("$.pipelineRuns.length()", is(1)))
+                .andExpect(jsonPath("$.contributionSummary.humanSegments", is(0)))
+                .andExpect(jsonPath("$.contributionSummary.aiSegments", is(1)));
+        mockMvc.perform(get("/api/v1/tasks/" + taskId)
+                        .header(ActorAuthenticationService.HEADER_ACTOR_ID, "human-other-proj")
+                        .header(ActorAuthenticationService.HEADER_ACTOR_TOKEN, "pilot-other-token-01"))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/v1/tasks/" + taskId + "/runs/" + runId + "/bundle.zip")
+                        .header(ActorAuthenticationService.HEADER_ACTOR_ID, "human-other-proj")
+                        .header(ActorAuthenticationService.HEADER_ACTOR_TOKEN, "pilot-other-token-01"))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/v1/tasks")
+                        .header(ActorAuthenticationService.HEADER_ACTOR_ID, "nd-worker-producer")
+                        .header(ActorAuthenticationService.HEADER_ACTOR_TOKEN, "internal-non-login-worker-nd-worker-producer"))
+                .andExpect(status().isUnauthorized());
 
         // Unconfigured live provider fails closed cleanly (422 CAPABILITY_UNSUPPORTED)
         mockMvc.perform(post("/api/v1/tasks/" + taskId + "/run-pipeline")

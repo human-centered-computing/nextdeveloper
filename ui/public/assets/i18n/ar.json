@@ -10,7 +10,7 @@
   "signOut": "تسجيل الخروج",
   "actorLabel": "الفاعل النشط",
   "phaseBadge": "مصنع المرحلة A",
-  "disclosureBanner": "عامل Git المعزول والاختبارات الحقيقية وفحص الأمن نشطة؛ الموافقة البشرية إلزامية.",
+  "disclosureBanner": "قاعدة Git تجريبية؛ الموافقة البشرية مطلوبة. تتطلب الاختبارات المولدة بيئة تشغيل معزولة منفصلة.",
   "adaptersLabel": "المحولات",
   "nextContributionStatusLabel": "NextContribution",
   "nextAiStatusLabel": "بوابة NextAI",
@@ -55,5 +55,10 @@
   "outboxTitle": "أحداث الصندوق الصادر المعاملاتي",
   "nextHumanStatusLabel": "رقابة NextHuman",
   "nextIdStatusLabel": "NextID OIDC",
-  "nextLogStatusLabel": "تدقيق NextLog"
+  "nextLogStatusLabel": "تدقيق NextLog",
+  "contributionTitle": "أدلة المساهمة",
+  "humanSegments": "أجزاء العمل البشري",
+  "aiSegments": "أجزاء عمل الذكاء الاصطناعي",
+  "contributionDisclosure": "مساهمات معلنة في المراجعة الحالية؛ ليست إثباتاً موثقاً للتأليف أو نسب الجهد أو الأثر الإنساني.",
+  "downloadBundle": "تنزيل المشروع بصيغة ZIP"
 }

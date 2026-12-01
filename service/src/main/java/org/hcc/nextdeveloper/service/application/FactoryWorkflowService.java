@@ -313,6 +313,31 @@ public class FactoryWorkflowService {
         return taskRepository.listAll();
     }
 
+    public boolean canReadTask(ActorPrincipal actor, TaskSpec spec) {
+        Instant now = clock.instant();
+        return effectiveGrants(actor, spec.projectId(), now).stream().anyMatch(g ->
+                g.projectId().equals(spec.projectId()) && g.isActiveAt(now)
+                        && g.allowedClassifications().contains(spec.dataClassification()));
+    }
+
+    public void authorizeTaskRead(ActorPrincipal actor, String taskId) {
+        if (!canReadTask(actor, loadTaskOrThrow(taskId).getSpec())) {
+            throw new DomainRuleException(ErrorCode.WRONG_PROJECT, "No active project/classification grant for task");
+        }
+    }
+
+    public List<TaskJdbcRepository.TaskSummaryRow> listTasksForActor(ActorPrincipal actor) {
+        return taskRepository.listAll().stream()
+                .filter(row -> canReadTask(actor, loadTaskOrThrow(row.taskId()).getSpec())).toList();
+    }
+
+    /** Authorize pipeline delegation before any temporary identities or grants are created. */
+    public void authorizePipelineOperator(ActorPrincipal actor, TaskSpec spec) {
+        Instant now = clock.instant();
+        authorizationPolicy.authorize(actor, effectiveGrants(actor, spec.projectId(), now),
+                spec.projectId(), ActionType.APPROVE_SCOPE, spec.dataClassification(), null, now);
+    }
+
     private List<PermissionGrant> effectiveGrants(ActorPrincipal actor, String projectId, Instant now) {
         List<PermissionGrant> combined = new java.util.ArrayList<>(grantRepository.findByActorId(actor.actorId()));
         combined.addAll(authService.resolveOidcSessionGrants(actor, projectId, now));
@@ -360,5 +385,10 @@ public class FactoryWorkflowService {
             List<TaskJdbcRepository.AiExecutionRow> aiExecutions,
             List<PipelineRunJdbcRepository.PipelineRunRecord> pipelineRuns
     ) {
+        public org.hcc.nextdeveloper.core.model.ContributionSummary getContributionSummary() {
+            return task.getCurrentRevision()
+                    .map(r -> org.hcc.nextdeveloper.core.model.ContributionSummary.from(r.revisionId(), r.contributors()))
+                    .orElseGet(() -> org.hcc.nextdeveloper.core.model.ContributionSummary.from(null, List.of()));
+        }
     }
 }

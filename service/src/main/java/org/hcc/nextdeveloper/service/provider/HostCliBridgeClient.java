@@ -27,7 +27,7 @@ import org.springframework.stereotype.Component;
 @Component
 public class HostCliBridgeClient {
 
-    private static final int MAX_RESULT_CHARS = 1800;
+    private static final int MAX_RESULT_CHARS = 48000;
 
     private final String bridgeBaseUrl;
     private final String bridgeToken;

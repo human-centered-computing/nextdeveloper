@@ -98,6 +98,7 @@ public class FactoryPipelineOrchestrator {
         Instant startedAt = clock.instant();
         FactoryTask task = workflowService.inspectTask(taskId).task();
         TaskSpec spec = task.getSpec();
+        workflowService.authorizePipelineOperator(triggeredBy, spec);
 
         if (task.getState() == WorkflowState.PROPOSED) {
             throw new DomainRuleException(
@@ -111,14 +112,20 @@ public class FactoryPipelineOrchestrator {
 
         String producerId = (producerProviderId == null || producerProviderId.isBlank()) ? "mock-codex" : producerProviderId;
         String reviewerId = (reviewerProviderId == null || reviewerProviderId.isBlank()) ? "mock-gemini" : reviewerProviderId;
+        if (producerId.equals(reviewerId)) {
+            throw new DomainRuleException(ErrorCode.VALIDATION_ERROR, "Producer and reviewer providers must differ");
+        }
+        if (simulateInitialTestFailure && !Set.of("mock-codex", "mock-gemini").contains(producerId)) {
+            throw new DomainRuleException(ErrorCode.VALIDATION_ERROR, "Defect simulation is mock-only");
+        }
         int maxRounds = Math.max(1, Math.min(requestedMaxRounds <= 0 ? 3 : requestedMaxRounds, MAX_ALLOWED_ROUNDS));
 
         String runId = "run-" + UUID.randomUUID().toString().substring(0, 12);
 
         // Distinct non-login worker identities with narrowly scoped, 30-minute expiring grants
-        ActorPrincipal orchestrator = ensureWorkerIdentity(WORKER_ORCH_ID, "Factory Orchestrator", ActorType.HUMAN, startedAt);
+        ActorPrincipal orchestrator = ensureWorkerIdentity(WORKER_ORCH_ID, "Factory Orchestrator", ActorType.AI_WORKLOAD, startedAt);
         ActorPrincipal producerWorker = ensureWorkerIdentity(WORKER_PRODUCER_ID, "Isolated AI Producer Worker", ActorType.AI_WORKLOAD, startedAt);
-        ActorPrincipal independentVerifier = ensureWorkerIdentity(WORKER_VERIFIER_ID, "Independent Test & Security Verifier", ActorType.HUMAN, startedAt);
+        ActorPrincipal independentVerifier = ensureWorkerIdentity(WORKER_VERIFIER_ID, "Automated Test & Security Verifier", ActorType.AI_WORKLOAD, startedAt);
 
         boolean needsNewAssignment = task.getState() == WorkflowState.SCOPED
                 || task.getState() == WorkflowState.BLOCKED
@@ -181,11 +188,10 @@ public class FactoryPipelineOrchestrator {
             session = gitWorker.openIsolatedBranch(spec, runId);
 
             String previousFeedback = "";
+            boolean requestMultiFileJson = !producerId.startsWith("mock-");
             for (int round = 1; round <= maxRounds; round++) {
                 roundsExecuted = round;
-                String prompt = "Task: " + spec.title() + "\nNeed: " + spec.naturalLanguageNeed()
-                        + "\nAcceptance: " + spec.acceptanceCriteria()
-                        + (previousFeedback.isBlank() ? "" : "\nPrevious check failure to fix:\n" + previousFeedback);
+                String prompt = buildProducerPrompt(spec, previousFeedback, requestMultiFileJson);
 
                 AiExecutionResult producerOut = workflowService.executeAiProvider(
                         producerWorker,
@@ -206,9 +212,12 @@ public class FactoryPipelineOrchestrator {
                 );
 
                 boolean injectDefect = simulateInitialTestFailure && round == 1;
-                lastRound = gitWorker.applyPatchAndVerify(
-                        session, spec, round, producerOut.providerId(), producerOut.proposedArtifactSummary(), injectDefect
-                );
+                try {
+                    lastRound = gitWorker.applyPatchAndVerify(
+                            session, spec, round, producerOut.providerId(), producerOut.proposedArtifactSummary(), injectDefect);
+                } catch (IllegalArgumentException ex) {
+                    throw new DomainRuleException(ErrorCode.VALIDATION_ERROR, "Invalid generated project bundle: " + ex.getMessage());
+                }
 
                 String revisionId = "rev-" + runId + "-r" + round + "-" + lastRound.commitSha().substring(0, 7);
                 finalRevisionId = revisionId;
@@ -266,10 +275,6 @@ public class FactoryPipelineOrchestrator {
                         continue;
                     } else {
                         // Escalate to human operator as BLOCKED after bounded correction rounds
-                        grantRepository.save(new PermissionGrant(
-                                "grant-esc-" + runId, triggeredBy.actorId(), spec.projectId(), Role.HUMAN_APPROVER,
-                                Set.of(ActionType.STOP_OR_BLOCK), scopedClass, null, startedAt, grantExpiry, false, triggeredBy.actorId()
-                        ));
                         workflowService.recordHumanDecision(
                                 triggeredBy,
                                 taskId,
@@ -316,12 +321,16 @@ public class FactoryPipelineOrchestrator {
         }
 
         String prTitle = "feat(" + spec.projectId() + "): " + spec.title();
+        String workspaceMode = (lastRound != null && lastRound.multiFileBundle())
+                ? "ISOLATED_MULTI_FILE_CODEGEN"
+                : "ISOLATED_EPHEMERAL_GIT_BRANCH";
         String prSummary = "Branch `" + session.branchName() + "` @ commit `"
                 + (lastRound != null ? lastRound.commitSha() : "none") + "` (" + roundsExecuted + "/" + maxRounds
-                + " rounds). Ready for independent human decision; never auto-merged.";
-        String limitations = "Executed in isolated ephemeral Git workspace; short-lived worker grants revoked after run; "
-                + "no direct push to main or autonomous merge. NextHuman Phase B oversight is UNAVAILABLE_DEFERRED. "
-                + "Actual human benefit must be measured via NextResult.";
+                + " rounds, mode=" + workspaceMode + "). Ready for independent human decision; never auto-merged.";
+        String limitations = "Synthetic baseline, not the target repository checkout; generated tests disabled unless opted in; "
+                + "temporary directory is not an OS sandbox; short-lived worker grants revoked after run; "
+                + "no direct push to main or autonomous merge. Independent human approval remains mandatory; "
+                + "actual human benefit must be measured via NextResult.";
 
         PipelineRunRecord record = new PipelineRunRecord(
                 runId,
@@ -330,7 +339,7 @@ public class FactoryPipelineOrchestrator {
                 triggeredBy.actorId(),
                 producerId,
                 reviewerId,
-                "ISOLATED_EPHEMERAL_GIT_BRANCH",
+                workspaceMode,
                 session.branchName(),
                 session.baseCommitSha(),
                 lastRound != null ? lastRound.commitSha() : null,
@@ -346,6 +355,7 @@ public class FactoryPipelineOrchestrator {
                 lastRound != null ? lastRound.securityScanJson() : "{}",
                 reviewNotes,
                 limitations,
+                lastRound != null ? lastRound.generatedFilesJson() : null,
                 startedAt,
                 clock.instant()
         );
@@ -357,21 +367,64 @@ public class FactoryPipelineOrchestrator {
         return pipelineRunRepository.findByTaskId(taskId);
     }
 
+    public byte[] exportRunBundleZip(String taskId, String runId) {
+        PipelineRunRecord run = pipelineRunRepository.findByTaskIdAndRunId(taskId, runId)
+                .orElseThrow(() -> new DomainRuleException(
+                        ErrorCode.VALIDATION_ERROR,
+                        "Pipeline run not found: " + runId + " for task " + taskId
+                ));
+        byte[] zip = gitWorker.buildZipArchive(run.generatedFilesJson());
+        if (zip.length == 0) {
+            throw new DomainRuleException(
+                    ErrorCode.VALIDATION_ERROR,
+                    "No downloadable generated files persisted for run: " + runId
+            );
+        }
+        return zip;
+    }
+
+    private String buildProducerPrompt(TaskSpec spec, String previousFeedback, boolean requestMultiFileJson) {
+        if (!requestMultiFileJson) {
+            return "Task: " + spec.title() + "\nNeed: " + spec.naturalLanguageNeed()
+                    + "\nAcceptance: " + spec.acceptanceCriteria()
+                    + (previousFeedback.isBlank() ? "" : "\nPrevious check failure to fix:\n" + previousFeedback);
+        }
+        return "Generate a complete, self-contained, runnable software project for the following task.\n"
+                + "Task title: " + spec.title() + "\n"
+                + "Target repository: " + spec.repositoryRef() + "\n"
+                + "Natural language need: " + spec.naturalLanguageNeed() + "\n"
+                + "Purpose: " + spec.purpose() + "\n"
+                + "Acceptance criteria: " + spec.acceptanceCriteria() + "\n\n"
+                + "STRICT OUTPUT CONTRACT:\n"
+                + "Return ONLY a single valid JSON object (no markdown commentary outside JSON) with this exact schema:\n"
+                + "{\"summary\":\"short technical summary\","
+                + "\"testCommand\":\"python3 -m unittest discover -s tests -v\","
+                + "\"files\":[{\"path\":\"README.md\",\"content\":\"...\"},{\"path\":\"src/...\",\"content\":\"...\"},{\"path\":\"tests/test_....py\",\"content\":\"...\"}]}\n"
+                + "ENGINEERING RULES:\n"
+                + "- Use Python 3 standard library ONLY (zero pip installs / zero external network dependencies).\n"
+                + "- Include clean, modular source code under src/ (and optional static HTML/CSS/JS served by Python http.server if a web UI fits the need).\n"
+                + "- Include comprehensive, real unit tests under tests/test_*.py that pass with `python3 -m unittest discover -s tests -v` (PYTHONPATH is repo root).\n"
+                + "- Include README.md with exact local run & test commands.\n"
+                + "- Use safe relative file paths only; never include secrets, .env files, or private keys.\n"
+                + (previousFeedback.isBlank() ? "" : "\nPREVIOUS ROUND CHECK FAILURE TO FIX:\n" + previousFeedback);
+    }
+
     private ActorPrincipal ensureWorkerIdentity(String actorId, String displayName, ActorType type, Instant now) {
         Integer count = jdbc.sql("SELECT COUNT(*) FROM actors WHERE actor_id = :id")
                 .param("id", actorId).query(Integer.class).single();
         if (count == null || count == 0) {
             jdbc.sql("""
                     INSERT INTO actors (actor_id, display_name, actor_type, token_hash, active, created_at)
-                    VALUES (:id, :name, :type, :hash, TRUE, :createdAt)
+                    VALUES (:id, :name, :type, :hash, FALSE, :createdAt)
                     """)
                     .param("id", actorId)
                     .param("name", displayName)
                     .param("type", type.name())
-                    .param("hash", ActorAuthenticationService.hashToken("internal-non-login-worker-" + actorId))
+                    .param("hash", ActorAuthenticationService.hashToken(UUID.randomUUID().toString()))
                     .param("createdAt", Timestamp.from(now))
                     .update();
         }
+        jdbc.sql("UPDATE actors SET active = FALSE WHERE actor_id = :id").param("id", actorId).update();
         return new ActorPrincipal(actorId, displayName, type);
     }
 

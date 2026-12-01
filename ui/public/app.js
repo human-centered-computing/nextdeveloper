@@ -11,7 +11,7 @@ const PILOT_ACTORS = [
 const BASE_PATH = window.location.pathname.startsWith('/nextdeveloper') ? '/nextdeveloper' : '';
 
 const state = {
-  lang: localStorage.getItem('nd_lang') || 'tr',
+  lang: localStorage.getItem('nd_lang') || 'en',
   activeTab: 'factory',
   dict: {},
   config: null,
@@ -543,6 +543,7 @@ function renderTaskDetail() {
   const task = d.task;
   const spec = task.spec;
   const rev = task.currentRevisionId || 'rev-v1';
+  const contribution = d.contributionSummary || {};
   const latestRun = (d.pipelineRuns && d.pipelineRuns.length > 0) ? d.pipelineRuns[0] : null;
 
   container.innerHTML = `
@@ -620,7 +621,14 @@ function renderTaskDetail() {
       <div class="diff-view">${renderUnifiedDiff(latestRun.unifiedDiff)}</div>
       <div class="console-view" style="margin-top:8px">$ ${escapeHtml(latestRun.testCommand)}\n${escapeHtml(latestRun.testOutput)}</div>
       <p class="muted" style="margin-top:6px">${escapeHtml(latestRun.limitations)}</p>
+      ${latestRun.generatedFilesJson ? `<button type="button" class="btn" id="act-download">${t('downloadBundle')}</button>` : ''}
     ` : ''}
+
+    <h3>${t('contributionTitle')}</h3>
+    <p>${t('humanSegments')}: ${contribution.humanSegments || 0} · ${t('aiSegments')}: ${contribution.aiSegments || 0}</p>
+    <p class="muted">${t('contributionDisclosure')}</p>
+    ${(task.currentRevision?.contributors || task.revisions.find(r => r.revisionId === task.currentRevisionId)?.contributors || []).map(c =>
+      `<div class="evidence-item"><code>${escapeHtml(c.actorId)}</code> · ${escapeHtml(c.actorType)} · ${escapeHtml(c.role)} · ${escapeHtml(c.workSegment)} · ${escapeHtml(c.aiProvider || '')} ${escapeHtml(c.aiModelVersion || '')}</div>`).join('')}
 
     <h3 style="margin-top:16px">${t('tabRevisions')} (${task.revisions.length})</h3>
     <div class="evidence-list">
@@ -645,6 +653,19 @@ function renderTaskDetail() {
       showToast(successMsg);
       await loadTasks();
       await loadTaskDetail(id);
+    } catch (err) { showToast(err.message, true); }
+  };
+
+  const downloadButton = document.getElementById('act-download');
+  if (downloadButton) downloadButton.onclick = async () => {
+    try {
+      if (state.oidcMode && state.accessToken && isTokenExpiredOrExpiring(state.accessToken)) await refreshAccessToken();
+      const response = await fetch(apiUrl(`/api/v1/tasks/${encodeURIComponent(id)}/runs/${encodeURIComponent(latestRun.runId)}/bundle.zip`), { headers: authHeaders() });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const url = URL.createObjectURL(await response.blob());
+      const link = document.createElement('a');
+      link.href = url; link.download = `${id}-${latestRun.runId}.zip`; link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch (err) { showToast(err.message, true); }
   };
 

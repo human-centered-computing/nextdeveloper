@@ -2,6 +2,23 @@
 
 [English](README.md) · [Türkçe](README.tr.md) · [Deutsch](README.de.md) · [العربية](README.ar.md)
 
+
+## 0.1.0-rc.1 sürüm adayı
+
+Mevcut fabrika pilotuna kalıcı çok dosyalı proje çıktısı ve kimlik doğrulamalı ZIP indirme,
+daha sıkı dosya yolu/test doğrulaması, proje yetkisine bağlı çalıştırma ve okuma erişimi,
+giriş yapamayan iç çalışanlar ve geçerli revizyondaki beyan edilmiş insan/AI katkı sayıları eklendi.
+Varsayılan arayüz dili İngilizcedir; Türkçe, Almanca ve Arapça (RTL) seçilebilir.
+Mevcut içerik ve geliştirme geçmişi korunur. [Sürüm ve doğrulama kaydı](docs/RELEASE-0.1.0-rc.1.md) İngilizce kanonik kaynaktır.
+
+Git tabanı sentetiktir; hedef ürün reposunun kopyası değildir. Üretilen testlerin çalıştırılması
+varsayılan olarak kapalıdır; ayrı, geçici ve kimlik bilgisi içermeyen bir ortam gerektirir.
+Katkı sayıları doğrulanmış yazarlık, emek yüzdesi veya insani fayda ölçümü değildir.
+Otomatik kontroller ve AI notları bağımsız insan incelemesinin yerine geçmez.
+Derleme: `mvn -B verify`; Python: `python3 -m unittest discover -s tests -v`.
+Yerel pilot: `docker compose up -d --build`, ardından `./scripts/docker-smoke-test.sh`.
+Bu özel depo için bir önizleme sürüm adayıdır; üretim kurulumu değildir.
+
 **İnsan merkezli yazılım fabrikası — insan ve yapay zekâ iş birliği, bağımsız doğrulama, açık kaynak teslimatı.**
 
 NextDeveloper bağımsız bir Human-Centered Computing projesidir. Yazılım teslimatını koordine eder; diğer ürünlerin kod depolarına veya çalışma zamanına sahip değildir. Her ürünün kendi deposu, sorumlusu, sürüm döngüsü ve lisansı vardır.

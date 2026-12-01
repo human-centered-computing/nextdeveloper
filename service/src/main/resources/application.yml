@@ -24,6 +24,8 @@ management:
       show-details: when_authorized
 
 nextdeveloper:
+  worker:
+    execute-generated-tests: ${ND_EXECUTE_GENERATED_TESTS:false}
   security:
     oidc-enabled: ${NEXTDEVELOPER_OIDC_ENABLED:false}
     issuer-uri: ${NEXTDEVELOPER_ISSUER_URI:}

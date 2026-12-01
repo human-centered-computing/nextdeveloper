@@ -71,8 +71,8 @@ public class FactoryController {
             @RequestHeader(value = ActorAuthenticationService.HEADER_ACTOR_ID, required = false) String actorId,
             @RequestHeader(value = ActorAuthenticationService.HEADER_ACTOR_TOKEN, required = false) String token
     ) {
-        authService.authenticate(actorId, token);
-        return workflowService.listTasks();
+        ActorPrincipal actor = authService.authenticate(actorId, token);
+        return workflowService.listTasksForActor(actor);
     }
 
     @GetMapping("/{taskId}")
@@ -81,7 +81,8 @@ public class FactoryController {
             @RequestHeader(value = ActorAuthenticationService.HEADER_ACTOR_TOKEN, required = false) String token,
             @PathVariable String taskId
     ) {
-        authService.authenticate(actorId, token);
+        ActorPrincipal actor = authService.authenticate(actorId, token);
+        workflowService.authorizeTaskRead(actor, taskId);
         return workflowService.inspectTask(taskId);
     }
 
@@ -267,8 +268,26 @@ public class FactoryController {
             @RequestHeader(value = ActorAuthenticationService.HEADER_ACTOR_TOKEN, required = false) String token,
             @PathVariable String taskId
     ) {
-        authService.authenticate(actorId, token);
+        ActorPrincipal actor = authService.authenticate(actorId, token);
+        workflowService.authorizeTaskRead(actor, taskId);
         return pipelineOrchestrator.listRunsForTask(taskId);
+    }
+
+    @GetMapping(value = "/{taskId}/runs/{runId}/bundle.zip", produces = "application/zip")
+    public org.springframework.http.ResponseEntity<byte[]> downloadRunBundle(
+            @RequestHeader(value = ActorAuthenticationService.HEADER_ACTOR_ID, required = false) String actorId,
+            @RequestHeader(value = ActorAuthenticationService.HEADER_ACTOR_TOKEN, required = false) String token,
+            @PathVariable String taskId,
+            @PathVariable String runId
+    ) {
+        ActorPrincipal actor = authService.authenticate(actorId, token);
+        workflowService.authorizeTaskRead(actor, taskId);
+        byte[] zipBytes = pipelineOrchestrator.exportRunBundleZip(taskId, runId);
+        String safeName = (taskId + "-" + runId).replaceAll("[^a-zA-Z0-9._-]", "-") + ".zip";
+        return org.springframework.http.ResponseEntity.ok()
+                .header("Content-Disposition", "attachment; filename=\"" + safeName + "\"")
+                .header("Cache-Control", "no-store")
+                .body(zipBytes);
     }
 
     private String nonBlankOrDefault(String value, String fallback) {

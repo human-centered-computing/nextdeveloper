@@ -290,5 +290,44 @@ AUTO_INSPECT=$(curl -fsS "${BASE_URL}/api/v1/tasks/${AUTO_TASK_ID}" \
 echo "$AUTO_INSPECT" | jq -e '.task.state == "INDEPENDENT_REVIEW" and (.pipelineRuns | length) == 1' >/dev/null
 echo "PASS [Human Gate Enforced]: Autonomous pipeline persisted run record and stopped cleanly at INDEPENDENT_REVIEW."
 
+echo "==> 10. Verify persisted ZIP artifact and declared contribution counters"
+echo "$AUTO_INSPECT" | jq -e '.contributionSummary.humanSegments == 0 and .contributionSummary.aiSegments == 1' >/dev/null
+AUTO_RUN_ID=$(echo "$RUN_JSON" | jq -r '.runId')
+ZIP_BEFORE=$(mktemp)
+ZIP_AFTER=$(mktemp)
+trap 'rm -f "$ZIP_BEFORE" "$ZIP_AFTER"' EXIT
+BUNDLE_URL="${BASE_URL}/api/v1/tasks/${AUTO_TASK_ID}/runs/${AUTO_RUN_ID}/bundle.zip"
+curl -fsS "$BUNDLE_URL" \
+  -H "X-ND-Actor-Id: human-maintainer-1" \
+  -H "X-ND-Actor-Token: pilot-maint-token-01" -o "$ZIP_BEFORE"
+python3 - "$ZIP_BEFORE" <<'PYZIP'
+import sys
+import zipfile
+with zipfile.ZipFile(sys.argv[1]) as archive:
+    assert "src/status.sh" in archive.namelist()
+    assert archive.testzip() is None
+PYZIP
+if [ "${SKIP_RESTART_TEST:-false}" != "true" ]; then
+  docker compose restart nextdeveloper-api
+  for i in $(seq 1 30); do
+    if curl -fsS "${BASE_URL}/actuator/health" | grep -q '\"status\":\"UP\"'; then
+      break
+    fi
+    sleep 2
+  done
+  curl -fsS "$BUNDLE_URL" \
+    -H "X-ND-Actor-Id: human-maintainer-1" \
+    -H "X-ND-Actor-Token: pilot-maint-token-01" -o "$ZIP_AFTER"
+  # ZIP entry timestamps may differ; compare the persisted file contents instead.
+  python3 - "$ZIP_BEFORE" "$ZIP_AFTER" <<'PYZIP'
+import sys
+import zipfile
+with zipfile.ZipFile(sys.argv[1]) as before, zipfile.ZipFile(sys.argv[2]) as after:
+    assert before.namelist() == after.namelist()
+    assert all(before.read(name) == after.read(name) for name in before.namelist())
+PYZIP
+fi
+echo "PASS [Artifacts]: ZIP is valid and generated files remain downloadable after restart."
+
 echo "ALL DOCKER SMOKE TESTS PASSED (taskId=${TASK_ID}, autoTaskId=${AUTO_TASK_ID})."
 

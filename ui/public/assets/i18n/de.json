@@ -10,7 +10,7 @@
   "signOut": "Abmelden",
   "actorLabel": "Aktiver Akteur",
   "phaseBadge": "PHASE A FABRIK",
-  "disclosureBanner": "Isolierter Git-Worker + echte Tests + Sicherheitsscan aktiv; menschliche Freigabe ist zwingend.",
+  "disclosureBanner": "Synthetische Git-Basis; menschliche Freigabe erforderlich. Generierte Tests benötigen eine separat isolierte Laufzeit.",
   "adaptersLabel": "Adapter",
   "nextContributionStatusLabel": "NextContribution",
   "nextAiStatusLabel": "NextAI-Gateway",
@@ -55,5 +55,10 @@
   "outboxTitle": "Transaktionale Outbox-Ereignisse",
   "nextHumanStatusLabel": "NextHuman-Aufsicht",
   "nextIdStatusLabel": "NextID OIDC",
-  "nextLogStatusLabel": "NextLog Audit"
+  "nextLogStatusLabel": "NextLog Audit",
+  "contributionTitle": "Beitragsnachweise",
+  "humanSegments": "Menschliche Arbeitsanteile",
+  "aiSegments": "KI-Arbeitsanteile",
+  "contributionDisclosure": "Deklarierte Beiträge der aktuellen Revision; keine verifizierte Urheberschaft, Aufwandsprozente oder menschliche Wirkung.",
+  "downloadBundle": "Projekt-ZIP herunterladen"
 }

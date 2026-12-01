@@ -10,7 +10,7 @@
   "signOut": "Sign out",
   "actorLabel": "Active Actor",
   "phaseBadge": "PHASE A FACTORY",
-  "disclosureBanner": "Isolated Git worker + real tests + security scan active; human approval is mandatory.",
+  "disclosureBanner": "Synthetic Git baseline; human approval required. Generated tests require a separately isolated runner.",
   "adaptersLabel": "Adapters",
   "nextContributionStatusLabel": "NextContribution",
   "nextAiStatusLabel": "NextAI Gateway",
@@ -55,5 +55,10 @@
   "outboxTitle": "Transactional Outbox Events (PostgreSQL)",
   "nextHumanStatusLabel": "NextHuman Oversight",
   "nextIdStatusLabel": "NextID OIDC",
-  "nextLogStatusLabel": "NextLog Audit"
+  "nextLogStatusLabel": "NextLog Audit",
+  "contributionTitle": "Contribution evidence",
+  "humanSegments": "Human work segments",
+  "aiSegments": "AI work segments",
+  "contributionDisclosure": "Declared contributions on the current revision; not verified authorship, effort percentages, or human impact.",
+  "downloadBundle": "Download project ZIP"
 }

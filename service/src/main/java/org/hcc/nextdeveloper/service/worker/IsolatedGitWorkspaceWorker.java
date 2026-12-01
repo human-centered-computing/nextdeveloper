@@ -1,6 +1,8 @@
 package org.hcc.nextdeveloper.service.worker;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -10,20 +12,27 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
 import org.hcc.nextdeveloper.core.model.TaskSpec;
+import org.hcc.nextdeveloper.service.worker.GeneratedProjectBundle.GeneratedFile;
 import org.springframework.stereotype.Component;
+import org.springframework.beans.factory.annotation.Value;
 
 /**
- * Sandboxed ephemeral Git workspace worker executing isolated feature-branch commits,
- * real shell/unit test verification, unified diff generation, and exact-commit
- * repository security scanning (matching security/checks/repository_guard.py rules).
+ * Temporary Git workspace worker executing isolated feature-branch commits,
+ * structured multi-file code generation (Phase B) with synthetic fallback (Phase A),
+ * real allowlisted unit/shell test verification, unified diff generation, exact-commit
+ * repository security scanning, and downloadable ZIP artifact packaging.
  *
- * Security boundary (ND-03): Never pushes to main, never writes outside /tmp/nd-workspaces,
- * and never prints secret values.
+ * This directory and the runner allowlist are NOT an OS security boundary. Generated code
+ * executes only by explicit operator opt-in in a disposable credential-free environment.
+ * Never pushes to main. The baseline is synthetic, not a checkout of the target revision.
  */
 @Component
 public class IsolatedGitWorkspaceWorker {
@@ -42,17 +51,20 @@ public class IsolatedGitWorkspaceWorker {
     );
 
     private final ObjectMapper objectMapper;
+    private final boolean executeGeneratedTests;
 
-    public IsolatedGitWorkspaceWorker(ObjectMapper objectMapper) {
+    public IsolatedGitWorkspaceWorker(ObjectMapper objectMapper,
+            @Value("${nextdeveloper.worker.execute-generated-tests:false}") boolean executeGeneratedTests) {
         this.objectMapper = objectMapper;
+        this.executeGeneratedTests = executeGeneratedTests;
     }
 
     public WorkspaceSession openIsolatedBranch(TaskSpec spec, String runId) {
         try {
             String safeTask = sanitizeId(spec.taskId());
             String safeRun = sanitizeId(runId);
-            Path dir = WORKSPACE_ROOT.resolve(safeTask).resolve(safeRun);
-            Files.createDirectories(dir);
+            Files.createDirectories(WORKSPACE_ROOT);
+            Path dir = Files.createTempDirectory(WORKSPACE_ROOT, "run-");
 
             runCmd(dir, "git", "init", "-q", "-b", "main");
             runCmd(dir, "git", "config", "user.name", "NextDeveloper Isolated Worker");
@@ -95,63 +107,144 @@ public class IsolatedGitWorkspaceWorker {
         try {
             Path dir = session.workspaceDir();
             String safeTask = sanitizeId(spec.taskId());
-            String featureStatus = simulateDefectThisRound ? "defect_missing_field" : "ok";
 
-            // Apply structured feature implementation on isolated feature branch
-            String implScript = "#!/usr/bin/env sh\n"
-                    + "# Task: " + safeTask + " (round " + round + ", producer: " + producerProviderId + ")\n"
-                    + "# Need: " + oneLine(spec.naturalLanguageNeed()) + "\n"
-                    + "printf '{\"status\":\"" + featureStatus + "\",\"task\":\"" + safeTask
-                    + "\",\"round\":" + round + ",\"accessible\":true}\\n'\n";
-            Files.writeString(dir.resolve("src/status.sh"), implScript, StandardCharsets.UTF_8);
+            Optional<GeneratedProjectBundle> parsedBundle = Optional.empty();
+            if (!simulateDefectThisRound) {
+                parsedBundle = GeneratedProjectBundle.tryParse(objectMapper, producerSummary);
+            }
 
-            String docNote = "# " + spec.repositoryRef() + "\n\n"
-                    + "## Proposed Feature (" + spec.taskId() + " — Round " + round + ")\n"
-                    + "- **Need:** " + oneLine(spec.naturalLanguageNeed()) + "\n"
-                    + "- **Purpose:** " + oneLine(spec.purpose()) + "\n"
-                    + "- **Producer:** `" + producerProviderId + "`\n"
-                    + "- **Summary:** " + oneLine(producerSummary) + "\n"
-                    + "- **Acceptance criteria (" + spec.acceptanceCriteriaVersion() + "):** "
-                    + oneLine(spec.acceptanceCriteria()) + "\n";
-            Files.writeString(dir.resolve("README.md"), docNote, StandardCharsets.UTF_8);
+            if (parsedBundle.isEmpty() && !Set.of("mock-codex", "mock-gemini").contains(producerProviderId)) {
+                throw new IllegalArgumentException("Live provider must return a valid project bundle; synthetic fallback is mock-only");
+            }
+            boolean multiFile = parsedBundle.isPresent();
+            String testCommandDisplay;
+            String[] testArgv;
+            Map<String, String> writtenFiles = new LinkedHashMap<>();
 
-            // Real executable acceptance test script verifying feature output
-            String testScript = "#!/usr/bin/env sh\n"
-                    + "set -eu\n"
-                    + "OUT=$(sh src/status.sh)\n"
-                    + "echo \"Observed output: $OUT\"\n"
-                    + "echo \"$OUT\" | grep -q '\"status\":\"ok\"'\n"
-                    + "echo \"$OUT\" | grep -q '\"accessible\":true'\n"
-                    + "echo \"ALL FEATURE ACCEPTANCE CHECKS PASSED\"\n";
-            Files.writeString(dir.resolve("tests/run_tests.sh"), testScript, StandardCharsets.UTF_8);
+            if (multiFile) {
+                GeneratedProjectBundle bundle = parsedBundle.get();
+                // Replace baseline synthetic scaffolding with real generated product files
+                clearWorkspaceExceptGit(dir);
+                Path canonicalRoot = dir.toAbsolutePath().normalize();
+                for (GeneratedFile file : bundle.files()) {
+                    Path target = canonicalRoot.resolve(file.path()).normalize();
+                    if (!target.startsWith(canonicalRoot)) {
+                        throw new IllegalArgumentException("Resolved path escaped isolated workspace: " + file.path());
+                    }
+                    if (target.getParent() != null) {
+                        Files.createDirectories(target.getParent());
+                    }
+                    Files.writeString(target, file.content(), StandardCharsets.UTF_8);
+                    writtenFiles.put(file.path(), file.content());
+                }
+                testCommandDisplay = bundle.testCommand();
+                testArgv = GeneratedProjectBundle.resolveAllowlistedCommand(testCommandDisplay);
+            } else {
+                // Phase A synthetic single-script fallback (used by mock providers & defect-loop simulations)
+                String featureStatus = simulateDefectThisRound ? "defect_missing_field" : "ok";
+                String implScript = "#!/usr/bin/env sh\n"
+                        + "# Task: " + safeTask + " (round " + round + ", producer: " + producerProviderId + ")\n"
+                        + "# Need: " + oneLine(spec.naturalLanguageNeed()) + "\n"
+                        + "printf '{\"status\":\"" + featureStatus + "\",\"task\":\"" + safeTask
+                        + "\",\"round\":" + round + ",\"accessible\":true}\\n'\n";
+                Files.createDirectories(dir.resolve("src"));
+                Files.createDirectories(dir.resolve("tests"));
+                Files.writeString(dir.resolve("src/status.sh"), implScript, StandardCharsets.UTF_8);
+
+                String docNote = "# " + spec.repositoryRef() + "\n\n"
+                        + "## Proposed Feature (" + spec.taskId() + " — Round " + round + ")\n"
+                        + "- **Need:** " + oneLine(spec.naturalLanguageNeed()) + "\n"
+                        + "- **Purpose:** " + oneLine(spec.purpose()) + "\n"
+                        + "- **Producer:** `" + producerProviderId + "`\n"
+                        + "- **Summary:** " + oneLine(producerSummary) + "\n"
+                        + "- **Acceptance criteria (" + spec.acceptanceCriteriaVersion() + "):** "
+                        + oneLine(spec.acceptanceCriteria()) + "\n";
+                Files.writeString(dir.resolve("README.md"), docNote, StandardCharsets.UTF_8);
+
+                String testScript = "#!/usr/bin/env sh\n"
+                        + "set -eu\n"
+                        + "OUT=$(sh src/status.sh)\n"
+                        + "echo \"Observed output: $OUT\"\n"
+                        + "echo \"$OUT\" | grep -q '\"status\":\"ok\"'\n"
+                        + "echo \"$OUT\" | grep -q '\"accessible\":true'\n"
+                        + "echo \"ALL FEATURE ACCEPTANCE CHECKS PASSED\"\n";
+                Files.writeString(dir.resolve("tests/run_tests.sh"), testScript, StandardCharsets.UTF_8);
+
+                writtenFiles.put("README.md", docNote);
+                writtenFiles.put("src/status.sh", implScript);
+                writtenFiles.put("tests/run_tests.sh", testScript);
+                testCommandDisplay = GeneratedProjectBundle.CMD_SH_TESTS;
+                testArgv = GeneratedProjectBundle.resolveAllowlistedCommand(testCommandDisplay);
+            }
 
             runCmd(dir, "git", "add", "-A");
-            runCmd(dir, "git", "commit", "-qm",
+            runCmd(dir, "git", "commit", "--allow-empty", "-qm",
                     "feat(" + safeTask + "): round " + round + " proposal via " + producerProviderId);
             String commitSha = runCmd(dir, "git", "rev-parse", "HEAD").stdout().trim();
             String diff = runCmd(dir, "git", "diff", session.baseCommitSha() + ".." + commitSha).stdout();
 
-            // Execute real tests
-            CmdOutput testRes = runCmdAllowFailure(dir, "sh", "tests/run_tests.sh");
+            // Scan the committed candidate before permitting any test execution.
+            SecurityScanResult scan = scanCommittedSnapshot(dir, commitSha);
+            // Runner allowlisting does not constrain the generated program itself.
+            CmdOutput testRes = !scan.status().equals("passed")
+                    ? new CmdOutput(126, "", "Tests blocked by snapshot security findings")
+                    : multiFile && !executeGeneratedTests
+                    ? new CmdOutput(126, "", "Generated tests require a disposable credential-free runner; execution disabled by default")
+                    : runCmdAllowFailure(dir, testArgv);
             boolean testsPassed = testRes.exitCode() == 0;
+            if (!runCmd(dir, "git", "status", "--porcelain").stdout().isBlank()
+                    || !commitSha.equals(runCmd(dir, "git", "rev-parse", "HEAD").stdout().trim())) {
+                testsPassed = false;
+            }
             String testOutput = (testRes.stdout() + "\n" + testRes.stderr()).trim();
 
             // Execute exact-commit security snapshot scan (repository_guard.py parity)
-            SecurityScanResult scan = scanCommittedSnapshot(dir, commitSha);
             String scanJson = objectMapper.writeValueAsString(scan);
+            String generatedFilesJson = serializeArtifacts(writtenFiles);
 
             return new RoundExecutionResult(
                     round,
                     commitSha,
                     diff,
-                    "sh tests/run_tests.sh",
+                    testCommandDisplay,
                     testsPassed,
                     testOutput,
                     scan.status().equals("passed"),
-                    scanJson
+                    scanJson,
+                    multiFile,
+                    generatedFilesJson
             );
         } catch (IOException e) {
             throw new IllegalStateException("Failed applying patch or running tests in isolated workspace", e);
+        }
+    }
+
+    public byte[] buildZipArchive(String generatedFilesJson) {
+        if (generatedFilesJson == null || generatedFilesJson.isBlank()) {
+            return new byte[0];
+        }
+        try {
+            JsonNode root = objectMapper.readTree(generatedFilesJson);
+            JsonNode filesNode = root.isArray() ? root : root.path("files");
+            if (!filesNode.isArray() || filesNode.isEmpty()) {
+                return new byte[0];
+            }
+            ByteArrayOutputStream baos = new ByteArrayOutputStream();
+            try (ZipOutputStream zos = new ZipOutputStream(baos, StandardCharsets.UTF_8)) {
+                for (JsonNode item : filesNode) {
+                    String safePath = GeneratedProjectBundle.validateRelativePath(item.path("path").asText(""));
+                    String content = item.path("content").asText(null);
+                    if (safePath == null || content == null) {
+                        continue;
+                    }
+                    zos.putNextEntry(new ZipEntry(safePath));
+                    zos.write(content.getBytes(StandardCharsets.UTF_8));
+                    zos.closeEntry();
+                }
+            }
+            return baos.toByteArray();
+        } catch (IOException e) {
+            throw new IllegalStateException("Failed packaging ZIP archive for generated files", e);
         }
     }
 
@@ -168,6 +261,32 @@ public class IsolatedGitWorkspaceWorker {
             });
         } catch (IOException ignored) {
         }
+    }
+
+    private void clearWorkspaceExceptGit(Path dir) throws IOException {
+        try (Stream<Path> children = Files.list(dir)) {
+            for (Path child : children.toList()) {
+                if (".git".equals(child.getFileName().toString())) {
+                    continue;
+                }
+                try (Stream<Path> walk = Files.walk(child)) {
+                    walk.sorted(Comparator.reverseOrder()).forEach(p -> {
+                        try {
+                            Files.deleteIfExists(p);
+                        } catch (IOException ignored) {
+                        }
+                    });
+                }
+            }
+        }
+    }
+
+    private String serializeArtifacts(Map<String, String> writtenFiles) throws IOException {
+        List<Map<String, String>> list = new ArrayList<>();
+        for (Map.Entry<String, String> entry : writtenFiles.entrySet()) {
+            list.add(Map.of("path", entry.getKey(), "content", entry.getValue()));
+        }
+        return objectMapper.writeValueAsString(Map.of("files", list));
     }
 
     private SecurityScanResult scanCommittedSnapshot(Path repoDir, String commitSha) {
@@ -233,19 +352,50 @@ public class IsolatedGitWorkspaceWorker {
 
     private CmdOutput runCmdAllowFailure(Path dir, String... cmd) {
         try {
-            Process proc = new ProcessBuilder(cmd)
-                    .directory(dir.toFile())
-                    .start();
-            boolean finished = proc.waitFor(15, TimeUnit.SECONDS);
+            ProcessBuilder pb = new ProcessBuilder(cmd).directory(dir.toFile());
+            String path = System.getenv("PATH");
+            pb.environment().clear();
+            pb.environment().put("PATH", path == null ? "/usr/bin:/bin" : path);
+            pb.environment().put("HOME", dir.toAbsolutePath().toString());
+            pb.environment().put("GIT_CONFIG_NOSYSTEM", "1");
+            pb.environment().put("GIT_CONFIG_GLOBAL", "/dev/null");
+            pb.environment().put("PYTHONDONTWRITEBYTECODE", "1");
+            pb.environment().put("PYTHONPATH", dir.toAbsolutePath().toString());
+            Process proc = pb.start();
+            var stdoutBuffer = new ByteArrayOutputStream();
+            var stderrBuffer = new ByteArrayOutputStream();
+            Thread stdoutReader = Thread.ofVirtual().start(() -> drain(proc.getInputStream(), stdoutBuffer));
+            Thread stderrReader = Thread.ofVirtual().start(() -> drain(proc.getErrorStream(), stderrBuffer));
+            boolean finished = proc.waitFor(20, TimeUnit.SECONDS);
             if (!finished) {
+                proc.descendants().forEach(ProcessHandle::destroyForcibly);
                 proc.destroyForcibly();
-                return new CmdOutput(124, "", "Command timed out after 15s");
+                return new CmdOutput(124, "", "Command timed out after 20s");
             }
-            String stdout = new String(proc.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
-            String stderr = new String(proc.getErrorStream().readAllBytes(), StandardCharsets.UTF_8);
+            stdoutReader.join(1000);
+            stderrReader.join(1000);
+            if (stdoutReader.isAlive() || stderrReader.isAlive()) {
+                proc.descendants().forEach(ProcessHandle::destroyForcibly);
+                return new CmdOutput(124, "", "Command streams did not close");
+            }
+            String stdout = stdoutBuffer.toString(StandardCharsets.UTF_8);
+            String stderr = stderrBuffer.toString(StandardCharsets.UTF_8);
             return new CmdOutput(proc.exitValue(), stdout, stderr);
         } catch (Exception e) {
             throw new IllegalStateException("Process execution failed: " + String.join(" ", cmd), e);
+        }
+    }
+
+    private static void drain(java.io.InputStream input, ByteArrayOutputStream output) {
+        try (input) {
+            byte[] buffer = new byte[4096];
+            int count;
+            while ((count = input.read(buffer)) != -1) {
+                int remaining = 1024 * 1024 - output.size();
+                if (remaining > 0) output.write(buffer, 0, Math.min(count, remaining));
+            }
+        } catch (IOException ignored) {
+            // Process termination closes streams.
         }
     }
 
@@ -274,7 +424,9 @@ public class IsolatedGitWorkspaceWorker {
             boolean testsPassed,
             String testOutput,
             boolean securityPassed,
-            String securityScanJson
+            String securityScanJson,
+            boolean multiFileBundle,
+            String generatedFilesJson
     ) {
     }
 }

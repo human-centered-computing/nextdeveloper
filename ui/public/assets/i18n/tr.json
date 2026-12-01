@@ -10,7 +10,7 @@
   "signOut": "Çıkış Yap",
   "actorLabel": "Aktif Aktör",
   "phaseBadge": "FAZ A FABRİKA",
-  "disclosureBanner": "İzole Git çalışanı + gerçek test + güvenlik taraması aktif; insan onayı zorunludur.",
+  "disclosureBanner": "Sentetik Git tabanı; insan onayı gereklidir. Üretilen testler ayrı izole bir çalıştırıcı gerektirir.",
   "adaptersLabel": "Adaptörler",
   "nextContributionStatusLabel": "NextContribution",
   "nextAiStatusLabel": "NextAI Ağ Geçidi",
@@ -55,5 +55,10 @@
   "outboxTitle": "İşlemsel Outbox Olayları (PostgreSQL)",
   "nextHumanStatusLabel": "NextHuman Gözetimi",
   "nextIdStatusLabel": "NextID OIDC",
-  "nextLogStatusLabel": "NextLog Denetim"
+  "nextLogStatusLabel": "NextLog Denetim",
+  "contributionTitle": "Katkı kanıtları",
+  "humanSegments": "İnsan iş parçaları",
+  "aiSegments": "AI iş parçaları",
+  "contributionDisclosure": "Geçerli revizyondaki beyan edilen katkılar; doğrulanmış yazarlık, emek yüzdesi veya insani etki değildir.",
+  "downloadBundle": "Proje ZIP dosyasını indir"
 }

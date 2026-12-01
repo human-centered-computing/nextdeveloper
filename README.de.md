@@ -2,6 +2,23 @@
 
 > Übersetzungsstatus: KI-unterstützter Entwurf, menschliche Sprachprüfung ausstehend.
 
+
+## Release-Kandidat 0.1.0-rc.1
+
+Der bestehende Fabrikpilot bietet persistierte Mehrdatei-Projekte und authentifizierten ZIP-Export,
+strengere Pfad-/Testvalidierung, projektgebundene Start- und Leserechte, interne Konten ohne
+Anmeldung sowie deklarierte menschliche/KI-Beitragszahlen für die aktuelle Revision.
+Englisch ist die Standardsprache; Türkisch, Deutsch und Arabisch (RTL) bleiben wählbar.
+Inhalte und Entwicklungshistorie bleiben erhalten. [Release und Validierung](docs/RELEASE-0.1.0-rc.1.md) sind die kanonische englische Quelle.
+
+Die Git-Basis ist synthetisch, kein Checkout des Produkt-Repositories. Generierte Tests sind
+standardmäßig deaktiviert und benötigen eine separate kurzlebige Umgebung ohne Zugangsdaten.
+Beitragszahlen sind keine verifizierte Urheberschaft, Aufwandsprozente oder Wirkungsnachweise.
+Automatische Prüfungen und KI-Notizen ersetzen keine unabhängige menschliche Freigabe.
+Build: `mvn -B verify`; Python: `python3 -m unittest discover -s tests -v`.
+Lokaler Pilot: `docker compose up -d --build`, danach `./scripts/docker-smoke-test.sh`.
+Privater Vorschau-Kandidat, keine Produktionsbereitstellung.
+
 [English](README.md) · [Türkçe](README.tr.md) · [Deutsch](README.de.md) · [العربية](README.ar.md)
 
 **Menschenzentrierte Softwarefabrik – Zusammenarbeit von Mensch und KI, unabhängige Verifikation und Open-Source-Lieferung.**
