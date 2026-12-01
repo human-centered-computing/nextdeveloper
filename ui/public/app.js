@@ -374,6 +374,7 @@ function renderContractsGrid() {
     <div class="info-card"><strong>${escapeHtml(t('nextHumanStatusLabel'))}</strong><br/><code>${escapeHtml(s.nextHumanOversight?.status)}</code> (verified=${s.nextHumanOversight?.humanCenterednessVerified})<br/><span class="muted">${escapeHtml(s.nextHumanOversight?.fallbackGate)}</span></div>
     <div class="info-card"><strong>${escapeHtml(t('nextContributionStatusLabel'))}</strong><br/><code>${escapeHtml(s.nextContribution?.status)}</code><br/><span class="muted">${escapeHtml(s.nextContribution?.disclosure)}</span></div>
     <div class="info-card"><strong>${escapeHtml(t('nextAiStatusLabel'))}</strong><br/><code>${escapeHtml(s.nextAiGateway?.mode || 'UNCONFIGURED_FAIL_CLOSED')}</code></div>
+    <div class="info-card"><strong>Host CLI Bridge (Codex / Gemini)</strong><br/><code>${escapeHtml(s.cliBridge?.status || 'UNCONFIGURED')}</code><br/><span class="muted">codex-cli: ${escapeHtml(s.cliBridge?.providers?.['codex-cli']?.authenticated ? 'authenticated' : (s.cliBridge?.providers?.['codex-cli']?.note || 'unconfigured'))} · gemini-cli: ${escapeHtml(s.cliBridge?.providers?.['gemini-cli']?.authenticated ? 'authenticated' : (s.cliBridge?.providers?.['gemini-cli']?.note || 'unconfigured'))}</span></div>
     <div class="info-card"><strong>NextRoadmap</strong><br/><code>${escapeHtml(s.nextRoadmap?.status)}</code></div>
   `;
 }
@@ -567,8 +568,10 @@ function renderTaskDetail() {
         <label>
           <span>${t('fieldProducer')}</span>
           <select id="pipe-producer">
-            <option value="mock-codex" selected>mock-codex (Synthetic)</option>
+            <option value="codex-cli">codex-cli (Host Codex CLI Subscription)</option>
+            <option value="gemini-cli">gemini-cli (Host Gemini CLI Subscription)</option>
             <option value="local-llm">local-llm (llama.cpp / Ollama)</option>
+            <option value="mock-codex" selected>mock-codex (Synthetic)</option>
             <option value="openai-codex">openai-codex (Live API)</option>
             <option value="google-gemini">google-gemini (Live API)</option>
           </select>
@@ -576,8 +579,10 @@ function renderTaskDetail() {
         <label>
           <span>${t('fieldReviewer')}</span>
           <select id="pipe-reviewer">
-            <option value="mock-gemini" selected>mock-gemini (Synthetic)</option>
+            <option value="gemini-cli">gemini-cli (Host Gemini CLI Subscription)</option>
+            <option value="codex-cli">codex-cli (Host Codex CLI Subscription)</option>
             <option value="local-llm">local-llm (llama.cpp / Ollama)</option>
+            <option value="mock-gemini" selected>mock-gemini (Synthetic)</option>
             <option value="google-gemini">google-gemini (Live API)</option>
           </select>
         </label>

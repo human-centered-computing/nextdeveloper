@@ -18,6 +18,7 @@ import org.hcc.nextdeveloper.service.persistence.OutboxJdbcRepository;
 import org.hcc.nextdeveloper.service.persistence.OutboxJdbcRepository.OutboxEventRow;
 import org.hcc.nextdeveloper.service.persistence.TaskJdbcRepository.TaskSummaryRow;
 import org.hcc.nextdeveloper.service.provider.AiProviderRouter;
+import org.hcc.nextdeveloper.service.provider.HostCliBridgeClient;
 import org.hcc.nextdeveloper.service.provider.LocalOpenAiCompatibleProviderAdapter;
 import org.hcc.nextdeveloper.service.provider.NextAiGatewayProviderAdapter;
 import org.hcc.nextdeveloper.service.security.ActorAuthenticationService;
@@ -41,6 +42,7 @@ public class IntegrationController {
     private final MockNextContributionAdapter nextContributionAdapter;
     private final NextAiGatewayProviderAdapter nextAiGatewayAdapter;
     private final LocalOpenAiCompatibleProviderAdapter localLlmAdapter;
+    private final HostCliBridgeClient hostCliBridgeClient;
     private final NextLogAuditForwarder nextLogAuditForwarder;
     private final FactoryWorkflowService workflowService;
     private final ActorAuthenticationService authService;
@@ -53,6 +55,7 @@ public class IntegrationController {
             MockNextContributionAdapter nextContributionAdapter,
             NextAiGatewayProviderAdapter nextAiGatewayAdapter,
             LocalOpenAiCompatibleProviderAdapter localLlmAdapter,
+            HostCliBridgeClient hostCliBridgeClient,
             NextLogAuditForwarder nextLogAuditForwarder,
             FactoryWorkflowService workflowService,
             ActorAuthenticationService authService,
@@ -64,6 +67,7 @@ public class IntegrationController {
         this.nextContributionAdapter = nextContributionAdapter;
         this.nextAiGatewayAdapter = nextAiGatewayAdapter;
         this.localLlmAdapter = localLlmAdapter;
+        this.hostCliBridgeClient = hostCliBridgeClient;
         this.nextLogAuditForwarder = nextLogAuditForwarder;
         this.workflowService = workflowService;
         this.authService = authService;
@@ -189,11 +193,18 @@ public class IntegrationController {
                 "contractVersion", NextRoadmapPort.CONTRACT_VERSION,
                 "status", "MOCK_READ_ONLY_REFERENCE"
         ));
+        status.put("cliBridge", hostCliBridgeClient.probeHealth());
+        String providerMode = (hostCliBridgeClient.isConfigured() && localLlmAdapter.isConfigured())
+                ? "HOST_CLI_BRIDGE_AND_LOCAL_LLM_CONFIGURED"
+                : (hostCliBridgeClient.isConfigured()
+                        ? "HOST_CLI_BRIDGE_CONFIGURED_PLUS_MOCK_FALLBACK"
+                        : (localLlmAdapter.isConfigured()
+                                ? "LOCAL_LLM_CONFIGURED_PLUS_MOCK_FALLBACK"
+                                : "MOCK_ONLY_NO_LIVE_PROVIDER_CREDENTIALS"));
         status.put("aiProviders", Map.of(
-                "mode", localLlmAdapter.isConfigured()
-                        ? "LOCAL_LLM_CONFIGURED_PLUS_MOCK_FALLBACK"
-                        : "MOCK_ONLY_NO_LIVE_PROVIDER_CREDENTIALS",
+                "mode", providerMode,
                 "localLlmConfigured", localLlmAdapter.isConfigured(),
+                "cliBridgeConfigured", hostCliBridgeClient.isConfigured(),
                 "registeredMockAdapters", aiProviderRouter.listProviders().stream()
                         .map(AiProviderDescriptor::providerId)
                         .toList()

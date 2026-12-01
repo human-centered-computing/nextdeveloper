@@ -52,6 +52,9 @@ nextdeveloper:
     gemini:
       model: ${NEXTAI_GEMINI_MODEL:gemini-2.5-flash}
       api-key: ${NEXTAI_GEMINI_API_KEY:}
+    cli-bridge:
+      url: ${NEXTDEVELOPER_CLI_BRIDGE_URL:}
+      token: ${NEXTDEVELOPER_CLI_BRIDGE_TOKEN:}
   pilot:
     seed-synthetic-actors: ${ND_SEED_SYNTHETIC_ACTORS:true}
     policy-revision: ${ND_POLICY_REVISION:policy-rev-2026-12-01}
