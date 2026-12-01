@@ -54,6 +54,46 @@ public class DeferredNextHumanOversightAdapter implements NextHumanOversightPort
         return !nextHumanUrl.isBlank();
     }
 
+    public ReviewResponse probeServiceStatus() {
+        if (!isConfigured()) {
+            return deferredResponse(
+                    new ReviewRequest("status-probe", "probe", "probe", null, "status", "status", "policy", clock.instant()),
+                    "NextHuman Phase B independent oversight service is not configured."
+            );
+        }
+        try {
+            HttpRequest httpRequest = HttpRequest.newBuilder(URI.create(nextHumanUrl + "/api/v1/status"))
+                    .timeout(Duration.ofSeconds(5))
+                    .GET()
+                    .build();
+            HttpResponse<String> response = httpClient.send(httpRequest, HttpResponse.BodyHandlers.ofString());
+            if (response.statusCode() != 200) {
+                return deferredResponse(
+                        new ReviewRequest("status-probe", "probe", "probe", null, "status", "status", "policy", clock.instant()),
+                        "NextHuman status endpoint returned HTTP " + response.statusCode()
+                );
+            }
+            JsonNode root = objectMapper.readTree(response.body());
+            String policyVersion = root.path("policyVersion").asText("unknown");
+            String mode = root.path("mode").asText("DETERMINISTIC_RULES_ONLY_FALLBACK");
+            String modelVersion = root.path("modelVersion").asText("none");
+            return new ReviewResponse(
+                    "status-probe",
+                    CONTRACT_VERSION,
+                    AvailabilityStatus.AVAILABLE,
+                    false,
+                    "NextHuman active [" + policyVersion + ", mode=" + mode + ", model=" + modelVersion + "]; human approval still required.",
+                    "HUMAN_APPROVAL_STILL_REQUIRED_NEXTRESULT_PENDING",
+                    clock.instant()
+            );
+        } catch (Exception ex) {
+            return deferredResponse(
+                    new ReviewRequest("status-probe", "probe", "probe", null, "status", "status", "policy", clock.instant()),
+                    "NextHuman status endpoint unreachable (" + ex.getClass().getSimpleName() + ")."
+            );
+        }
+    }
+
     @Override
     public ReviewResponse requestIndependentAssessment(ReviewRequest request) {
         if (!isConfigured()) {
@@ -80,7 +120,7 @@ public class DeferredNextHumanOversightAdapter implements NextHumanOversightPort
                     : List.of());
 
             HttpRequest httpRequest = HttpRequest.newBuilder(URI.create(nextHumanUrl + "/api/v1/oversight/evaluate"))
-                    .timeout(Duration.ofSeconds(10))
+                    .timeout(Duration.ofSeconds(120))
                     .header("Content-Type", "application/json")
                     .POST(HttpRequest.BodyPublishers.ofString(objectMapper.writeValueAsString(payload)))
                     .build();

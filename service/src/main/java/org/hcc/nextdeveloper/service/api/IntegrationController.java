@@ -11,12 +11,14 @@ import org.hcc.nextdeveloper.core.contracts.NextHumanOversightPort;
 import org.hcc.nextdeveloper.core.contracts.NextRoadmapPort;
 import org.hcc.nextdeveloper.core.model.ActorPrincipal;
 import org.hcc.nextdeveloper.service.application.FactoryWorkflowService;
+import org.hcc.nextdeveloper.service.contracts.DeferredNextHumanOversightAdapter;
 import org.hcc.nextdeveloper.service.contracts.MockNextContributionAdapter;
 import org.hcc.nextdeveloper.service.contracts.NextLogAuditForwarder;
 import org.hcc.nextdeveloper.service.persistence.OutboxJdbcRepository;
 import org.hcc.nextdeveloper.service.persistence.OutboxJdbcRepository.OutboxEventRow;
 import org.hcc.nextdeveloper.service.persistence.TaskJdbcRepository.TaskSummaryRow;
 import org.hcc.nextdeveloper.service.provider.AiProviderRouter;
+import org.hcc.nextdeveloper.service.provider.LocalOpenAiCompatibleProviderAdapter;
 import org.hcc.nextdeveloper.service.provider.NextAiGatewayProviderAdapter;
 import org.hcc.nextdeveloper.service.security.ActorAuthenticationService;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -38,6 +40,7 @@ public class IntegrationController {
     private final NextHumanOversightPort nextHumanOversightPort;
     private final MockNextContributionAdapter nextContributionAdapter;
     private final NextAiGatewayProviderAdapter nextAiGatewayAdapter;
+    private final LocalOpenAiCompatibleProviderAdapter localLlmAdapter;
     private final NextLogAuditForwarder nextLogAuditForwarder;
     private final FactoryWorkflowService workflowService;
     private final ActorAuthenticationService authService;
@@ -49,6 +52,7 @@ public class IntegrationController {
             NextHumanOversightPort nextHumanOversightPort,
             MockNextContributionAdapter nextContributionAdapter,
             NextAiGatewayProviderAdapter nextAiGatewayAdapter,
+            LocalOpenAiCompatibleProviderAdapter localLlmAdapter,
             NextLogAuditForwarder nextLogAuditForwarder,
             FactoryWorkflowService workflowService,
             ActorAuthenticationService authService,
@@ -59,6 +63,7 @@ public class IntegrationController {
         this.nextHumanOversightPort = nextHumanOversightPort;
         this.nextContributionAdapter = nextContributionAdapter;
         this.nextAiGatewayAdapter = nextAiGatewayAdapter;
+        this.localLlmAdapter = localLlmAdapter;
         this.nextLogAuditForwarder = nextLogAuditForwarder;
         this.workflowService = workflowService;
         this.authService = authService;
@@ -140,11 +145,13 @@ public class IntegrationController {
 
     @GetMapping("/api/v1/integrations/status")
     public Map<String, Object> integrationStatus() {
-        NextHumanOversightPort.ReviewResponse probe = nextHumanOversightPort.requestIndependentAssessment(
-                new NextHumanOversightPort.ReviewRequest(
-                        "status-probe", "probe", "probe", null, "status", "status", "policy", clock.instant()
-                )
-        );
+        NextHumanOversightPort.ReviewResponse probe = (nextHumanOversightPort instanceof DeferredNextHumanOversightAdapter adapter)
+                ? adapter.probeServiceStatus()
+                : nextHumanOversightPort.requestIndependentAssessment(
+                        new NextHumanOversightPort.ReviewRequest(
+                                "status-probe", "probe", "probe", null, "status", "status", "policy", clock.instant()
+                        )
+                );
         Map<String, Object> status = new LinkedHashMap<>();
         status.put("phase", "Phase A Pilot (ND-01 core + ND-02/03/04 service + NextLife OIDC/UI integration)");
         status.put("productionDeploymentAuthorized", false);
@@ -183,7 +190,10 @@ public class IntegrationController {
                 "status", "MOCK_READ_ONLY_REFERENCE"
         ));
         status.put("aiProviders", Map.of(
-                "mode", "MOCK_ONLY_NO_LIVE_PROVIDER_CREDENTIALS",
+                "mode", localLlmAdapter.isConfigured()
+                        ? "LOCAL_LLM_CONFIGURED_PLUS_MOCK_FALLBACK"
+                        : "MOCK_ONLY_NO_LIVE_PROVIDER_CREDENTIALS",
+                "localLlmConfigured", localLlmAdapter.isConfigured(),
                 "registeredMockAdapters", aiProviderRouter.listProviders().stream()
                         .map(AiProviderDescriptor::providerId)
                         .toList()

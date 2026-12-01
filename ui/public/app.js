@@ -171,6 +171,16 @@ async function apiFetch(path, options = {}) {
   let json = null;
   try { json = text ? JSON.parse(text) : null; } catch { json = { raw: text }; }
   if (!res.ok) {
+    if (res.status === 401 && state.oidcMode && state.accessToken) {
+      sessionStorage.removeItem('nd_access_token');
+      sessionStorage.removeItem('nd_id_token');
+      state.accessToken = null;
+      renderAuthControls();
+      renderTaskList();
+      if (state.activeTab === 'providers') renderSignInCard('providers-grid');
+      if (state.activeTab === 'outbox') renderSignInCard('outbox-list');
+      throw new Error(t('signInRequiredTab'));
+    }
     throw new Error(`[${json?.errorCode || `HTTP_${res.status}`}] ${json?.message || text || res.status}`);
   }
   return json;
