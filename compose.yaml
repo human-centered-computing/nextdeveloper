@@ -1,6 +1,6 @@
-# Local Phase A pilot stack (ND-01 core + ND-02/03/04 service + PostgreSQL 17).
+# Local Phase A pilot stack (ND-01 core + ND-02/03/04 API + multilingual UI + PostgreSQL 17).
 # Bound to loopback 127.0.0.1 only; database is isolated on an internal bridge network.
-# Not authorized for production deployment or live external AI provider keys.
+# For full NextLife/NextID/NextLog integration, deploy via human-centered-computing/nextconfig.
 
 name: hcc-nextdeveloper-pilot
 
@@ -22,7 +22,7 @@ services:
       timeout: 3s
       retries: 10
 
-  nextdeveloper:
+  nextdeveloper-api:
     build:
       context: .
       dockerfile: Dockerfile
@@ -38,6 +38,11 @@ services:
       SPRING_DATASOURCE_URL: "jdbc:postgresql://postgres:5432/${POSTGRES_DB:-nextdeveloper}"
       SPRING_DATASOURCE_USERNAME: "${POSTGRES_USER:-nextdeveloper}"
       SPRING_DATASOURCE_PASSWORD: "${POSTGRES_PASSWORD:-local-pilot-change-me}"
+      NEXTDEVELOPER_OIDC_ENABLED: "${NEXTDEVELOPER_OIDC_ENABLED:-false}"
+      NEXTDEVELOPER_ISSUER_URI: "${NEXTDEVELOPER_ISSUER_URI:-}"
+      SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI: "${SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI:-}"
+      NEXTLOG_AUDIT_URL: "${NEXTLOG_AUDIT_URL:-}"
+      NEXTLOG_INGEST_API_KEY: "${NEXTLOG_INGEST_API_KEY:-}"
       ND_SEED_SYNTHETIC_ACTORS: "${ND_SEED_SYNTHETIC_ACTORS:-true}"
       ND_POLICY_REVISION: "${ND_POLICY_REVISION:-policy-rev-2026-12-01}"
       ND_PILOT_TOKEN_MAINTAINER: "${ND_PILOT_TOKEN_MAINTAINER:-pilot-maint-token-01}"
@@ -50,7 +55,7 @@ services:
       ND_PILOT_TOKEN_APPROVER: "${ND_PILOT_TOKEN_APPROVER:-pilot-approver-token-01}"
       ND_PILOT_TOKEN_OTHER_PROJECT: "${ND_PILOT_TOKEN_OTHER_PROJECT:-pilot-other-token-01}"
     ports:
-      - "127.0.0.1:${SERVER_PORT:-8080}:8080"
+      - "127.0.0.1:${API_PORT:-8197}:8080"
     networks:
       - nextdev_internal
     read_only: true
@@ -60,6 +65,23 @@ services:
       - no-new-privileges:true
     cap_drop:
       - ALL
+
+  nextdeveloper-ui:
+    build:
+      context: .
+      dockerfile: ui/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      nextdeveloper-api:
+        condition: service_healthy
+    environment:
+      NEXTDEVELOPER_API_URL: "http://nextdeveloper-api:8080"
+    ports:
+      - "127.0.0.1:${UI_PORT:-8080}:80"
+    networks:
+      - nextdev_internal
+    security_opt:
+      - no-new-privileges:true
 
 networks:
   nextdev_internal:

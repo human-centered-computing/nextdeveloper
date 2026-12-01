@@ -9,9 +9,13 @@ import org.hcc.nextdeveloper.core.contracts.AiProviderDescriptor;
 import org.hcc.nextdeveloper.core.contracts.NextContributionPort;
 import org.hcc.nextdeveloper.core.contracts.NextHumanOversightPort;
 import org.hcc.nextdeveloper.core.contracts.NextRoadmapPort;
+import org.hcc.nextdeveloper.core.model.ActorPrincipal;
+import org.hcc.nextdeveloper.service.application.FactoryWorkflowService;
 import org.hcc.nextdeveloper.service.contracts.MockNextContributionAdapter;
+import org.hcc.nextdeveloper.service.contracts.NextLogAuditForwarder;
 import org.hcc.nextdeveloper.service.persistence.OutboxJdbcRepository;
 import org.hcc.nextdeveloper.service.persistence.OutboxJdbcRepository.OutboxEventRow;
+import org.hcc.nextdeveloper.service.persistence.TaskJdbcRepository.TaskSummaryRow;
 import org.hcc.nextdeveloper.service.provider.AiProviderRouter;
 import org.hcc.nextdeveloper.service.security.ActorAuthenticationService;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -21,16 +25,18 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Exposes transparent status of Phase A integration contract seams, mock AI providers,
- * and transactional outbox entries. Explicitly distinguishes implemented vs deferred/mock capabilities.
+ * Exposes NextLife health/summary endpoints, Phase A integration contract seam status,
+ * registered mock AI providers, actor directory, and transactional outbox entries.
  */
 @RestController
-@RequestMapping("/api/v1")
+@RequestMapping
 public class IntegrationController {
 
     private final AiProviderRouter aiProviderRouter;
     private final OutboxJdbcRepository outboxRepository;
     private final NextHumanOversightPort nextHumanOversightPort;
+    private final NextLogAuditForwarder nextLogAuditForwarder;
+    private final FactoryWorkflowService workflowService;
     private final ActorAuthenticationService authService;
     private final Clock clock;
 
@@ -38,17 +44,57 @@ public class IntegrationController {
             AiProviderRouter aiProviderRouter,
             OutboxJdbcRepository outboxRepository,
             NextHumanOversightPort nextHumanOversightPort,
+            NextLogAuditForwarder nextLogAuditForwarder,
+            FactoryWorkflowService workflowService,
             ActorAuthenticationService authService,
             Clock clock
     ) {
         this.aiProviderRouter = aiProviderRouter;
         this.outboxRepository = outboxRepository;
         this.nextHumanOversightPort = nextHumanOversightPort;
+        this.nextLogAuditForwarder = nextLogAuditForwarder;
+        this.workflowService = workflowService;
         this.authService = authService;
         this.clock = clock;
     }
 
-    @GetMapping("/providers")
+    @GetMapping("/api/nextdeveloper/health")
+    public Map<String, Object> nextLifeHealth() {
+        return Map.of(
+                "status", "UP",
+                "module", "nextdeveloper",
+                "oidcEnabled", authService.isOidcEnabled(),
+                "nextLogConfigured", nextLogAuditForwarder.isConfigured()
+        );
+    }
+
+    @GetMapping("/api/nextdeveloper/summary")
+    public Map<String, Object> nextLifeSummary(
+            @RequestHeader(value = ActorAuthenticationService.HEADER_ACTOR_ID, required = false) String actorId,
+            @RequestHeader(value = ActorAuthenticationService.HEADER_ACTOR_TOKEN, required = false) String token
+    ) {
+        ActorPrincipal principal = authService.authenticate(actorId, token);
+        List<TaskSummaryRow> tasks = workflowService.listTasks();
+        Map<String, Object> summary = new LinkedHashMap<>();
+        summary.put("module", "nextdeveloper");
+        summary.put("actor", principal);
+        summary.put("taskCount", tasks.size());
+        summary.put("oidcEnabled", authService.isOidcEnabled());
+        summary.put("nextLogConfigured", nextLogAuditForwarder.isConfigured());
+        summary.put("nextHumanStatus", "UNAVAILABLE_DEFERRED");
+        return summary;
+    }
+
+    @GetMapping("/api/v1/actors")
+    public List<ActorPrincipal> listActors(
+            @RequestHeader(value = ActorAuthenticationService.HEADER_ACTOR_ID, required = false) String actorId,
+            @RequestHeader(value = ActorAuthenticationService.HEADER_ACTOR_TOKEN, required = false) String token
+    ) {
+        authService.authenticate(actorId, token);
+        return authService.listActiveActors();
+    }
+
+    @GetMapping("/api/v1/providers")
     public Collection<AiProviderDescriptor> listProviders(
             @RequestHeader(value = ActorAuthenticationService.HEADER_ACTOR_ID, required = false) String actorId,
             @RequestHeader(value = ActorAuthenticationService.HEADER_ACTOR_TOKEN, required = false) String token
@@ -57,7 +103,7 @@ public class IntegrationController {
         return aiProviderRouter.listProviders();
     }
 
-    @GetMapping("/outbox")
+    @GetMapping("/api/v1/outbox")
     public List<OutboxEventRow> listOutbox(
             @RequestHeader(value = ActorAuthenticationService.HEADER_ACTOR_ID, required = false) String actorId,
             @RequestHeader(value = ActorAuthenticationService.HEADER_ACTOR_TOKEN, required = false) String token,
@@ -67,7 +113,7 @@ public class IntegrationController {
         return outboxRepository.listRecent(Math.min(Math.max(limit, 1), 200));
     }
 
-    @GetMapping("/integrations/status")
+    @GetMapping("/api/v1/integrations/status")
     public Map<String, Object> integrationStatus() {
         NextHumanOversightPort.ReviewResponse probe = nextHumanOversightPort.requestIndependentAssessment(
                 new NextHumanOversightPort.ReviewRequest(
@@ -75,8 +121,16 @@ public class IntegrationController {
                 )
         );
         Map<String, Object> status = new LinkedHashMap<>();
-        status.put("phase", "Phase A Pilot (ND-01 core + ND-02/03/04 local mock service)");
+        status.put("phase", "Phase A Pilot (ND-01 core + ND-02/03/04 service + NextLife OIDC/UI integration)");
         status.put("productionDeploymentAuthorized", false);
+        status.put("nextIdOidc", Map.of(
+                "enabled", authService.isOidcEnabled(),
+                "mode", authService.isOidcEnabled() ? "NEXTID_OIDC_JWT_RESOURCE_SERVER" : "LOCAL_PILOT_SYNTHETIC_HEADERS"
+        ));
+        status.put("nextLogAudit", Map.of(
+                "configured", nextLogAuditForwarder.isConfigured(),
+                "mode", nextLogAuditForwarder.isConfigured() ? "LIVE_FORWARDING_FAIL_SAFE" : "LOCAL_OUTBOX_ONLY"
+        ));
         status.put("nextHumanOversight", Map.of(
                 "contractVersion", NextHumanOversightPort.CONTRACT_VERSION,
                 "status", probe.availabilityStatus().name(),

@@ -8,9 +8,9 @@
 
 ## In diesem Modul umgesetzt
 - **ND-02 persistenter Workflow:** Spring Boot 3.4 / Java 21 mit PostgreSQL 17, Flyway-Migrationen (`V1__initial_schema.sql`), vollständiger Zustandswiederherstellung nach Container-Neustarts, idempotenter Ereignisdeduplizierung (`processed_events`) und transaktionaler Outbox (`outbox_events`).
-- **ND-03 lokale Autorisierungsgrenzen:** Fail-Closed-Authentifizierung (`X-ND-Actor-Id` + `X-ND-Actor-Token`, zeitkonstanter SHA-256-Vergleich), projektbezogene befristete/widerrufbare Berechtigungen, Trennung von Autor, unabhängigem Prüfer und menschlichem Freigeber sowie striktes Verbot von KI-Freigaben/Releases.
+- **ND-03 Autorisierung & NextID-OIDC-Integration:** Unterstützt NextID-OIDC-JWT-Validierung (`NEXTDEVELOPER_OIDC_ENABLED=true` in NextLife) sowie lokale Pilot-Header-Authentifizierung (`X-ND-Actor-Id` + `X-ND-Actor-Token`), projektbezogene befristete/widerrufbare Berechtigungen, Trennung von Autor, unabhängigem Prüfer und menschlichem Freigeber sowie optionale NextLog-Audit-Weiterleitung (`NEXTLOG_AUDIT_URL`).
 - **ND-04 anbieterneutrale KI-Schnittstelle (nur Mock):** `AiProviderRouter` mit zwei synthetischen Mock-Adaptern (`mock-codex`, `mock-gemini`), Fähigkeits- und Datenklassifizierungsprüfung, Budgetgrenzen und begrenzten Wiederholungen ohne externe API-Aufrufe.
-- **ND-P01 Phase-A-Vertragsgrenzen:** Versionierte Schnittstellen für `NextContribution` (`LOCAL_MOCK_NOT_BLOCKCHAIN`), `NextHuman` (`UNAVAILABLE_DEFERRED`, keine vorgetäuschte positive Bewertung) und `NextRoadmap` (schreibgeschützte Mock-Referenz).
+- **ND-P01 Phase-A-Vertragsgrenzen & mehrsprachige Oberfläche (`ui/`):** Versionierte Schnittstellen für `NextContribution` (`LOCAL_MOCK_NOT_BLOCKCHAIN`), `NextHuman` (`UNAVAILABLE_DEFERRED`, keine vorgetäuschte positive Bewertung) und `NextRoadmap` sowie eine 4-sprachige Weboberfläche (`/` und `/nextdeveloper/`) mit NextID-PKCE-Login und NextLife-Modulmenü (`/api/modules`).
 
 ## Lokaler Docker-Test
 ```bash

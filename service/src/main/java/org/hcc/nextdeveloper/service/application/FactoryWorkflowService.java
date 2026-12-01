@@ -27,6 +27,7 @@ import org.hcc.nextdeveloper.core.model.FactoryTask;
 import org.hcc.nextdeveloper.core.model.PermissionGrant;
 import org.hcc.nextdeveloper.core.model.TaskAssignment;
 import org.hcc.nextdeveloper.core.model.TaskSpec;
+import org.hcc.nextdeveloper.service.contracts.NextLogAuditForwarder;
 import org.hcc.nextdeveloper.service.persistence.GrantJdbcRepository;
 import org.hcc.nextdeveloper.service.persistence.OutboxJdbcRepository;
 import org.hcc.nextdeveloper.service.persistence.TaskJdbcRepository;
@@ -53,6 +54,7 @@ public class FactoryWorkflowService {
     private final NextContributionPort nextContributionPort;
     private final NextHumanOversightPort nextHumanOversightPort;
     private final NextRoadmapPort nextRoadmapPort;
+    private final NextLogAuditForwarder nextLogAuditForwarder;
     private final Clock clock;
 
     public FactoryWorkflowService(
@@ -66,6 +68,7 @@ public class FactoryWorkflowService {
             NextContributionPort nextContributionPort,
             NextHumanOversightPort nextHumanOversightPort,
             NextRoadmapPort nextRoadmapPort,
+            NextLogAuditForwarder nextLogAuditForwarder,
             Clock clock
     ) {
         this.engine = engine;
@@ -78,6 +81,7 @@ public class FactoryWorkflowService {
         this.nextContributionPort = nextContributionPort;
         this.nextHumanOversightPort = nextHumanOversightPort;
         this.nextRoadmapPort = nextRoadmapPort;
+        this.nextLogAuditForwarder = nextLogAuditForwarder;
         this.clock = clock;
     }
 
@@ -87,7 +91,7 @@ public class FactoryWorkflowService {
             throw new DomainRuleException(ErrorCode.CONFLICTING_REPLAY, "Task already exists: " + spec.taskId());
         }
         Instant now = clock.instant();
-        List<PermissionGrant> grants = grantRepository.findByActorId(actor.actorId());
+        List<PermissionGrant> grants = effectiveGrants(actor, spec.projectId(), now);
         FactoryTask task = engine.proposeTask(eventId, actor, grants, spec, now);
         taskRepository.insertNew(task);
         emitLatestAuditToOutbox(task, now);
@@ -98,7 +102,7 @@ public class FactoryWorkflowService {
     public FactoryTask approveScope(ActorPrincipal actor, String taskId, String eventId, String rationale) {
         FactoryTask task = loadTaskOrThrow(taskId);
         Instant now = clock.instant();
-        List<PermissionGrant> grants = grantRepository.findByActorId(actor.actorId());
+        List<PermissionGrant> grants = effectiveGrants(actor, task.getSpec().projectId(), now);
         engine.approveScope(eventId, actor, grants, task, rationale, now);
         taskRepository.update(task);
         emitLatestAuditToOutbox(task, now);
@@ -109,7 +113,7 @@ public class FactoryWorkflowService {
     public FactoryTask assignTask(ActorPrincipal actor, String taskId, String eventId, TaskAssignment assignment) {
         FactoryTask task = loadTaskOrThrow(taskId);
         Instant now = clock.instant();
-        List<PermissionGrant> grants = grantRepository.findByActorId(actor.actorId());
+        List<PermissionGrant> grants = effectiveGrants(actor, task.getSpec().projectId(), now);
         engine.assignTask(eventId, actor, grants, task, assignment, now);
         taskRepository.update(task);
         emitLatestAuditToOutbox(task, now);
@@ -120,7 +124,7 @@ public class FactoryWorkflowService {
     public FactoryTask startWork(ActorPrincipal actor, String taskId, String eventId) {
         FactoryTask task = loadTaskOrThrow(taskId);
         Instant now = clock.instant();
-        List<PermissionGrant> grants = grantRepository.findByActorId(actor.actorId());
+        List<PermissionGrant> grants = effectiveGrants(actor, task.getSpec().projectId(), now);
         engine.startWork(eventId, actor, grants, task, now);
         taskRepository.update(task);
         emitLatestAuditToOutbox(task, now);
@@ -141,7 +145,7 @@ public class FactoryWorkflowService {
         if (assignment.isExpiredAt(now)) {
             throw new DomainRuleException(ErrorCode.EXPIRED_GRANT, "Task assignment has expired");
         }
-        List<PermissionGrant> grants = grantRepository.findByActorId(actor.actorId());
+        List<PermissionGrant> grants = effectiveGrants(actor, task.getSpec().projectId(), now);
         authorizationPolicy.authorize(
                 actor, grants, task.getSpec().projectId(), ActionType.EXECUTE_AI,
                 task.getSpec().dataClassification(), assignment.assignmentId(), now
@@ -170,7 +174,7 @@ public class FactoryWorkflowService {
     ) {
         FactoryTask task = loadTaskOrThrow(taskId);
         Instant now = clock.instant();
-        List<PermissionGrant> grants = grantRepository.findByActorId(uploader.actorId());
+        List<PermissionGrant> grants = effectiveGrants(uploader, task.getSpec().projectId(), now);
         String evidenceId = "contrib-" + UUID.randomUUID();
         engine.submitRevision(eventId, evidenceId, uploader, grants, task,
                 artifactId, revisionId, contentDigest, contributors, summary, now);
@@ -198,7 +202,7 @@ public class FactoryWorkflowService {
     ) {
         FactoryTask task = loadTaskOrThrow(taskId);
         Instant now = clock.instant();
-        List<PermissionGrant> grants = grantRepository.findByActorId(reviewer.actorId());
+        List<PermissionGrant> grants = effectiveGrants(reviewer, task.getSpec().projectId(), now);
         String evidenceId = "chk-" + UUID.randomUUID();
         engine.recordIndependentCheck(eventId, evidenceId, reviewer, grants, task,
                 revisionId, checkType, outcome, summary, reproducibleCommand, now);
@@ -219,7 +223,7 @@ public class FactoryWorkflowService {
     ) {
         FactoryTask task = loadTaskOrThrow(taskId);
         Instant now = clock.instant();
-        List<PermissionGrant> grants = grantRepository.findByActorId(approver.actorId());
+        List<PermissionGrant> grants = effectiveGrants(approver, task.getSpec().projectId(), now);
         String decisionId = "dec-" + UUID.randomUUID();
         engine.recordHumanDecision(eventId, decisionId, approver, grants, task,
                 revisionId, decisionType, rationale, limitations, now);
@@ -238,7 +242,7 @@ public class FactoryWorkflowService {
     ) {
         FactoryTask task = loadTaskOrThrow(taskId);
         Instant now = clock.instant();
-        List<PermissionGrant> grants = grantRepository.findByActorId(actor.actorId());
+        List<PermissionGrant> grants = effectiveGrants(actor, task.getSpec().projectId(), now);
         engine.deliverSimulated(eventId, actor, grants, task, revisionId, deliveryNote, now);
         taskRepository.update(task);
         emitLatestAuditToOutbox(task, now);
@@ -248,7 +252,7 @@ public class FactoryWorkflowService {
     @Transactional
     public PermissionGrant issueGrant(ActorPrincipal issuer, PermissionGrant grant) {
         Instant now = clock.instant();
-        List<PermissionGrant> issuerGrants = grantRepository.findByActorId(issuer.actorId());
+        List<PermissionGrant> issuerGrants = effectiveGrants(issuer, grant.projectId(), now);
         authorizationPolicy.authorize(
                 issuer, issuerGrants, grant.projectId(), ActionType.ISSUE_GRANT,
                 grant.allowedClassifications().iterator().next(), null, now
@@ -268,7 +272,7 @@ public class FactoryWorkflowService {
         PermissionGrant existing = grantRepository.findById(grantId).orElseThrow(() ->
                 new DomainRuleException(ErrorCode.VALIDATION_ERROR, "Grant not found: " + grantId));
         Instant now = clock.instant();
-        List<PermissionGrant> issuerGrants = grantRepository.findByActorId(issuer.actorId());
+        List<PermissionGrant> issuerGrants = effectiveGrants(issuer, existing.projectId(), now);
         authorizationPolicy.authorize(
                 issuer, issuerGrants, existing.projectId(), ActionType.REVOKE_GRANT,
                 existing.allowedClassifications().iterator().next(), null, now
@@ -304,6 +308,12 @@ public class FactoryWorkflowService {
         return taskRepository.listAll();
     }
 
+    private List<PermissionGrant> effectiveGrants(ActorPrincipal actor, String projectId, Instant now) {
+        List<PermissionGrant> combined = new java.util.ArrayList<>(grantRepository.findByActorId(actor.actorId()));
+        combined.addAll(authService.resolveOidcSessionGrants(actor, projectId, now));
+        return combined;
+    }
+
     private FactoryTask loadTaskOrThrow(String taskId) {
         return taskRepository.findById(taskId).orElseThrow(() ->
                 new DomainRuleException(ErrorCode.VALIDATION_ERROR, "Task not found: " + taskId));
@@ -329,6 +339,7 @@ public class FactoryWorkflowService {
         outboxRepository.enqueueIfAbsent(
                 latest.eventId(), latest.taskId(), latest.projectId(), latest.eventType(), payload, now
         );
+        nextLogAuditForwarder.forwardQuietly(latest);
     }
 
     public record RevisionSubmissionResult(

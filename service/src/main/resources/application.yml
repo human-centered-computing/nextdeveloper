@@ -23,6 +23,15 @@ management:
       show-details: when_authorized
 
 nextdeveloper:
+  security:
+    oidc-enabled: ${NEXTDEVELOPER_OIDC_ENABLED:false}
+    issuer-uri: ${NEXTDEVELOPER_ISSUER_URI:}
+    jwk-set-uri: ${SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI:}
+    identity-server-url: ${NEXTDEVELOPER_IDENTITY_SERVER_URL:}
+    identity-realm: ${NEXTDEVELOPER_IDENTITY_REALM:}
+  audit:
+    nextlog-url: ${NEXTLOG_AUDIT_URL:}
+    nextlog-api-key: ${NEXTLOG_INGEST_API_KEY:}
   pilot:
     seed-synthetic-actors: ${ND_SEED_SYNTHETIC_ACTORS:true}
     policy-revision: ${ND_POLICY_REVISION:policy-rev-2026-12-01}

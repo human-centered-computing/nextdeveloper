@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="tr" dir="ltr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NextDeveloper — Human-Centered Software Factory</title>
+  <script>
+    (function () {
+      var baseEl = document.createElement('base');
+      baseEl.href = window.location.pathname.startsWith('/nextdeveloper') ? '/nextdeveloper/' : '/';
+      document.head.appendChild(baseEl);
+    })();
+  </script>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar" role="banner">
+    <div class="topbar-brand">
+      <a id="portal-home-link" class="portal-pill hidden" href="#" rel="noopener" data-i18n="portalHome">NextLife Portal</a>
+      <span class="brand-badge">DV</span>
+      <div>
+        <h1 class="brand-title" data-i18n="appTitle">NextDeveloper</h1>
+        <p class="brand-sub" data-i18n="subtitle">Human-Centered Software Factory — Phase A Pilot</p>
+      </div>
+    </div>
+    <nav id="nextlife-modules" class="module-nav" aria-label="NextLife Modules"></nav>
+    <div class="topbar-controls">
+      <div class="lang-switch" role="group" aria-label="Language selector">
+        <button type="button" class="lang-btn" data-lang="tr">TR</button>
+        <button type="button" class="lang-btn" data-lang="en">EN</button>
+        <button type="button" class="lang-btn" data-lang="de">DE</button>
+        <button type="button" class="lang-btn" data-lang="ar">AR</button>
+      </div>
+      <div id="auth-controls" class="auth-controls"></div>
+    </div>
+  </header>
+
+  <section class="disclosure-bar" role="status" aria-live="polite">
+    <span class="badge badge-warn">PHASE A PILOT</span>
+    <span data-i18n="disclosureBanner"></span>
+  </section>
+
+  <section class="status-strip" id="integration-strip" aria-label="Integration status summary"></section>
+
+  <main class="layout" role="main">
+    <aside class="panel panel-left">
+      <section class="card">
+        <h2 data-i18n="intakeTitle">New Task Request</h2>
+        <form id="propose-form" class="form-grid">
+          <label>
+            <span data-i18n="fieldProject">Project ID</span>
+            <input name="projectId" value="proj-nextcode-synthetic" required />
+          </label>
+          <label>
+            <span data-i18n="fieldTitle">Task Title</span>
+            <input name="title" placeholder="e.g. Add accessible status endpoint" required />
+          </label>
+          <label>
+            <span data-i18n="fieldNeed">Natural Language Need</span>
+            <textarea name="naturalLanguageNeed" rows="2" required placeholder="Describe what people need, not the manual steps..."></textarea>
+          </label>
+          <label>
+            <span data-i18n="fieldPurpose">Purpose</span>
+            <input name="purpose" value="Deliver accountable, independently reviewed software increment" required />
+          </label>
+          <label>
+            <span data-i18n="fieldBenefit">Expected Benefit Hypothesis</span>
+            <input name="benefitHypothesis" value="Expected clearer review evidence (unverified until NextResult)" required />
+          </label>
+          <label>
+            <span data-i18n="fieldClassification">Data Classification</span>
+            <select name="dataClassification">
+              <option value="INTERNAL" selected>INTERNAL</option>
+              <option value="PUBLIC">PUBLIC</option>
+              <option value="CONFIDENTIAL">CONFIDENTIAL</option>
+              <option value="RESTRICTED">RESTRICTED</option>
+            </select>
+          </label>
+          <button type="submit" class="btn btn-primary" data-i18n="btnPropose">Create Task Proposal</button>
+        </form>
+      </section>
+
+      <section class="card">
+        <div class="card-header">
+          <h2 data-i18n="tasksTitle">Factory Tasks</h2>
+          <button type="button" id="refresh-tasks" class="btn btn-ghost" data-i18n="btnRefresh">Refresh</button>
+        </div>
+        <ul id="task-list" class="task-list"></ul>
+      </section>
+    </aside>
+
+    <section class="panel panel-right">
+      <div id="feedback-toast" class="toast hidden" role="alert"></div>
+      <div id="task-detail" class="card">
+        <p class="muted" data-i18n="selectTaskHint">Select a task to inspect revisions, independent checks, AI executions, and governance controls.</p>
+      </div>
+    </section>
+  </main>
+
+  <script src="app.js" type="module"></script>
+</body>
+</html>

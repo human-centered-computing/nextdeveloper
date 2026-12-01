@@ -194,7 +194,7 @@ assert_status "200" "$CODE" "Human approved rev-v1"
 
 echo "==> 7. ND-02 Container Restart Recovery Test"
 if [ "${SKIP_RESTART_TEST:-false}" != "true" ]; then
-  docker compose restart nextdeveloper
+  docker compose restart nextdeveloper-api
   for i in $(seq 1 30); do
     if curl -fsS "${BASE_URL}/actuator/health" | grep -q '"status":"UP"'; then
       break
@@ -207,6 +207,11 @@ if [ "${SKIP_RESTART_TEST:-false}" != "true" ]; then
   echo "$RECOVERED_JSON" | jq -e '.task.state == "HUMAN_APPROVED" and .task.currentRevisionId == "rev-v1" and (.aiExecutions | length) == 2' >/dev/null
   echo "PASS [Restart recovery]: Task state, revision, evidence, and AI execution history recovered from PostgreSQL."
 fi
+
+echo "==> 7b. Verify NextDeveloper UI container health and runtime-config"
+curl -fsS "${BASE_URL}/health" | jq -e '.status == "ok"' >/dev/null
+curl -fsS "${BASE_URL}/assets/runtime-config.json" | jq -e '.moduleId == "nextdeveloper"' >/dev/null
+echo "PASS [UI]: /health and /assets/runtime-config.json verified."
 
 echo "==> 8. Deliver exact approved revision -> DELIVERED"
 CODE=$(curl -s -o /dev/null -w "%{http_code}" -X POST "${BASE_URL}/api/v1/tasks/${TASK_ID}/deliver" \
