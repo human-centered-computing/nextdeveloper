@@ -47,9 +47,24 @@ async function loadTranslations(lang) {
     const k = el.getAttribute('data-i18n');
     if (state.dict[k]) el.textContent = state.dict[k];
   });
+  document.querySelectorAll('[data-i18n-placeholder]').forEach((el) => {
+    const k = el.getAttribute('data-i18n-placeholder');
+    if (state.dict[k]) el.setAttribute('placeholder', state.dict[k]);
+  });
+  document.querySelectorAll('[data-i18n-default]').forEach((el) => {
+    const k = el.getAttribute('data-i18n-default');
+    if (state.dict[k] && el.dataset.userEdited !== 'true') {
+      el.value = state.dict[k];
+    }
+  });
   document.querySelectorAll('.lang-btn').forEach((btn) => {
     btn.classList.toggle('active', btn.dataset.lang === safeLang);
   });
+}
+
+function hideToast() {
+  const el = document.getElementById('feedback-toast');
+  if (el) el.className = 'toast hidden';
 }
 
 function showToast(msg, isError = false) {
@@ -199,6 +214,7 @@ function renderAuthControls() {
 
 function switchTab(tab) {
   state.activeTab = tab;
+  hideToast();
   document.querySelectorAll('.tab-btn').forEach((btn) => {
     const active = btn.dataset.tab === tab;
     btn.classList.toggle('active', active);
@@ -228,17 +244,57 @@ async function loadNextLifeModules() {
   } catch { /* standalone without gateway */ }
 }
 
+function renderSignInCard(targetId) {
+  const target = document.getElementById(targetId);
+  if (!target) return;
+  target.innerHTML = '';
+  const box = document.createElement('div');
+  box.className = 'info-card';
+  const p = document.createElement('p');
+  p.className = 'muted';
+  p.style.margin = '0 0 10px';
+  p.textContent = t('signInRequiredTab');
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'btn btn-primary';
+  btn.textContent = t('signIn');
+  btn.onclick = startOidcLogin;
+  box.append(p, btn);
+  target.append(box);
+}
+
+function renderContractsGrid() {
+  const s = state.integrationStatus || {};
+  const grid = document.getElementById('contracts-grid');
+  if (!grid) return;
+  grid.innerHTML = `
+    <div class="info-card"><strong>${escapeHtml(t('nextIdStatusLabel'))}</strong><br/><code>${escapeHtml(s.nextIdOidc?.mode)}</code></div>
+    <div class="info-card"><strong>${escapeHtml(t('nextLogStatusLabel'))}</strong><br/><code>${escapeHtml(s.nextLogAudit?.mode)}</code></div>
+    <div class="info-card"><strong>${escapeHtml(t('nextHumanStatusLabel'))}</strong><br/><code>${escapeHtml(s.nextHumanOversight?.status)}</code> (verified=${s.nextHumanOversight?.humanCenterednessVerified})<br/><span class="muted">${escapeHtml(s.nextHumanOversight?.fallbackGate)}</span></div>
+    <div class="info-card"><strong>${escapeHtml(t('nextContributionStatusLabel'))}</strong><br/><code>${escapeHtml(s.nextContribution?.status)}</code><br/><span class="muted">${escapeHtml(s.nextContribution?.disclosure)}</span></div>
+    <div class="info-card"><strong>${escapeHtml(t('nextAiStatusLabel'))}</strong><br/><code>${escapeHtml(s.nextAiGateway?.mode || 'UNCONFIGURED_FAIL_CLOSED')}</code></div>
+    <div class="info-card"><strong>NextRoadmap</strong><br/><code>${escapeHtml(s.nextRoadmap?.status)}</code></div>
+  `;
+}
+
 async function loadIntegrationStatus() {
   const strip = document.getElementById('integration-strip');
   try {
     const res = await fetch(apiUrl('/api/v1/integrations/status'), { cache: 'no-store' });
     state.integrationStatus = await res.json();
     const s = state.integrationStatus;
+    const nhStatus = s.nextHumanOversight?.status || 'UNAVAILABLE_DEFERRED';
+    const ncStatus = s.nextContribution?.status || 'LOCAL_MOCK_ADAPTER';
+    const disclosure = document.getElementById('disclosure-text');
+    if (disclosure) {
+      disclosure.textContent = `${t('disclosureBanner')} ${t('nextHumanStatusLabel')}: ${nhStatus} · ${t('nextContributionStatusLabel')}: ${ncStatus}.`;
+    }
     strip.innerHTML = `
-      <span class="status-pill"><strong>${t('nextIdStatusLabel')}:</strong> ${escapeHtml(s.nextIdOidc?.mode)}</span>
-      <span class="status-pill"><strong>${t('nextLogStatusLabel')}:</strong> ${escapeHtml(s.nextLogAudit?.mode)}</span>
-      <span class="status-pill"><strong>${t('nextHumanStatusLabel')}:</strong> ${escapeHtml(s.nextHumanOversight?.status)}</span>
-      <span class="status-pill"><strong>Adapters:</strong> ${escapeHtml((s.aiProviders?.registeredMockAdapters || []).join(', '))}</span>
+      <span class="status-pill"><strong>${escapeHtml(t('nextIdStatusLabel'))}:</strong> ${escapeHtml(s.nextIdOidc?.mode)}</span>
+      <span class="status-pill"><strong>${escapeHtml(t('nextLogStatusLabel'))}:</strong> ${escapeHtml(s.nextLogAudit?.mode)}</span>
+      <span class="status-pill"><strong>${escapeHtml(t('nextHumanStatusLabel'))}:</strong> ${escapeHtml(nhStatus)}</span>
+      <span class="status-pill"><strong>${escapeHtml(t('nextContributionStatusLabel'))}:</strong> ${escapeHtml(ncStatus)}</span>
+      <span class="status-pill"><strong>${escapeHtml(t('adaptersLabel'))}:</strong> ${escapeHtml((s.aiProviders?.registeredMockAdapters || []).join(', '))}</span>
     `;
   } catch (err) {
     strip.textContent = `Status error: ${err.message}`;
@@ -248,7 +304,15 @@ async function loadIntegrationStatus() {
 async function loadRoles() {
   try {
     const res = await fetch(apiUrl('/api/v1/roles'), { cache: 'no-store' });
-    state.roles = await res.json();
+    const text = await res.text();
+    if (!res.ok) {
+      if (res.status === 401 && state.oidcMode && !state.accessToken) {
+        renderSignInCard('roles-table-wrap');
+        return;
+      }
+      throw new Error(`[HTTP_${res.status}] ${text || res.status}`);
+    }
+    state.roles = text ? JSON.parse(text) : [];
     document.getElementById('roles-table-wrap').innerHTML = `
       <table class="data-table">
         <thead><tr><th>Role</th><th>Canonical Workspace</th><th>Actor Mode</th><th>Responsibility</th></tr></thead>
@@ -268,6 +332,11 @@ async function loadRoles() {
 }
 
 async function loadProvidersAndContracts() {
+  renderContractsGrid();
+  if (state.oidcMode && !state.accessToken) {
+    renderSignInCard('providers-grid');
+    return;
+  }
   try {
     state.providers = await apiFetch('/api/v1/providers');
     document.getElementById('providers-grid').innerHTML = state.providers.map((p) => `
@@ -283,19 +352,14 @@ async function loadProvidersAndContracts() {
         <div class="muted">Config ref: <code>${escapeHtml(p.secretReferenceName)}</code></div>
       </div>
     `).join('');
-
-    const s = state.integrationStatus || {};
-    document.getElementById('contracts-grid').innerHTML = `
-      <div class="info-card"><strong>NextID OIDC</strong><br/><code>${escapeHtml(s.nextIdOidc?.mode)}</code></div>
-      <div class="info-card"><strong>NextLog Audit</strong><br/><code>${escapeHtml(s.nextLogAudit?.mode)}</code></div>
-      <div class="info-card"><strong>NextHuman Oversight</strong><br/><code>${escapeHtml(s.nextHumanOversight?.status)}</code> (verified=${s.nextHumanOversight?.humanCenterednessVerified})<br/><span class="muted">${escapeHtml(s.nextHumanOversight?.fallbackGate)}</span></div>
-      <div class="info-card"><strong>NextContribution</strong><br/><code>${escapeHtml(s.nextContribution?.status)}</code><br/><span class="muted">${escapeHtml(s.nextContribution?.disclosure)}</span></div>
-      <div class="info-card"><strong>NextRoadmap</strong><br/><code>${escapeHtml(s.nextRoadmap?.status)}</code></div>
-    `;
   } catch (err) { showToast(err.message, true); }
 }
 
 async function loadOutbox() {
+  if (state.oidcMode && !state.accessToken) {
+    renderSignInCard('outbox-list');
+    return;
+  }
   try {
     state.outbox = await apiFetch('/api/v1/outbox?limit=50');
     document.getElementById('outbox-list').innerHTML = state.outbox.map((o) => `
@@ -325,8 +389,12 @@ async function loadTasks() {
 function renderTaskList() {
   const list = document.getElementById('task-list');
   list.innerHTML = '';
+  if (state.oidcMode && !state.accessToken) {
+    list.innerHTML = `<li class="muted">${escapeHtml(t('signIn'))}</li>`;
+    return;
+  }
   if (!state.tasks.length) {
-    list.innerHTML = `<li class="muted">${t('emptyTasks')}</li>`;
+    list.innerHTML = `<li class="muted">${escapeHtml(t('emptyTasks'))}</li>`;
     return;
   }
   state.tasks.forEach((item) => {
@@ -535,6 +603,10 @@ async function init() {
     portalLink.classList.remove('hidden');
   }
 
+  document.querySelectorAll('[data-i18n-default]').forEach((el) => {
+    el.addEventListener('input', () => { el.dataset.userEdited = 'true'; });
+  });
+
   await loadTranslations(state.lang);
 
   document.querySelectorAll('.lang-btn').forEach((btn) => {
@@ -544,6 +616,8 @@ async function init() {
       await loadIntegrationStatus();
       renderTaskList();
       renderTaskDetail();
+      if (state.activeTab === 'providers') loadProvidersAndContracts();
+      if (state.activeTab === 'outbox') loadOutbox();
     };
   });
 

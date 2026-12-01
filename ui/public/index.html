@@ -36,8 +36,8 @@
   </header>
 
   <section class="disclosure-bar" role="status" aria-live="polite">
-    <span class="badge badge-warn">PHASE A FACTORY</span>
-    <span data-i18n="disclosureBanner"></span>
+    <span class="badge badge-warn" data-i18n="phaseBadge">PHASE A FACTORY</span>
+    <span id="disclosure-text" data-i18n="disclosureBanner"></span>
   </section>
 
   <nav class="subnav" role="tablist" aria-label="NextDeveloper Sections">
@@ -68,19 +68,19 @@
             </label>
             <label>
               <span data-i18n="fieldTitle">Task Title</span>
-              <input name="title" placeholder="e.g. Accessible health & status command" required />
+              <input name="title" dir="auto" data-i18n-placeholder="placeholderTitle" placeholder="e.g. Accessible health & status command" required />
             </label>
             <label>
               <span data-i18n="fieldNeed">Natural Language Need</span>
-              <textarea name="naturalLanguageNeed" rows="3" required placeholder="Describe what people need; the factory plans, executes, tests, and proposes a reviewed revision..."></textarea>
+              <textarea name="naturalLanguageNeed" dir="auto" rows="3" required data-i18n-placeholder="placeholderNeed" placeholder="Describe what people need; the factory plans, executes, tests, and proposes a reviewed revision..."></textarea>
             </label>
             <label>
               <span data-i18n="fieldPurpose">Purpose</span>
-              <input name="purpose" value="Deliver accountable, independently verified software increment" required />
+              <input name="purpose" dir="auto" data-i18n-default="defaultPurpose" value="Deliver accountable, independently verified software increment" required />
             </label>
             <label>
               <span data-i18n="fieldBenefit">Expected Benefit Hypothesis</span>
-              <input name="benefitHypothesis" value="Expected clearer review evidence (unverified until NextResult)" required />
+              <input name="benefitHypothesis" dir="auto" data-i18n-default="defaultBenefit" value="Expected clearer review evidence (unverified until NextResult)" required />
             </label>
             <label>
               <span data-i18n="fieldClassification">Data Classification</span>

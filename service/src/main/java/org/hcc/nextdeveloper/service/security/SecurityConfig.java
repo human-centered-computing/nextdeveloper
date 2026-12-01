@@ -47,7 +47,8 @@ public class SecurityConfig {
                                     "/actuator/health",
                                     "/actuator/info",
                                     "/api/nextdeveloper/health",
-                                    "/api/v1/integrations/status"
+                                    "/api/v1/integrations/status",
+                                    "/api/v1/roles"
                             ).permitAll()
                             .anyRequest().authenticated()
                     )
