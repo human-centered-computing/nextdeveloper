@@ -537,6 +537,7 @@ function renderContractsGrid() {
     <div class="info-card"><strong>Host CLI Bridge (Codex / Gemini)</strong><br/><code>${escapeHtml(s.cliBridge?.status || 'UNCONFIGURED')}</code><br/><span class="muted">codex-cli: ${escapeHtml(s.cliBridge?.providers?.['codex-cli']?.authenticated ? 'authenticated' : (s.cliBridge?.providers?.['codex-cli']?.note || 'unconfigured'))} · gemini-cli: ${escapeHtml(s.cliBridge?.providers?.['gemini-cli']?.authenticated ? 'authenticated' : (s.cliBridge?.providers?.['gemini-cli']?.note || 'unconfigured'))}</span></div>
     <div class="info-card"><strong>GitHub 12-Workspace Bridge (SSH / gh)</strong><br/><code>${escapeHtml(s.githubWorkspaces?.status || 'UNCONFIGURED')}</code><br/><span class="muted">org: ${escapeHtml((s.githubWorkspaces?.allowedOwners || ['human-centered-computing']).join(', '))} · roles: ${s.githubWorkspaces?.reachableCanonicalRoles ?? '—'}/${s.githubWorkspaces?.totalCanonicalRoles ?? 12} · gh PR: ${s.githubWorkspaces?.ghCliAuthenticated ? 'ready' : 'compare-url'}</span></div>
     <div class="info-card"><strong>Isolated Test Runner (Credential-Free)</strong><br/><code>${escapeHtml(s.isolatedTestRunner?.status || 'UNCONFIGURED')}</code><br/><span class="muted">credentialFree=${s.isolatedTestRunner?.credentialFree !== false} · network-internal</span></div>
+    <div class="info-card"><strong>NextProject</strong><br/><code>${escapeHtml(s.nextProject?.status || 'UNCONFIGURED')}</code><br/><span class="muted">https://nextlife.harran.edu.tr/nextproject</span></div>
     <div class="info-card"><strong>NextRoadmap</strong><br/><code>${escapeHtml(s.nextRoadmap?.status)}</code></div>
   `;
 }
@@ -764,11 +765,60 @@ function renderTaskList() {
   });
 }
 
+async function loadNextProjects() {
+  const sel = document.getElementById('nextproject-select');
+  if (!sel) return;
+  if (state.oidcMode && !state.accessToken) return;
+  try {
+    const projects = await apiFetch('/api/v1/nextproject/projects');
+    state.nextProjects = Array.isArray(projects) ? projects : [];
+    const cur = sel.value;
+    sel.innerHTML = `<option value="">— ${state.nextProjects.length ? `NextProject'ten seçin (${state.nextProjects.length} proje)` : 'NextProject henüz boş (elle girin veya proje oluşturun)'} —</option>`
+      + state.nextProjects.map((p) =>
+        `<option value="${escapeHtml(p.id)}">${escapeHtml(p.title)} [${escapeHtml(p.status || 'DRAFT')}] (${escapeHtml(String(p.id).slice(0, 8))})</option>`
+      ).join('');
+    if (cur) sel.value = cur;
+  } catch { /* NextProject optional in standalone mode */ }
+}
+
+async function applySelectedNextProject(projectId) {
+  if (!projectId) return;
+  try {
+    const p = await apiFetch(`/api/v1/nextproject/projects/${encodeURIComponent(projectId)}`);
+    const projInput = document.getElementById('propose-project-id');
+    const titleInput = document.getElementById('propose-title');
+    const needInput = document.getElementById('propose-need');
+    const purposeInput = document.getElementById('propose-purpose');
+    const benefitInput = document.getElementById('propose-benefit');
+    if (projInput) projInput.value = p.id || projectId;
+    if (titleInput) titleInput.value = p.title || '';
+    if (needInput) {
+      needInput.value = p.baseline
+        ? `${p.problem || ''}\nMevcut Durum (Baseline): ${p.baseline}`.trim()
+        : (p.problem || '');
+    }
+    if (purposeInput) {
+      purposeInput.value = `NextProject (${p.id || projectId}) kapsamında 12 kanonik rol ile doğrulanmış yazılım üretimi`;
+      purposeInput.dataset.userEdited = 'true';
+    }
+    if (benefitInput) {
+      benefitInput.value = p.expected_benefit || p.expectedBenefit || 'Expected benefit from NextProject (unverified until NextResult)';
+      benefitInput.dataset.userEdited = 'true';
+    }
+    showToast(`NextProject yüklendi: ${p.title}`);
+  } catch (err) { showToast(err.message, true); }
+}
+
 async function loadTaskDetail(taskId) {
   state.selectedTaskId = taskId;
   renderTaskList();
   try {
-    state.selectedDetail = await apiFetch(`/api/v1/tasks/${encodeURIComponent(taskId)}`);
+    const [detail, stages] = await Promise.all([
+      apiFetch(`/api/v1/tasks/${encodeURIComponent(taskId)}`),
+      apiFetch(`/api/v1/tasks/${encodeURIComponent(taskId)}/role-stages`).catch(() => [])
+    ]);
+    state.selectedDetail = detail;
+    state.selectedRoleStages = Array.isArray(stages) ? stages : [];
     renderTaskDetail();
   } catch (err) { showToast(err.message, true); }
 }
@@ -862,9 +912,33 @@ function renderTaskDetail() {
       </label>
       <div class="actions-grid" style="margin-bottom:0">
         <button type="button" class="btn" id="act-scope">${t('btnScope')}</button>
-        <button type="button" class="btn btn-primary" id="act-run-pipeline">▶ ${t('btnRunPipeline')}</button>
+        <button type="button" class="btn btn-primary" id="act-run-12role">🚀 12 Rol Sıralı Üretim + Docker/NextLife</button>
+        <button type="button" class="btn" id="act-run-pipeline">▶ ${t('btnRunPipeline')}</button>
       </div>
     </div>
+
+    ${(state.selectedRoleStages && state.selectedRoleStages.length) ? `
+      <h3>12 Kanonik Rol Sıralı Akışı (${state.selectedRoleStages.length}/12)</h3>
+      <table class="data-table" style="margin-bottom:14px">
+        <thead><tr><th>#</th><th>Rol / Alan</th><th>GitHub Deposu &amp; Dosya</th><th>Durum</th><th>Özet / Yayın</th></tr></thead>
+        <tbody>
+          ${state.selectedRoleStages.map((st) => `
+            <tr>
+              <td><strong>${st.stageOrder}</strong></td>
+              <td><code>${escapeHtml(st.role)}</code><br/><span class="muted">${escapeHtml(st.workspaceName)}</span></td>
+              <td><code>${escapeHtml(st.repositoryRef)}</code><br/><span class="muted">${escapeHtml(st.targetPath)}</span></td>
+              <td><span class="badge ${st.status === 'COMPLETED' || st.status === 'PUBLISHED' ? 'badge-ok' : 'badge-warn'}">${escapeHtml(st.status)}</span></td>
+              <td>
+                <div>${escapeHtml(st.artifactSummary || '')}</div>
+                ${st.publishedUrl ? `<div><a href="${escapeHtml(st.publishedUrl)}" target="_blank" rel="noopener noreferrer"><code>${escapeHtml(st.publishedBranch || 'PR')}</code> ↗</a></div>` : ''}
+                ${st.artifactContent ? `<details><summary class="muted">İçeriği gör</summary><pre class="console-view" style="max-height:180px;overflow:auto">${escapeHtml(st.artifactContent)}</pre></details>` : ''}
+                ${(task.state === 'HUMAN_APPROVED' || task.state === 'DELIVERED') && st.stageOrder <= 11 ? `<button type="button" class="btn btn-ghost publish-stage-btn" data-stage="${st.stageOrder}" style="margin-top:4px">🐙 GitHub'a Gönder</button>` : ''}
+              </td>
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>
+    ` : ''}
 
     <h3>${t('sectionHumanGate')}</h3>
     <div class="actions-grid">
@@ -947,6 +1021,41 @@ function renderTaskDetail() {
     apiFetch(`/api/v1/tasks/${id}/scope`, { method: 'POST', body: JSON.stringify({ rationale: 'Human scope approved via Factory UI' }) }),
     'Scope approved by human.'
   );
+  const twelveRoleBtn = document.getElementById('act-run-12role');
+  if (twelveRoleBtn) {
+    twelveRoleBtn.onclick = () => runAction(() =>
+      apiFetch(`/api/v1/tasks/${id}/run-12-role-pipeline`, {
+        method: 'POST',
+        body: JSON.stringify({
+          producerProviderId: document.getElementById('pipe-producer').value,
+          reviewerProviderId: document.getElementById('pipe-reviewer').value,
+          maxRounds: Number(document.getElementById('pipe-rounds').value || 2),
+          runDockerVerify: true
+        })
+      }),
+      '12 rol sıralı üretim, izole testler ve yerel Docker + NextLife denetimi tamamlandı!',
+      '⏳ 12 rol çalışıyor: NextRoadmap analizi → kodlama → izole test → yerel Docker & NextLife denetimi...',
+      twelveRoleBtn
+    );
+  }
+  container.querySelectorAll('.publish-stage-btn').forEach((btn) => {
+    btn.onclick = async () => {
+      const stageOrder = Number(btn.dataset.stage);
+      const orig = btn.textContent;
+      try {
+        btn.disabled = true;
+        btn.textContent = '⏳ Gönderiliyor...';
+        const res = await apiFetch(`/api/v1/tasks/${encodeURIComponent(id)}/role-stages/${stageOrder}/publish-github`, { method: 'POST' });
+        showToast(`Aşama ${stageOrder} GitHub'a gönderildi: ${res.repositoryRef}@${res.branchName}`);
+        await loadTaskDetail(id);
+      } catch (err) {
+        showToast(err.message, true);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = orig;
+      }
+    };
+  });
   const pipeBtn = document.getElementById('act-run-pipeline');
   pipeBtn.onclick = () => runAction(() =>
     apiFetch(`/api/v1/tasks/${id}/run-pipeline`, {
@@ -1089,8 +1198,13 @@ async function init() {
   }
 
   renderAuthControls();
-  await Promise.all([loadNextLifeModules(), loadIntegrationStatus()]);
+  await Promise.all([loadNextLifeModules(), loadIntegrationStatus(), loadNextProjects()]);
   await loadTasks();
+
+  const npSelect = document.getElementById('nextproject-select');
+  if (npSelect) npSelect.onchange = () => applySelectedNextProject(npSelect.value);
+  const npRefresh = document.getElementById('refresh-nextprojects');
+  if (npRefresh) npRefresh.onclick = () => loadNextProjects();
 
   const heroRefresh = document.getElementById('hero-refresh');
   if (heroRefresh) heroRefresh.onclick = () => refreshActiveView();

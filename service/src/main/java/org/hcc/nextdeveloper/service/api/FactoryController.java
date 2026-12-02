@@ -23,6 +23,7 @@ import org.hcc.nextdeveloper.service.api.ApiDtos.StartWorkRequest;
 import org.hcc.nextdeveloper.service.api.ApiDtos.SubmitRevisionRequest;
 import org.hcc.nextdeveloper.service.application.FactoryPipelineOrchestrator;
 import org.hcc.nextdeveloper.service.application.FactoryWorkflowService;
+import org.hcc.nextdeveloper.service.application.TwelveRoleOrchestrationService;
 import org.hcc.nextdeveloper.service.application.FactoryWorkflowService.RevisionSubmissionResult;
 import org.hcc.nextdeveloper.service.application.FactoryWorkflowService.TaskInspectionView;
 import org.hcc.nextdeveloper.service.config.PilotProperties;
@@ -49,6 +50,7 @@ public class FactoryController {
 
     private final FactoryWorkflowService workflowService;
     private final FactoryPipelineOrchestrator pipelineOrchestrator;
+    private final TwelveRoleOrchestrationService twelveRoleService;
     private final GitHubWorkspaceClient gitHubWorkspaceClient;
     private final ActorAuthenticationService authService;
     private final PilotProperties pilotProperties;
@@ -57,6 +59,7 @@ public class FactoryController {
     public FactoryController(
             FactoryWorkflowService workflowService,
             FactoryPipelineOrchestrator pipelineOrchestrator,
+            TwelveRoleOrchestrationService twelveRoleService,
             GitHubWorkspaceClient gitHubWorkspaceClient,
             ActorAuthenticationService authService,
             PilotProperties pilotProperties,
@@ -64,6 +67,7 @@ public class FactoryController {
     ) {
         this.workflowService = workflowService;
         this.pipelineOrchestrator = pipelineOrchestrator;
+        this.twelveRoleService = twelveRoleService;
         this.gitHubWorkspaceClient = gitHubWorkspaceClient;
         this.authService = authService;
         this.pilotProperties = pilotProperties;
@@ -311,6 +315,43 @@ public class FactoryController {
         String runId = req != null ? req.get("runId") : null;
         String targetSubdir = req != null ? req.get("targetSubdir") : null;
         return pipelineOrchestrator.publishApprovedRunToGitHub(actor, taskId, runId, targetSubdir);
+    }
+
+    @GetMapping("/{taskId}/role-stages")
+    public List<org.hcc.nextdeveloper.service.persistence.RoleStageJdbcRepository.RoleStageRecord> listRoleStages(
+            @RequestHeader(value = ActorAuthenticationService.HEADER_ACTOR_ID, required = false) String actorId,
+            @RequestHeader(value = ActorAuthenticationService.HEADER_ACTOR_TOKEN, required = false) String token,
+            @PathVariable String taskId
+    ) {
+        ActorPrincipal actor = authService.authenticate(actorId, token);
+        workflowService.authorizeTaskRead(actor, taskId);
+        return twelveRoleService.listStages(taskId);
+    }
+
+    @PostMapping("/{taskId}/run-12-role-pipeline")
+    public java.util.Map<String, Object> runTwelveRolePipeline(
+            @RequestHeader(value = ActorAuthenticationService.HEADER_ACTOR_ID, required = false) String actorId,
+            @RequestHeader(value = ActorAuthenticationService.HEADER_ACTOR_TOKEN, required = false) String token,
+            @PathVariable String taskId,
+            @RequestBody(required = false) java.util.Map<String, Object> req
+    ) {
+        ActorPrincipal actor = authService.authenticate(actorId, token);
+        String producer = req != null && req.get("producerProviderId") != null ? String.valueOf(req.get("producerProviderId")) : "codex-cli";
+        String reviewer = req != null && req.get("reviewerProviderId") != null ? String.valueOf(req.get("reviewerProviderId")) : "local-llm";
+        int maxRounds = req != null && req.get("maxRounds") instanceof Number n ? n.intValue() : 2;
+        boolean runDocker = req == null || !Boolean.FALSE.equals(req.get("runDockerVerify"));
+        return twelveRoleService.runTwelveRolePipeline(actor, taskId, producer, reviewer, maxRounds, runDocker);
+    }
+
+    @PostMapping("/{taskId}/role-stages/{stageOrder}/publish-github")
+    public java.util.Map<String, Object> publishRoleStageToGitHub(
+            @RequestHeader(value = ActorAuthenticationService.HEADER_ACTOR_ID, required = false) String actorId,
+            @RequestHeader(value = ActorAuthenticationService.HEADER_ACTOR_TOKEN, required = false) String token,
+            @PathVariable String taskId,
+            @PathVariable int stageOrder
+    ) {
+        ActorPrincipal actor = authService.authenticate(actorId, token);
+        return twelveRoleService.publishStageToGitHub(actor, taskId, stageOrder);
     }
 
     private String nonBlankOrDefault(String value, String fallback) {

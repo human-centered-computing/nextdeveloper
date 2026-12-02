@@ -43,6 +43,8 @@ nextdeveloper:
       url: ${NEXTCONTRIBUTION_API_URL:}
     nextai:
       url: ${NEXTAI_API_URL:}
+    nextproject:
+      url: ${NEXTPROJECT_API_URL:}
   providers:
     local-llm:
       url: ${NEXTAI_LOCAL_LLM_URL:}

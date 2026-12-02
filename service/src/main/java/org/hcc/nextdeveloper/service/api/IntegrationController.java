@@ -15,6 +15,7 @@ import org.hcc.nextdeveloper.service.contracts.DeferredNextHumanOversightAdapter
 import org.hcc.nextdeveloper.service.contracts.GitHubWorkspaceClient;
 import org.hcc.nextdeveloper.service.contracts.MockNextContributionAdapter;
 import org.hcc.nextdeveloper.service.contracts.NextLogAuditForwarder;
+import org.hcc.nextdeveloper.service.contracts.NextProjectClient;
 import org.hcc.nextdeveloper.service.persistence.OutboxJdbcRepository;
 import org.hcc.nextdeveloper.service.persistence.OutboxJdbcRepository.OutboxEventRow;
 import org.hcc.nextdeveloper.service.persistence.TaskJdbcRepository.TaskSummaryRow;
@@ -46,6 +47,7 @@ public class IntegrationController {
     private final LocalOpenAiCompatibleProviderAdapter localLlmAdapter;
     private final HostCliBridgeClient hostCliBridgeClient;
     private final GitHubWorkspaceClient gitHubWorkspaceClient;
+    private final NextProjectClient nextProjectClient;
     private final RemoteTestRunnerClient remoteTestRunnerClient;
     private final NextLogAuditForwarder nextLogAuditForwarder;
     private final FactoryWorkflowService workflowService;
@@ -61,6 +63,7 @@ public class IntegrationController {
             LocalOpenAiCompatibleProviderAdapter localLlmAdapter,
             HostCliBridgeClient hostCliBridgeClient,
             GitHubWorkspaceClient gitHubWorkspaceClient,
+            NextProjectClient nextProjectClient,
             RemoteTestRunnerClient remoteTestRunnerClient,
             NextLogAuditForwarder nextLogAuditForwarder,
             FactoryWorkflowService workflowService,
@@ -75,6 +78,7 @@ public class IntegrationController {
         this.localLlmAdapter = localLlmAdapter;
         this.hostCliBridgeClient = hostCliBridgeClient;
         this.gitHubWorkspaceClient = gitHubWorkspaceClient;
+        this.nextProjectClient = nextProjectClient;
         this.remoteTestRunnerClient = remoteTestRunnerClient;
         this.nextLogAuditForwarder = nextLogAuditForwarder;
         this.workflowService = workflowService;
@@ -131,6 +135,27 @@ public class IntegrationController {
     ) {
         authService.authenticate(actorId, token);
         return gitHubWorkspaceClient.listCanonicalWorkspaces(refresh);
+    }
+
+    @GetMapping("/api/v1/nextproject/projects")
+    public List<Map<String, Object>> listNextProjectProjects(
+            @RequestHeader(value = ActorAuthenticationService.HEADER_ACTOR_ID, required = false) String actorId,
+            @RequestHeader(value = ActorAuthenticationService.HEADER_ACTOR_TOKEN, required = false) String token,
+            @RequestHeader(value = "Authorization", required = false) String authorization
+    ) {
+        authService.authenticate(actorId, token);
+        return nextProjectClient.listProjects(authorization);
+    }
+
+    @GetMapping("/api/v1/nextproject/projects/{projectId}")
+    public Map<String, Object> getNextProjectDetail(
+            @RequestHeader(value = ActorAuthenticationService.HEADER_ACTOR_ID, required = false) String actorId,
+            @RequestHeader(value = ActorAuthenticationService.HEADER_ACTOR_TOKEN, required = false) String token,
+            @RequestHeader(value = "Authorization", required = false) String authorization,
+            @org.springframework.web.bind.annotation.PathVariable String projectId
+    ) {
+        authService.authenticate(actorId, token);
+        return nextProjectClient.getProjectDetail(authorization, projectId);
     }
 
     @GetMapping("/api/v1/providers")
@@ -208,6 +233,7 @@ public class IntegrationController {
                         "allowedOwners", List.of("human-centered-computing"),
                         "totalCanonicalRoles", GitHubWorkspaceClient.CANONICAL_ROLE_FALLBACK.size()));
         status.put("isolatedTestRunner", remoteTestRunnerClient.probeHealth());
+        status.put("nextProject", nextProjectClient.probeHealth());
         String providerMode = (hostCliBridgeClient.isConfigured() && localLlmAdapter.isConfigured())
                 ? "HOST_CLI_BRIDGE_AND_LOCAL_LLM_CONFIGURED"
                 : (hostCliBridgeClient.isConfigured()

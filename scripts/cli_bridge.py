@@ -25,6 +25,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
 
+import docker_verifier
 import github_bridge
 
 MAX_PROMPT_CHARS = 16_000
@@ -263,13 +264,13 @@ def make_handler(expected_token: str, executor=execute_cli, prober=probe_provide
             self._send_json(HTTPStatus.NOT_FOUND, {"error": "not_found"})
 
         def do_POST(self) -> None:
-            if self.path not in ("/v1/execute", "/v1/github/resolve-head", "/v1/github/snapshot", "/v1/github/publish-branch"):
+            if self.path not in ("/v1/execute", "/v1/github/resolve-head", "/v1/github/snapshot", "/v1/github/publish-branch", "/v1/docker/verify-product"):
                 self._send_json(HTTPStatus.NOT_FOUND, {"error": "not_found"})
                 return
             if not self._check_auth():
                 self._send_json(HTTPStatus.UNAUTHORIZED, {"error": "unauthorized"})
                 return
-            max_body = 512_000 if self.path == "/v1/github/publish-branch" else 65_536
+            max_body = 512_000 if self.path in ("/v1/github/publish-branch", "/v1/docker/verify-product") else 65_536
             try:
                 length = int(self.headers.get("Content-Length", "0"))
                 if length <= 0 or length > max_body:
@@ -316,6 +317,20 @@ def make_handler(expected_token: str, executor=execute_cli, prober=probe_provide
                     self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
                 except PermissionError as exc:
                     self._send_json(HTTPStatus.UNPROCESSABLE_ENTITY, {"error": str(exc)})
+                except RuntimeError as exc:
+                    self._send_json(HTTPStatus.SERVICE_UNAVAILABLE, {"error": str(exc)})
+                return
+
+            if self.path == "/v1/docker/verify-product":
+                try:
+                    res = docker_verifier.verify_product_docker(
+                        project_id=str(body.get("projectId", "product")),
+                        task_id=str(body.get("taskId", "task")),
+                        files=body.get("files", []),
+                    )
+                    self._send_json(HTTPStatus.OK, res)
+                except ValueError as exc:
+                    self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
                 except RuntimeError as exc:
                     self._send_json(HTTPStatus.SERVICE_UNAVAILABLE, {"error": str(exc)})
                 return

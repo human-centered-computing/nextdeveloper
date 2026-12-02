@@ -89,8 +89,17 @@
                 <h2 data-i18n="intakeTitle">State Your Need (Natural Language)</h2>
                 <form id="propose-form" class="form-grid">
                   <label>
+                    <span>NextProject Kaynağı (<a href="https://nextlife.harran.edu.tr/nextproject" target="_blank" rel="noopener noreferrer">Proje Oluştur ↗</a>)</span>
+                    <div style="display:flex;gap:6px;align-items:center">
+                      <select id="nextproject-select" style="flex:1">
+                        <option value="">— NextProject'ten proje seçin (veya elle girin) —</option>
+                      </select>
+                      <button type="button" id="refresh-nextprojects" class="btn btn-ghost" title="NextProject projelerini yenile">🔄</button>
+                    </div>
+                  </label>
+                  <label>
                     <span data-i18n="fieldProject">Project ID</span>
-                    <input name="projectId" value="proj-nextcode-synthetic" required />
+                    <input name="projectId" id="propose-project-id" value="proj-nextcode-synthetic" required />
                   </label>
                   <label>
                     <span>Canonical Role &amp; Workspace</span>
@@ -135,19 +144,19 @@
                   </label>
                   <label>
                     <span data-i18n="fieldTitle">Task Title</span>
-                    <input name="title" dir="auto" data-i18n-placeholder="placeholderTitle" placeholder="e.g. Accessible health & status command" required />
+                    <input name="title" id="propose-title" dir="auto" data-i18n-placeholder="placeholderTitle" placeholder="e.g. Accessible health & status command" required />
                   </label>
                   <label>
                     <span data-i18n="fieldNeed">Natural Language Need</span>
-                    <textarea name="naturalLanguageNeed" dir="auto" rows="3" required data-i18n-placeholder="placeholderNeed" placeholder="Describe what people need; the factory plans, executes, tests, and proposes a reviewed revision..."></textarea>
+                    <textarea name="naturalLanguageNeed" id="propose-need" dir="auto" rows="3" required data-i18n-placeholder="placeholderNeed" placeholder="Describe what people need; the factory plans, executes, tests, and proposes a reviewed revision..."></textarea>
                   </label>
                   <label>
                     <span data-i18n="fieldPurpose">Purpose</span>
-                    <input name="purpose" dir="auto" data-i18n-default="defaultPurpose" value="Deliver accountable, independently verified software increment" required />
+                    <input name="purpose" id="propose-purpose" dir="auto" data-i18n-default="defaultPurpose" value="Deliver accountable, independently verified software increment" required />
                   </label>
                   <label>
                     <span data-i18n="fieldBenefit">Expected Benefit Hypothesis</span>
-                    <input name="benefitHypothesis" dir="auto" data-i18n-default="defaultBenefit" value="Expected clearer review evidence (unverified until NextResult)" required />
+                    <input name="benefitHypothesis" id="propose-benefit" dir="auto" data-i18n-default="defaultBenefit" value="Expected clearer review evidence (unverified until NextResult)" required />
                   </label>
                   <label>
                     <span data-i18n="fieldClassification">Data Classification</span>
