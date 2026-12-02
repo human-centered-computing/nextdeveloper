@@ -65,28 +65,24 @@ def probe_providers() -> dict[str, Any]:
     if gemini_bin:
         rc_v, out_v = _run_probe([gemini_bin, "--version"])
         gemini_ver = out_v.splitlines()[0].strip() if rc_v == 0 and out_v else "unknown"
-        settings_path = Path.home() / ".gemini" / "settings.json"
         oauth_creds = Path.home() / ".gemini" / "oauth_creds.json"
+        google_accounts = Path.home() / ".gemini" / "google_accounts.json"
         has_env = any(
             bool(os.environ.get(k, "").strip())
             for k in ("GEMINI_API_KEY", "GOOGLE_GENAI_USE_VERTEXAI", "GOOGLE_GENAI_USE_GCA")
         )
-        has_settings_auth = False
-        if settings_path.is_file():
+        has_active_account = False
+        if google_accounts.is_file():
             try:
-                cfg = json.loads(settings_path.read_text(encoding="utf-8"))
-                selected = (
-                    cfg.get("security", {}).get("auth", {}).get("selectedType")
-                    or cfg.get("selectedAuthType")
-                )
-                has_settings_auth = bool(selected)
+                acc = json.loads(google_accounts.read_text(encoding="utf-8"))
+                has_active_account = bool(str(acc.get("active") or "").strip())
             except Exception:
-                has_settings_auth = False
-        gemini_auth = has_env or oauth_creds.is_file() or has_settings_auth
+                has_active_account = False
+        gemini_auth = has_env or oauth_creds.is_file() or has_active_account
         gemini_note = (
             "configured via host Gemini CLI auth"
             if gemini_auth
-            else "Run 'gemini' in Terminal once and sign in with Google to enable gemini-cli"
+            else "Run 'gemini' in Terminal (or /auth -> Login with Google) and complete Google sign-in to enable gemini-cli"
         )
 
     return {
@@ -192,6 +188,7 @@ def execute_cli(provider_id: str, prompt: str, role: str, timeout_seconds: int) 
         ]
         proc = subprocess.run(
             cmd,
+            stdin=subprocess.DEVNULL,
             capture_output=True,
             text=True,
             timeout=bounded_timeout,
@@ -199,6 +196,8 @@ def execute_cli(provider_id: str, prompt: str, role: str, timeout_seconds: int) 
             check=False,
         )
         output = (proc.stdout or "").strip()
+        if "Opening authentication page" in output:
+            raise RuntimeError("gemini-cli requires interactive Google sign-in in Terminal (/auth -> Login with Google)")
         if proc.returncode != 0 or not output:
             err_tail = ((proc.stderr or "") + " " + (proc.stdout or "")).strip()[-500:]
             raise RuntimeError(f"gemini-cli exited with code {proc.returncode}: {err_tail}")
