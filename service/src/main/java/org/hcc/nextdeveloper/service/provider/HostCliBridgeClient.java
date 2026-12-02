@@ -26,6 +26,8 @@ import org.springframework.stereotype.Component;
  */
 @Component
 public class HostCliBridgeClient {
+    @Value("${nextdeveloper.integrations.nextai.central-only:true}")
+    private boolean centralOnly;
 
     private final String bridgeBaseUrl;
     private final String bridgeToken;
@@ -82,6 +84,12 @@ public class HostCliBridgeClient {
             } else {
                 result.put("providers", Map.of());
             }
+            JsonNode githubNode = root.path("github");
+            if (githubNode.isObject()) {
+                @SuppressWarnings("unchecked")
+                Map<String, Object> github = objectMapper.convertValue(githubNode, Map.class);
+                result.put("github", github);
+            }
             return result;
         } catch (Exception ex) {
             result.put("status", "UNREACHABLE");
@@ -92,6 +100,7 @@ public class HostCliBridgeClient {
     }
 
     public AiExecutionResult execute(String providerId, AiExecutionRequest request, String fallbackModelVersion) {
+        if(centralOnly) throw new DomainRuleException(ErrorCode.CAPABILITY_UNSUPPORTED, "Direct AI execution disabled; use NextAI");
         if (!isConfigured()) {
             throw new DomainRuleException(
                     ErrorCode.CAPABILITY_UNSUPPORTED,
@@ -103,10 +112,10 @@ public class HostCliBridgeClient {
                     "providerId", providerId,
                     "role", request.role().name(),
                     "prompt", request.promptSummary(),
-                    "timeoutSeconds", 120
+                    "timeoutSeconds", 150
             );
             HttpRequest httpRequest = HttpRequest.newBuilder(URI.create(bridgeBaseUrl + "/v1/execute"))
-                    .timeout(Duration.ofSeconds(150))
+                    .timeout(Duration.ofSeconds(175))
                     .header("Content-Type", "application/json")
                     .header("Authorization", "Bearer " + bridgeToken)
                     .POST(HttpRequest.BodyPublishers.ofString(objectMapper.writeValueAsString(payload)))

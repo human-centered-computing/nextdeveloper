@@ -60,5 +60,15 @@
   "humanSegments": "Human work segments",
   "aiSegments": "AI work segments",
   "contributionDisclosure": "Declared contributions on the current revision; not verified authorship, effort percentages, or human impact.",
-  "downloadBundle": "Download project ZIP"
+  "downloadBundle": "Download project ZIP",
+  "menuToggle": "Toggle navigation menu",
+  "navDashboard": "Dashboard",
+  "sectionControlCenter": "Control Center",
+  "sectionIdentity": "Identity and Access",
+  "sectionProcesses": "Processes",
+  "sectionData": "Data and Engagement",
+  "sectionOperations": "Operations",
+  "sectionSystem": "Analytics and System",
+  "providersManagedByNextAI": "Manage all AI providers, models and connections in NextAI",
+  "providerCostUnverified": "Usage and cost managed by NextAI; billing unverified"
 }

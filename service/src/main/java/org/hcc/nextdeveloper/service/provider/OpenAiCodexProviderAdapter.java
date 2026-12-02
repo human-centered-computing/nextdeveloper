@@ -30,6 +30,8 @@ import org.springframework.stereotype.Component;
  */
 @Component
 public class OpenAiCodexProviderAdapter implements AiProviderAdapter {
+    @Value("${nextdeveloper.integrations.nextai.central-only:true}")
+    private boolean centralOnly;
 
     private final String baseUrl;
     private final String modelName;
@@ -76,6 +78,7 @@ public class OpenAiCodexProviderAdapter implements AiProviderAdapter {
 
     @Override
     public AiExecutionResult execute(AiExecutionRequest request) {
+        if(centralOnly) throw new DomainRuleException(ErrorCode.CAPABILITY_UNSUPPORTED, "Direct AI execution disabled; use NextAI");
         if (!isConfigured()) {
             throw new DomainRuleException(
                     ErrorCode.CAPABILITY_UNSUPPORTED,

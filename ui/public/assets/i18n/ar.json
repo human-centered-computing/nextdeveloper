@@ -60,5 +60,15 @@
   "humanSegments": "أجزاء العمل البشري",
   "aiSegments": "أجزاء عمل الذكاء الاصطناعي",
   "contributionDisclosure": "مساهمات معلنة في المراجعة الحالية؛ ليست إثباتاً موثقاً للتأليف أو نسب الجهد أو الأثر الإنساني.",
-  "downloadBundle": "تنزيل المشروع بصيغة ZIP"
+  "downloadBundle": "تنزيل المشروع بصيغة ZIP",
+  "menuToggle": "فتح أو إغلاق القائمة",
+  "navDashboard": "لوحة التحكم",
+  "sectionControlCenter": "مركز التحكم",
+  "sectionIdentity": "الهوية والصلاحيات",
+  "sectionProcesses": "الإجراءات",
+  "sectionData": "البيانات والمشاركة",
+  "sectionOperations": "العمليات",
+  "sectionSystem": "التحليل والنظام",
+  "providersManagedByNextAI": "إدارة جميع مزودي الذكاء الاصطناعي والنماذج والاتصالات في NextAI",
+  "providerCostUnverified": "تدير NextAI الاستخدام والتكلفة؛ لم يتم التحقق من الفوترة"
 }

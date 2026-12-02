@@ -60,5 +60,15 @@
   "humanSegments": "İnsan iş parçaları",
   "aiSegments": "AI iş parçaları",
   "contributionDisclosure": "Geçerli revizyondaki beyan edilen katkılar; doğrulanmış yazarlık, emek yüzdesi veya insani etki değildir.",
-  "downloadBundle": "Proje ZIP dosyasını indir"
+  "downloadBundle": "Proje ZIP dosyasını indir",
+  "menuToggle": "Menüyü aç veya kapat",
+  "navDashboard": "Dashboard",
+  "sectionControlCenter": "Kontrol Merkezi",
+  "sectionIdentity": "Kimlik ve Yetki",
+  "sectionProcesses": "Süreçler",
+  "sectionData": "Veri ve Katılım",
+  "sectionOperations": "Operasyon",
+  "sectionSystem": "Analiz ve Sistem",
+  "providersManagedByNextAI": "Tüm AI sağlayıcılarını, modelleri ve bağlantıları NextAI üzerinden yönet",
+  "providerCostUnverified": "Kullanım ve maliyet NextAI üzerinden; faturalandırma doğrulanmadı"
 }

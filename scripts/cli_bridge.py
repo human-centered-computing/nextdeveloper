@@ -25,6 +25,9 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
 
+import docker_verifier
+import github_bridge
+
 MAX_PROMPT_CHARS = 16_000
 MAX_OUTPUT_CHARS = 48_000
 MAX_TIMEOUT_SECONDS = 300
@@ -244,24 +247,95 @@ def make_handler(expected_token: str, executor=execute_cli, prober=probe_provide
                         "status": "UP",
                         "service": "nextdeveloper-host-cli-bridge",
                         "providers": prober(),
+                        "github": github_bridge.probe_github_summary(),
                     },
                 )
+                return
+            if self.path in ("/v1/github/workspaces", "/v1/github/workspaces?refresh=1"):
+                if not self._check_auth():
+                    self._send_json(HTTPStatus.UNAUTHORIZED, {"error": "unauthorized"})
+                    return
+                try:
+                    force = self.path.endswith("refresh=1")
+                    self._send_json(HTTPStatus.OK, github_bridge.list_canonical_workspaces(force_refresh=force))
+                except Exception as exc:
+                    self._send_json(HTTPStatus.SERVICE_UNAVAILABLE, {"error": str(exc)})
                 return
             self._send_json(HTTPStatus.NOT_FOUND, {"error": "not_found"})
 
         def do_POST(self) -> None:
-            if self.path != "/v1/execute":
+            if self.path not in ("/v1/execute", "/v1/github/resolve-head", "/v1/github/snapshot", "/v1/github/publish-branch", "/v1/docker/verify-product"):
                 self._send_json(HTTPStatus.NOT_FOUND, {"error": "not_found"})
                 return
             if not self._check_auth():
                 self._send_json(HTTPStatus.UNAUTHORIZED, {"error": "unauthorized"})
                 return
+            max_body = 512_000 if self.path in ("/v1/github/publish-branch", "/v1/docker/verify-product") else 65_536
             try:
                 length = int(self.headers.get("Content-Length", "0"))
-                if length <= 0 or length > 65_536:
+                if length <= 0 or length > max_body:
                     self._send_json(HTTPStatus.BAD_REQUEST, {"error": "invalid_payload_size"})
                     return
                 body = json.loads(self.rfile.read(length).decode("utf-8"))
+            except Exception as exc:
+                self._send_json(HTTPStatus.BAD_REQUEST, {"error": f"invalid_json: {exc}"})
+                return
+
+            if self.path == "/v1/github/resolve-head":
+                try:
+                    res = github_bridge.resolve_head(str(body.get("repositoryRef", "")))
+                    self._send_json(HTTPStatus.OK, res)
+                except ValueError as exc:
+                    self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
+                except RuntimeError as exc:
+                    self._send_json(HTTPStatus.SERVICE_UNAVAILABLE, {"error": str(exc)})
+                return
+
+            if self.path == "/v1/github/snapshot":
+                try:
+                    res = github_bridge.fetch_snapshot(str(body.get("repositoryRef", "")))
+                    self._send_json(HTTPStatus.OK, res)
+                except ValueError as exc:
+                    self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
+                except RuntimeError as exc:
+                    self._send_json(HTTPStatus.SERVICE_UNAVAILABLE, {"error": str(exc)})
+                return
+
+            if self.path == "/v1/github/publish-branch":
+                try:
+                    res = github_bridge.publish_approved_branch(
+                        repo_ref=str(body.get("repositoryRef", "")),
+                        branch_name=str(body.get("branchName", "")),
+                        commit_message=str(body.get("commitMessage", "")),
+                        pr_title=str(body.get("prTitle", "")),
+                        pr_body=str(body.get("prBody", "")),
+                        files=body.get("files", []),
+                        target_subdir=str(body.get("targetSubdir", "")),
+                    )
+                    self._send_json(HTTPStatus.OK, res)
+                except ValueError as exc:
+                    self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
+                except PermissionError as exc:
+                    self._send_json(HTTPStatus.UNPROCESSABLE_ENTITY, {"error": str(exc)})
+                except RuntimeError as exc:
+                    self._send_json(HTTPStatus.SERVICE_UNAVAILABLE, {"error": str(exc)})
+                return
+
+            if self.path == "/v1/docker/verify-product":
+                try:
+                    res = docker_verifier.verify_product_docker(
+                        project_id=str(body.get("projectId", "product")),
+                        task_id=str(body.get("taskId", "task")),
+                        files=body.get("files", []),
+                    )
+                    self._send_json(HTTPStatus.OK, res)
+                except ValueError as exc:
+                    self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
+                except RuntimeError as exc:
+                    self._send_json(HTTPStatus.SERVICE_UNAVAILABLE, {"error": str(exc)})
+                return
+
+            try:
                 provider_id = str(body.get("providerId", "")).strip()
                 prompt = str(body.get("prompt", ""))
                 role = str(body.get("role", "DEVELOPER")).strip() or "DEVELOPER"

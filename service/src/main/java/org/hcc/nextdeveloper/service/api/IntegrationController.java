@@ -12,8 +12,10 @@ import org.hcc.nextdeveloper.core.contracts.NextRoadmapPort;
 import org.hcc.nextdeveloper.core.model.ActorPrincipal;
 import org.hcc.nextdeveloper.service.application.FactoryWorkflowService;
 import org.hcc.nextdeveloper.service.contracts.DeferredNextHumanOversightAdapter;
+import org.hcc.nextdeveloper.service.contracts.GitHubWorkspaceClient;
 import org.hcc.nextdeveloper.service.contracts.MockNextContributionAdapter;
 import org.hcc.nextdeveloper.service.contracts.NextLogAuditForwarder;
+import org.hcc.nextdeveloper.service.contracts.NextProjectClient;
 import org.hcc.nextdeveloper.service.persistence.OutboxJdbcRepository;
 import org.hcc.nextdeveloper.service.persistence.OutboxJdbcRepository.OutboxEventRow;
 import org.hcc.nextdeveloper.service.persistence.TaskJdbcRepository.TaskSummaryRow;
@@ -22,6 +24,7 @@ import org.hcc.nextdeveloper.service.provider.HostCliBridgeClient;
 import org.hcc.nextdeveloper.service.provider.LocalOpenAiCompatibleProviderAdapter;
 import org.hcc.nextdeveloper.service.provider.NextAiGatewayProviderAdapter;
 import org.hcc.nextdeveloper.service.security.ActorAuthenticationService;
+import org.hcc.nextdeveloper.service.worker.RemoteTestRunnerClient;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -43,6 +46,9 @@ public class IntegrationController {
     private final NextAiGatewayProviderAdapter nextAiGatewayAdapter;
     private final LocalOpenAiCompatibleProviderAdapter localLlmAdapter;
     private final HostCliBridgeClient hostCliBridgeClient;
+    private final GitHubWorkspaceClient gitHubWorkspaceClient;
+    private final NextProjectClient nextProjectClient;
+    private final RemoteTestRunnerClient remoteTestRunnerClient;
     private final NextLogAuditForwarder nextLogAuditForwarder;
     private final FactoryWorkflowService workflowService;
     private final ActorAuthenticationService authService;
@@ -56,6 +62,9 @@ public class IntegrationController {
             NextAiGatewayProviderAdapter nextAiGatewayAdapter,
             LocalOpenAiCompatibleProviderAdapter localLlmAdapter,
             HostCliBridgeClient hostCliBridgeClient,
+            GitHubWorkspaceClient gitHubWorkspaceClient,
+            NextProjectClient nextProjectClient,
+            RemoteTestRunnerClient remoteTestRunnerClient,
             NextLogAuditForwarder nextLogAuditForwarder,
             FactoryWorkflowService workflowService,
             ActorAuthenticationService authService,
@@ -68,6 +77,9 @@ public class IntegrationController {
         this.nextAiGatewayAdapter = nextAiGatewayAdapter;
         this.localLlmAdapter = localLlmAdapter;
         this.hostCliBridgeClient = hostCliBridgeClient;
+        this.gitHubWorkspaceClient = gitHubWorkspaceClient;
+        this.nextProjectClient = nextProjectClient;
+        this.remoteTestRunnerClient = remoteTestRunnerClient;
         this.nextLogAuditForwarder = nextLogAuditForwarder;
         this.workflowService = workflowService;
         this.authService = authService;
@@ -112,20 +124,38 @@ public class IntegrationController {
 
     @GetMapping("/api/v1/roles")
     public List<Map<String, Object>> listCanonicalRoles() {
-        return List.of(
-                Map.of("role", "ORCHESTRATOR", "workspace", "NextDeveloper", "humanOnly", false, "responsibility", "Task assignment, coordination, bounded retries and escalation"),
-                Map.of("role", "ANALYST", "workspace", "NextRoadmap", "humanOnly", false, "responsibility", "Canonical project analysis, alternatives and acceptance criteria"),
-                Map.of("role", "HUMAN_CENTERED_TRANSFORMATION_ARCHITECT", "workspace", "NextHCTA", "humanOnly", false, "responsibility", "Human needs, participatory transformation, rights and outcome criteria"),
-                Map.of("role", "ARCHITECT", "workspace", "NextArchitecture", "humanOnly", false, "responsibility", "Technical ADRs, domain/API contracts and boundaries"),
-                Map.of("role", "UX_UI_DESIGNER", "workspace", "NextDesign", "humanOnly", false, "responsibility", "Original product UX/UI, localization and accessibility"),
-                Map.of("role", "DEVELOPER", "workspace", "NextDeveloper / Product Repo", "humanOnly", false, "responsibility", "Scoped implementation and tests in independent product repository"),
-                Map.of("role", "OPEN_SOURCE_SPECIALIST", "workspace", "NextOpenSource", "humanOnly", false, "responsibility", "Upstream/Core provenance, license and adaptation boundaries"),
-                Map.of("role", "TEST_SPECIALIST", "workspace", "NextSecurity", "humanOnly", false, "responsibility", "Independent functional, regression and accessibility verification"),
-                Map.of("role", "SECURITY_SPECIALIST", "workspace", "NextSecurity", "humanOnly", false, "responsibility", "Threat modeling, snapshot security checks and remediation"),
-                Map.of("role", "AUDITOR", "workspace", "NextAudit", "humanOnly", false, "responsibility", "Independent evidence review; never approves own work"),
-                Map.of("role", "DEVOPS", "workspace", "NextDevOps", "humanOnly", false, "responsibility", "Reproducible builds, rollback and operational continuity"),
-                Map.of("role", "HUMAN_APPROVER", "workspace", "NextApproval", "humanOnly", true, "responsibility", "Authorized human-only scope and release decision")
-        );
+        return GitHubWorkspaceClient.CANONICAL_ROLE_FALLBACK;
+    }
+
+    @GetMapping("/api/v1/github/workspaces")
+    public Map<String, Object> listGitHubWorkspaces(
+            @RequestHeader(value = ActorAuthenticationService.HEADER_ACTOR_ID, required = false) String actorId,
+            @RequestHeader(value = ActorAuthenticationService.HEADER_ACTOR_TOKEN, required = false) String token,
+            @RequestParam(defaultValue = "false") boolean refresh
+    ) {
+        authService.authenticate(actorId, token);
+        return gitHubWorkspaceClient.listCanonicalWorkspaces(refresh);
+    }
+
+    @GetMapping("/api/v1/nextproject/projects")
+    public List<Map<String, Object>> listNextProjectProjects(
+            @RequestHeader(value = ActorAuthenticationService.HEADER_ACTOR_ID, required = false) String actorId,
+            @RequestHeader(value = ActorAuthenticationService.HEADER_ACTOR_TOKEN, required = false) String token,
+            @RequestHeader(value = "Authorization", required = false) String authorization
+    ) {
+        authService.authenticate(actorId, token);
+        return nextProjectClient.listProjects(authorization);
+    }
+
+    @GetMapping("/api/v1/nextproject/projects/{projectId}")
+    public Map<String, Object> getNextProjectDetail(
+            @RequestHeader(value = ActorAuthenticationService.HEADER_ACTOR_ID, required = false) String actorId,
+            @RequestHeader(value = ActorAuthenticationService.HEADER_ACTOR_TOKEN, required = false) String token,
+            @RequestHeader(value = "Authorization", required = false) String authorization,
+            @org.springframework.web.bind.annotation.PathVariable String projectId
+    ) {
+        authService.authenticate(actorId, token);
+        return nextProjectClient.getProjectDetail(authorization, projectId);
     }
 
     @GetMapping("/api/v1/providers")
@@ -187,14 +217,29 @@ public class IntegrationController {
         status.put("nextAiGateway", Map.of(
                 "configured", nextAiGatewayAdapter.isConfigured(),
                 "mode", nextAiGatewayAdapter.isConfigured()
-                        ? "SHARED_ASSIST_GATEWAY_FAIL_CLOSED"
+                        ? "NEXTAI_CENTRAL_ONLY"
                         : "UNCONFIGURED_FAIL_CLOSED"
         ));
         status.put("nextRoadmap", Map.of(
                 "contractVersion", NextRoadmapPort.CONTRACT_VERSION,
                 "status", "MOCK_READ_ONLY_REFERENCE"
         ));
-        status.put("cliBridge", hostCliBridgeClient.probeHealth());
+        Map<String, Object> cliHealth = hostCliBridgeClient.probeHealth();
+        if(aiProviderRouter.isCentralOnly()){
+            var central=nextAiGatewayAdapter.centralStatus();
+            var entries=nextAiGatewayAdapter.isConfigured()&&"UP".equals(central.get("status"))?aiProviderRouter.listProviders():List.<AiProviderDescriptor>of();
+            Map<String,Object> cli=new LinkedHashMap<>();
+            for(String id:List.of("codex-cli","gemini-cli")){boolean ready=entries.stream().anyMatch(p->p.providerId().equals(id)&&!p.displayName().contains("unavailable"));cli.put(id,Map.of("authenticated",ready,"note","Managed by NextAI"));}
+            status.put("cliBridge",Map.of("configured",nextAiGatewayAdapter.isConfigured(),"status",central.get("status"),"mode","NEXTAI_CENTRAL_ONLY","providers",cli));
+        }else status.put("cliBridge", cliHealth);
+        Object ghObj = cliHealth.get("github");
+        status.put("githubWorkspaces", ghObj instanceof Map<?, ?>
+                ? ghObj
+                : Map.of("status", gitHubWorkspaceClient.isConfigured() ? "READY" : "UNCONFIGURED",
+                        "allowedOwners", List.of("human-centered-computing"),
+                        "totalCanonicalRoles", GitHubWorkspaceClient.CANONICAL_ROLE_FALLBACK.size()));
+        status.put("isolatedTestRunner", remoteTestRunnerClient.probeHealth());
+        status.put("nextProject", nextProjectClient.probeHealth());
         String providerMode = (hostCliBridgeClient.isConfigured() && localLlmAdapter.isConfigured())
                 ? "HOST_CLI_BRIDGE_AND_LOCAL_LLM_CONFIGURED"
                 : (hostCliBridgeClient.isConfigured()
@@ -202,6 +247,12 @@ public class IntegrationController {
                         : (localLlmAdapter.isConfigured()
                                 ? "LOCAL_LLM_CONFIGURED_PLUS_MOCK_FALLBACK"
                                 : "MOCK_ONLY_NO_LIVE_PROVIDER_CREDENTIALS"));
+        if(aiProviderRouter.isCentralOnly()){
+            var central=nextAiGatewayAdapter.centralStatus();
+            var entries="UP".equals(central.get("status"))?aiProviderRouter.listProviders():List.<AiProviderDescriptor>of();
+            status.put("aiProviders",Map.of("mode","NEXTAI_CENTRAL_ONLY","localLlmConfigured",entries.stream().anyMatch(p->p.providerId().equals("local-llm")&&!p.displayName().contains("unavailable")),"cliBridgeConfigured",false,"registeredMockAdapters",entries.stream().map(AiProviderDescriptor::providerId).toList()));
+            return status;
+        }
         status.put("aiProviders", Map.of(
                 "mode", providerMode,
                 "localLlmConfigured", localLlmAdapter.isConfigured(),

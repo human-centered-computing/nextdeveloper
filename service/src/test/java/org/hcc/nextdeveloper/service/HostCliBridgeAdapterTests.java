@@ -44,6 +44,8 @@ class HostCliBridgeAdapterTests {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.cliBridge.configured", is(false)))
                 .andExpect(jsonPath("$.cliBridge.status", is("UNCONFIGURED")))
+                .andExpect(jsonPath("$.isolatedTestRunner.configured", is(false)))
+                .andExpect(jsonPath("$.isolatedTestRunner.status", is("UNCONFIGURED")))
                 .andExpect(jsonPath("$.aiProviders.cliBridgeConfigured", is(false)))
                 .andExpect(jsonPath("$.aiProviders.registeredMockAdapters", hasItems("codex-cli", "gemini-cli")));
 
@@ -55,6 +57,21 @@ class HostCliBridgeAdapterTests {
                         hasItems("env://NEXTDEVELOPER_CLI_BRIDGE_TOKEN")))
                 .andExpect(jsonPath("$[?(@.providerId=='gemini-cli')].secretReferenceName",
                         hasItems("env://NEXTDEVELOPER_CLI_BRIDGE_TOKEN")));
+
+        mockMvc.perform(get("/api/v1/roles"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()", is(12)))
+                .andExpect(jsonPath("$[?(@.role=='ANALYST')].repositoryRef",
+                        hasItems("human-centered-computing/nextroadmap")))
+                .andExpect(jsonPath("$[?(@.role=='HUMAN_APPROVER')].repositoryRef",
+                        hasItems("human-centered-computing/nextapproval")));
+
+        mockMvc.perform(get("/api/v1/github/workspaces")
+                        .header(ActorAuthenticationService.HEADER_ACTOR_ID, "human-maintainer-1")
+                        .header(ActorAuthenticationService.HEADER_ACTOR_TOKEN, "pilot-maint-token-01"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalCanonicalRoles", is(12)))
+                .andExpect(jsonPath("$.allowedOwners", hasItems("human-centered-computing")));
     }
 
     @Test

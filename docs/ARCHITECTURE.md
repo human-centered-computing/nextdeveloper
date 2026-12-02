@@ -93,6 +93,50 @@ Record backups and restore results separately from mirrors. Include Git history,
 
 Create product-specific user research, information architecture, design alternatives, human approval and acceptance checks; document AI assistance. Maintain upstream interfaces, use separate presentation when appropriate, validate contract and regression tests on upgrades.
 
+## NextAI central gateway (2026-12-02)
+
+The existing `nextai-gateway` provider adapter now uses NextAI's versioned
+`/api/nextai/gateway/v1/generate` contract. Configure `NEXTAI_API_URL`,
+`NEXTAI_MODEL_ID`, `NEXTAI_CONNECTION_ID` and `NEXTAI_TOKEN_FILE` together.
+The token file is a private read-only mount, refreshed by the institution's identity/token
+broker; it must contain a short-lived NextID JWT with `nextai.create`, the NextAI audience
+and the institution claim. It is read for every request to support rotation. No provider
+API key is given to NextDeveloper for this path. Token acquisition/refresh is external.
+PUBLIC and INTERNAL are allowed; other classes fail before transport. Governed results
+must require human review, be unverified and contain no executed actions. Existing direct
+provider adapters remain available for compatibility; selecting them still bypasses the
+central NextAI registry. Switching all task profiles is an operator migration, not automatic.
+The central text-only pilot returns at most 16,000 characters and 2,048 requested tokens;
+large code bundles, tools and verified billing are outside this contract.
+
+### Central-only routing now enforced
+
+The optional migration described above is superseded: production now uses
+`NEXTAI_CENTRAL_ONLY=true`. The router obtains providers from NextAI's authenticated
+catalog and executes only `/gateway/v1/providers/{id}/generate`. Existing IDs are
+preserved by NextAI aliases; production mocks/direct adapters cannot be selected and
+there is no direct fallback when NextAI fails. Tests explicitly disable central mode
+for existing synthetic workflow scenarios; new tests prove the central path never
+calls a direct adapter, including on gateway failure.
+
+NextDeveloper obtains expiring NextID tokens through its own `nextdeveloper-nextai`
+client-credentials identity (view/create only, NextAI audience, institution scope).
+A JWT file remains a compatibility/test option. Keys and local model endpoint settings
+are cleared from the production NextDeveloper container. The host bridge token remains
+for separate Git/Docker integrations; direct AI calls in that client are blocked in
+central mode. Provider selections in the UI are populated from the central catalog,
+including disabled-route status and classification restrictions. Mock options are
+absent in central mode. Local CONFIDENTIAL drafts are supported by NextAI policy;
+RESTRICTED is rejected. Human review/release gates are preserved.
+
+The shared gateway limits have been raised to 8,192 requested tokens/48,000 output
+characters for code drafts. They remain resource limits, not a guarantee that every
+provider produces a complete bundle. Input/output limits and unavailable providers
+fail explicitly. Central model/connection provenance is retained in execution evidence;
+billing remains unverified. Local Qwen and Codex work through NextAI; Gemini is disabled
+because Google rejects the installed subscription CLI client. It requires supported
+Google account/client or API setup, not a direct-provider bypass.
+
 ## Authenticated NextContribution ingestion
 
 The remote envelope adapter optionally reads `NEXTCONTRIBUTION_FACTORY_TOKEN_FILE` from a

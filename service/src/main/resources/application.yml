@@ -26,6 +26,7 @@ management:
 nextdeveloper:
   worker:
     execute-generated-tests: ${ND_EXECUTE_GENERATED_TESTS:false}
+    test-runner-url: ${ND_TEST_RUNNER_URL:}
   security:
     oidc-enabled: ${NEXTDEVELOPER_OIDC_ENABLED:false}
     issuer-uri: ${NEXTDEVELOPER_ISSUER_URI:}
@@ -43,6 +44,15 @@ nextdeveloper:
       token-file: ${NEXTCONTRIBUTION_FACTORY_TOKEN_FILE:}
     nextai:
       url: ${NEXTAI_API_URL:}
+      model-id: ${NEXTAI_MODEL_ID:}
+      connection-id: ${NEXTAI_CONNECTION_ID:}
+      token-file: ${NEXTAI_TOKEN_FILE:}
+      central-only: ${NEXTAI_CENTRAL_ONLY:true}
+      token-uri: ${NEXTAI_TOKEN_URI:}
+      client-id: ${NEXTAI_CLIENT_ID:}
+      client-secret: ${NEXTAI_CLIENT_SECRET:}
+    nextproject:
+      url: ${NEXTPROJECT_API_URL:}
   providers:
     local-llm:
       url: ${NEXTAI_LOCAL_LLM_URL:}
