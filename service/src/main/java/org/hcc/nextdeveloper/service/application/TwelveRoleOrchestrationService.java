@@ -359,6 +359,10 @@ public class TwelveRoleOrchestrationService {
                     + "1) analysis (NextRoadmap) -> 2) hcta (NextHCTA: human-centered transformation criteria & safeguards) "
                     + "-> 3) opensource (NextOpenSource: open-source code research, existing OSS candidates, reuse/adapt vs. build decision, licenses & provenance grounded in analysis + HCTA) "
                     + "-> 4) architecture (NextArchitecture, grounded in analysis + HCTA + open-source research) -> 5) design (NextDesign).\n"
+                    + "Reusable upstream source authority: https://github.com/human-centered-computing/nextopensource/tree/main/Core (Core/<ComponentID>/source).\n"
+                    + "Evaluate that catalog first. Record exact upstream commit/tag, original license/notices, local patches and approval/test evidence.\n"
+                    + "Application-specific adaptations belong in NextCode/<ApplicationName>/; reusable upstream baselines stay in NextOpenSource/Core.\n"
+                    + "Catalog presence is not approval. If source metadata was not retrieved, mark the evaluation pending; never invent inspected code, licenses or container digests.\n"
                     + "Project ID: " + spec.projectId() + "\n"
                     + "Title: " + spec.title() + "\n"
                     + "Need / Problem: " + spec.naturalLanguageNeed() + "\n"
@@ -417,8 +421,9 @@ public class TwelveRoleOrchestrationService {
                 + "- **Outcome Verification:** Deferred to `NextResult`.\n");
         m.put("opensource", "# NextOpenSource Code Research & Provenance — " + spec.title() + "\n\n"
                 + "- **Stage Order:** Executed immediately after `NextHCTA` (Stage 4) before Architecture, UX/UI Design, and Implementation.\n"
-                + "- **Open-Source Reuse / Adapt vs. Build Assessment:** Evaluated existing open-source candidates and HCC platform components against `NextRoadmap` Analysis & `NextHCTA` criteria; selected zero-unreviewed-dependency Python 3 standard library baseline for auditable local execution.\n"
-                + "- **License & Provenance:** Permissive/PSF-compatible runtime; pinned immutable container digest `python:3.12-slim@sha256:4a68d3169325c47e...`.\n");
+                + "- **Source Authority:** https://github.com/human-centered-computing/nextopensource/tree/main/Core (`Core/<ComponentID>/source`).\n"
+                + "- **Reuse Assessment:** PENDING: inspect the pinned Core source and compare reuse/adapt/build against Analysis and HCTA; this fallback has not inspected upstream code.\n"
+                + "- **License & Provenance:** PENDING: record exact upstream commit/tag, original license/notices, modifications, review and security/build evidence. Catalog registration alone is not approval.\n");
         m.put("architecture", "# NextArchitecture Technical ADR — " + spec.title() + "\n\n"
                 + "- **Target Product Repository:** `" + spec.repositoryRef() + "`\n"
                 + "- **Open-Source Alignment:** Follows Stage 4 `NextOpenSource` reuse/provenance boundaries.\n"
