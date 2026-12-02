@@ -217,7 +217,7 @@ public class IntegrationController {
         status.put("nextAiGateway", Map.of(
                 "configured", nextAiGatewayAdapter.isConfigured(),
                 "mode", nextAiGatewayAdapter.isConfigured()
-                        ? "SHARED_ASSIST_GATEWAY_FAIL_CLOSED"
+                        ? "NEXTAI_CENTRAL_ONLY"
                         : "UNCONFIGURED_FAIL_CLOSED"
         ));
         status.put("nextRoadmap", Map.of(
@@ -225,7 +225,13 @@ public class IntegrationController {
                 "status", "MOCK_READ_ONLY_REFERENCE"
         ));
         Map<String, Object> cliHealth = hostCliBridgeClient.probeHealth();
-        status.put("cliBridge", cliHealth);
+        if(aiProviderRouter.isCentralOnly()){
+            var central=nextAiGatewayAdapter.centralStatus();
+            var entries=nextAiGatewayAdapter.isConfigured()&&"UP".equals(central.get("status"))?aiProviderRouter.listProviders():List.<AiProviderDescriptor>of();
+            Map<String,Object> cli=new LinkedHashMap<>();
+            for(String id:List.of("codex-cli","gemini-cli")){boolean ready=entries.stream().anyMatch(p->p.providerId().equals(id)&&!p.displayName().contains("unavailable"));cli.put(id,Map.of("authenticated",ready,"note","Managed by NextAI"));}
+            status.put("cliBridge",Map.of("configured",nextAiGatewayAdapter.isConfigured(),"status",central.get("status"),"mode","NEXTAI_CENTRAL_ONLY","providers",cli));
+        }else status.put("cliBridge", cliHealth);
         Object ghObj = cliHealth.get("github");
         status.put("githubWorkspaces", ghObj instanceof Map<?, ?>
                 ? ghObj
@@ -241,6 +247,12 @@ public class IntegrationController {
                         : (localLlmAdapter.isConfigured()
                                 ? "LOCAL_LLM_CONFIGURED_PLUS_MOCK_FALLBACK"
                                 : "MOCK_ONLY_NO_LIVE_PROVIDER_CREDENTIALS"));
+        if(aiProviderRouter.isCentralOnly()){
+            var central=nextAiGatewayAdapter.centralStatus();
+            var entries="UP".equals(central.get("status"))?aiProviderRouter.listProviders():List.<AiProviderDescriptor>of();
+            status.put("aiProviders",Map.of("mode","NEXTAI_CENTRAL_ONLY","localLlmConfigured",entries.stream().anyMatch(p->p.providerId().equals("local-llm")&&!p.displayName().contains("unavailable")),"cliBridgeConfigured",false,"registeredMockAdapters",entries.stream().map(AiProviderDescriptor::providerId).toList()));
+            return status;
+        }
         status.put("aiProviders", Map.of(
                 "mode", providerMode,
                 "localLlmConfigured", localLlmAdapter.isConfigured(),

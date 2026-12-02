@@ -534,7 +534,7 @@ function renderContractsGrid() {
     <div class="info-card"><strong>${escapeHtml(t('nextHumanStatusLabel'))}</strong><br/><code>${escapeHtml(s.nextHumanOversight?.status)}</code> (verified=${s.nextHumanOversight?.humanCenterednessVerified})<br/><span class="muted">${escapeHtml(s.nextHumanOversight?.fallbackGate)}</span></div>
     <div class="info-card"><strong>${escapeHtml(t('nextContributionStatusLabel'))}</strong><br/><code>${escapeHtml(s.nextContribution?.status)}</code><br/><span class="muted">${escapeHtml(s.nextContribution?.disclosure)}</span></div>
     <div class="info-card"><strong>${escapeHtml(t('nextAiStatusLabel'))}</strong><br/><code>${escapeHtml(s.nextAiGateway?.mode || 'UNCONFIGURED_FAIL_CLOSED')}</code></div>
-    <div class="info-card"><strong>Host CLI Bridge (Codex / Gemini)</strong><br/><code>${escapeHtml(s.cliBridge?.status || 'UNCONFIGURED')}</code><br/><span class="muted">codex-cli: ${escapeHtml(s.cliBridge?.providers?.['codex-cli']?.authenticated ? 'authenticated' : (s.cliBridge?.providers?.['codex-cli']?.note || 'unconfigured'))} · gemini-cli: ${escapeHtml(s.cliBridge?.providers?.['gemini-cli']?.authenticated ? 'authenticated' : (s.cliBridge?.providers?.['gemini-cli']?.note || 'unconfigured'))}</span></div>
+    <div class="info-card"><strong>${s.aiProviders?.mode === 'NEXTAI_CENTRAL_ONLY' ? 'NextAI · Codex / Gemini' : 'Host CLI Bridge (Codex / Gemini)'}</strong><br/><code>${escapeHtml(s.cliBridge?.status || 'UNCONFIGURED')}</code><br/><span class="muted">codex-cli: ${escapeHtml(s.cliBridge?.providers?.['codex-cli']?.authenticated ? 'authenticated' : (s.cliBridge?.providers?.['codex-cli']?.note || 'unconfigured'))} · gemini-cli: ${escapeHtml(s.cliBridge?.providers?.['gemini-cli']?.authenticated ? 'authenticated' : (s.cliBridge?.providers?.['gemini-cli']?.note || 'unconfigured'))}</span></div>
     <div class="info-card"><strong>GitHub 12-Workspace Bridge (SSH / gh)</strong><br/><code>${escapeHtml(s.githubWorkspaces?.status || 'UNCONFIGURED')}</code><br/><span class="muted">org: ${escapeHtml((s.githubWorkspaces?.allowedOwners || ['human-centered-computing']).join(', '))} · roles: ${s.githubWorkspaces?.reachableCanonicalRoles ?? '—'}/${s.githubWorkspaces?.totalCanonicalRoles ?? 12} · gh PR: ${s.githubWorkspaces?.ghCliAuthenticated ? 'ready' : 'compare-url'}</span></div>
     <div class="info-card"><strong>Isolated Test Runner (Credential-Free)</strong><br/><code>${escapeHtml(s.isolatedTestRunner?.status || 'UNCONFIGURED')}</code><br/><span class="muted">credentialFree=${s.isolatedTestRunner?.credentialFree !== false} · network-internal</span></div>
     <div class="info-card"><strong>NextProject</strong><br/><code>${escapeHtml(s.nextProject?.status || 'UNCONFIGURED')}</code><br/><span class="muted">https://nextlife.harran.edu.tr/nextproject</span></div>
@@ -564,6 +564,9 @@ async function loadIntegrationStatus() {
     const nhStatus = s.nextHumanOversight?.status || 'UNAVAILABLE_DEFERRED';
     const ncStatus = s.nextContribution?.status || 'LOCAL_MOCK_ADAPTER';
     const adapters = s.aiProviders?.registeredMockAdapters || [];
+    if(s.aiProviders?.mode === 'NEXTAI_CENTRAL_ONLY' && (!state.oidcMode || state.accessToken)) {
+      try { state.providers = await apiFetch('/api/v1/providers'); } catch { state.providers = []; }
+    }
 
     const disclosure = document.getElementById('disclosure-text');
     if (disclosure) {
@@ -690,14 +693,14 @@ async function loadProvidersAndContracts() {
   }
   try {
     state.providers = await apiFetch('/api/v1/providers');
-    document.getElementById('providers-grid').innerHTML = state.providers.map((p) => `
+    document.getElementById('providers-grid').innerHTML = (state.integrationStatus?.aiProviders?.mode === 'NEXTAI_CENTRAL_ONLY' ? `<div class="info-card"><a href="/nextai">${escapeHtml(t('providersManagedByNextAI'))}</a></div>` : '') + state.providers.map((p) => `
       <div class="info-card">
         <div class="task-row">
           <strong><code>${escapeHtml(p.providerId)}</code></strong>
           <span class="badge ${p.mockOnly ? 'badge-warn' : 'badge-ok'}">${p.mockOnly ? 'MOCK' : 'CONFIGURABLE'}</span>
         </div>
         <p>${escapeHtml(p.displayName)}</p>
-        <div class="muted">Model: <code>${escapeHtml(p.modelVersion)}</code> · Max cost: $${p.maxCostPerCallUsd} · Max retries: ${p.maxRetries}</div>
+        <div class="muted">Model: <code>${escapeHtml(p.modelVersion)}</code> · ${p.secretReferenceName.startsWith('nextai://') ? escapeHtml(t('providerCostUnverified')) : 'Max cost: $' + p.maxCostPerCallUsd} · Max retries: ${p.maxRetries}</div>
         <div class="muted">Capabilities: <code>${escapeHtml(p.supportedCapabilities.join(', '))}</code></div>
         <div class="muted">Allowed data: <code>${escapeHtml(p.allowedClassifications.join(', '))}</code></div>
         <div class="muted">Config ref: <code>${escapeHtml(p.secretReferenceName)}</code></div>
@@ -847,10 +850,11 @@ function renderTaskDetail() {
   const isLocalOnlyData = spec.dataClassification === 'CONFIDENTIAL' || spec.dataClassification === 'RESTRICTED';
   const codexReady = Boolean(s.cliBridge?.providers?.['codex-cli']?.authenticated);
   const localLlmReady = Boolean(s.aiProviders?.localLlmConfigured);
+  const centralOnly = s.aiProviders?.mode === 'NEXTAI_CENTRAL_ONLY';
   const defaultProducer = isLocalOnlyData
-    ? (localLlmReady ? 'local-llm' : 'mock-codex')
-    : (codexReady ? 'codex-cli' : (localLlmReady ? 'local-llm' : 'mock-codex'));
-  const defaultReviewer = localLlmReady ? 'local-llm' : 'mock-gemini';
+    ? (localLlmReady || centralOnly ? 'local-llm' : 'mock-codex')
+    : (codexReady ? 'codex-cli' : (localLlmReady || centralOnly ? 'local-llm' : 'mock-codex'));
+  const defaultReviewer = localLlmReady || centralOnly ? 'local-llm' : 'mock-gemini';
   let producedFilePaths = [];
   if (latestRun?.generatedFilesJson) {
     try {
@@ -883,22 +887,26 @@ function renderTaskDetail() {
         <label>
           <span>${t('fieldProducer')}</span>
           <select id="pipe-producer">
+            ${centralOnly ? state.providers.map(p => `<option value="${escapeHtml(p.providerId)}"${p.providerId === defaultProducer ? ' selected' : ''}${p.displayName.includes('unavailable') || (isLocalOnlyData && !p.allowedClassifications.includes(spec.dataClassification)) ? ' disabled' : ''}>${escapeHtml(p.displayName)}</option>`).join('') : `
             <option value="codex-cli"${defaultProducer === 'codex-cli' ? ' selected' : ''}>codex-cli (Host Codex CLI Subscription)</option>
             <option value="gemini-cli">gemini-cli (Host Gemini CLI Subscription)</option>
             <option value="local-llm"${defaultProducer === 'local-llm' ? ' selected' : ''}>local-llm (llama.cpp / Ollama)</option>
             <option value="mock-codex"${defaultProducer === 'mock-codex' ? ' selected' : ''}>mock-codex (Synthetic)</option>
             <option value="openai-codex">openai-codex (Live API)</option>
             <option value="google-gemini">google-gemini (Live API)</option>
+          `}
           </select>
         </label>
         <label>
           <span>${t('fieldReviewer')}</span>
           <select id="pipe-reviewer">
+            ${centralOnly ? state.providers.map(p => `<option value="${escapeHtml(p.providerId)}"${p.providerId === defaultReviewer ? ' selected' : ''}${p.displayName.includes('unavailable') || (isLocalOnlyData && !p.allowedClassifications.includes(spec.dataClassification)) ? ' disabled' : ''}>${escapeHtml(p.displayName)}</option>`).join('') : `
             <option value="local-llm"${defaultReviewer === 'local-llm' ? ' selected' : ''}>local-llm (llama.cpp / Ollama)</option>
             <option value="gemini-cli">gemini-cli (Host Gemini CLI Subscription)</option>
             <option value="codex-cli">codex-cli (Host Codex CLI Subscription)</option>
             <option value="mock-gemini"${defaultReviewer === 'mock-gemini' ? ' selected' : ''}>mock-gemini (Synthetic)</option>
             <option value="google-gemini">google-gemini (Live API)</option>
+          `}
           </select>
         </label>
         <label>

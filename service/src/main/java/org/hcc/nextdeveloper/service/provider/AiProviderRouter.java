@@ -20,22 +20,32 @@ import org.springframework.stereotype.Service;
 @Service
 public class AiProviderRouter {
 
+    private final NextAiGatewayProviderAdapter gateway;
+    private final boolean centralOnly;
+    public boolean isCentralOnly(){return centralOnly;}
+
     private final Map<String, AiProviderAdapter> adapters = new LinkedHashMap<>();
 
-    public AiProviderRouter(List<AiProviderAdapter> adapterList) {
+    public AiProviderRouter(List<AiProviderAdapter> adapterList, NextAiGatewayProviderAdapter gateway, @org.springframework.beans.factory.annotation.Value("${nextdeveloper.integrations.nextai.central-only:true}") boolean centralOnly) {
+        this.gateway=gateway;this.centralOnly=centralOnly;
         for (AiProviderAdapter adapter : adapterList) {
             adapters.put(adapter.descriptor().providerId(), adapter);
         }
     }
 
     public Collection<AiProviderDescriptor> listProviders() {
+        if(centralOnly)return gateway.centralProviders();
         return adapters.values().stream()
                 .map(AiProviderAdapter::descriptor)
                 .toList();
     }
 
     public AiExecutionResult executeWithProvider(String providerId, AiExecutionRequest request) {
-        AiProviderAdapter adapter = adapters.get(providerId);
+        AiProviderAdapter adapter;
+        if(centralOnly){
+            var descriptor=gateway.centralProviders().stream().filter(p->p.providerId().equals(providerId)).findFirst().orElseThrow(()->new DomainRuleException(ErrorCode.CAPABILITY_UNSUPPORTED,"Unknown NextAI route: "+providerId));
+            adapter=new AiProviderAdapter(){public AiProviderDescriptor descriptor(){return descriptor;}public AiExecutionResult execute(AiExecutionRequest r){return gateway.executeFor(providerId,r);}};
+        }else adapter=adapters.get(providerId);
         if (adapter == null) {
             throw new DomainRuleException(
                     ErrorCode.CAPABILITY_UNSUPPORTED,

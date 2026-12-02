@@ -60,5 +60,15 @@
   "humanSegments": "Menschliche Arbeitsanteile",
   "aiSegments": "KI-Arbeitsanteile",
   "contributionDisclosure": "Deklarierte Beiträge der aktuellen Revision; keine verifizierte Urheberschaft, Aufwandsprozente oder menschliche Wirkung.",
-  "downloadBundle": "Projekt-ZIP herunterladen"
+  "downloadBundle": "Projekt-ZIP herunterladen",
+  "menuToggle": "Menü umschalten",
+  "navDashboard": "Dashboard",
+  "sectionControlCenter": "Kontrollzentrum",
+  "sectionIdentity": "Identität und Zugriff",
+  "sectionProcesses": "Prozesse",
+  "sectionData": "Daten und Beteiligung",
+  "sectionOperations": "Betrieb",
+  "sectionSystem": "Analyse und System",
+  "providersManagedByNextAI": "Alle KI-Anbieter, Modelle und Verbindungen in NextAI verwalten",
+  "providerCostUnverified": "Nutzung und Kosten über NextAI; Abrechnung nicht verifiziert"
 }

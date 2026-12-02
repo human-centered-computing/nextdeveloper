@@ -26,6 +26,8 @@ import org.springframework.stereotype.Component;
  */
 @Component
 public class HostCliBridgeClient {
+    @Value("${nextdeveloper.integrations.nextai.central-only:true}")
+    private boolean centralOnly;
 
     private final String bridgeBaseUrl;
     private final String bridgeToken;
@@ -98,6 +100,7 @@ public class HostCliBridgeClient {
     }
 
     public AiExecutionResult execute(String providerId, AiExecutionRequest request, String fallbackModelVersion) {
+        if(centralOnly) throw new DomainRuleException(ErrorCode.CAPABILITY_UNSUPPORTED, "Direct AI execution disabled; use NextAI");
         if (!isConfigured()) {
             throw new DomainRuleException(
                     ErrorCode.CAPABILITY_UNSUPPORTED,
