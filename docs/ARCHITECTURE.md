@@ -136,3 +136,11 @@ fail explicitly. Central model/connection provenance is retained in execution ev
 billing remains unverified. Local Qwen and Codex work through NextAI; Gemini is disabled
 because Google rejects the installed subscription CLI client. It requires supported
 Google account/client or API setup, not a direct-provider bypass.
+
+## Authenticated NextContribution ingestion
+
+The remote envelope adapter optionally reads `NEXTCONTRIBUTION_FACTORY_TOKEN_FILE` from a
+read-only mounted file and sends it only as `X-NCT-Factory-Token`. It never includes the credential
+in attribution JSON. The institution deploys this ingestion-only credential separately from ledger
+signing keys. Existing fallback receipt semantics are preserved; a fallback receipt is not remote
+acceptance or an exactly-once delivery guarantee.

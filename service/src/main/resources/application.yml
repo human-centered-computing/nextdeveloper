@@ -41,6 +41,7 @@ nextdeveloper:
       url: ${NEXTHUMAN_API_URL:}
     nextcontribution:
       url: ${NEXTCONTRIBUTION_API_URL:}
+      token-file: ${NEXTCONTRIBUTION_FACTORY_TOKEN_FILE:}
     nextai:
       url: ${NEXTAI_API_URL:}
       model-id: ${NEXTAI_MODEL_ID:}

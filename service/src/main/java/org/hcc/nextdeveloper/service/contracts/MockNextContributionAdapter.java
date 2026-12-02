@@ -38,6 +38,8 @@ public class MockNextContributionAdapter implements NextContributionPort {
     private final JdbcClient jdbc;
     private final Clock clock;
     private final String nextContributionUrl;
+    @Value("${nextdeveloper.integrations.nextcontribution.token-file:}")
+    private String factoryTokenFile = "";
     private final ObjectMapper objectMapper;
     private final HttpClient httpClient;
 
@@ -124,12 +126,17 @@ public class MockNextContributionAdapter implements NextContributionPort {
                 payload.put("classification", record.classification().name());
                 payload.put("securityPolicyRevision", record.securityPolicyRevision());
 
-                HttpRequest httpRequest = HttpRequest.newBuilder(
+                HttpRequest.Builder requestBuilder = HttpRequest.newBuilder(
                                 URI.create(nextContributionUrl + "/api/v1/contributions/envelopes"))
                         .timeout(Duration.ofSeconds(10))
                         .header("Content-Type", "application/json")
-                        .POST(HttpRequest.BodyPublishers.ofString(objectMapper.writeValueAsString(payload)))
-                        .build();
+                        .POST(HttpRequest.BodyPublishers.ofString(objectMapper.writeValueAsString(payload)));
+                if (!factoryTokenFile.isBlank()) {
+                    String factoryToken = java.nio.file.Files.readString(java.nio.file.Path.of(factoryTokenFile)).trim();
+                    if (factoryToken.length()<32) throw new IllegalStateException("Factory credential is missing or too short");
+                    requestBuilder.header("X-NCT-Factory-Token", factoryToken);
+                }
+                HttpRequest httpRequest=requestBuilder.build();
 
                 HttpResponse<String> response = httpClient.send(httpRequest, HttpResponse.BodyHandlers.ofString());
                 if (response.statusCode() >= 200 && response.statusCode() < 300) {
