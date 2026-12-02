@@ -21,8 +21,9 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 import org.hcc.nextdeveloper.core.model.TaskSpec;
 import org.hcc.nextdeveloper.service.worker.GeneratedProjectBundle.GeneratedFile;
-import org.springframework.stereotype.Component;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Component;
 
 /**
  * Temporary Git workspace worker executing isolated feature-branch commits,
@@ -52,11 +53,25 @@ public class IsolatedGitWorkspaceWorker {
 
     private final ObjectMapper objectMapper;
     private final boolean executeGeneratedTests;
+    private final RemoteTestRunnerClient remoteTestRunnerClient;
 
-    public IsolatedGitWorkspaceWorker(ObjectMapper objectMapper,
-            @Value("${nextdeveloper.worker.execute-generated-tests:false}") boolean executeGeneratedTests) {
+    public IsolatedGitWorkspaceWorker(ObjectMapper objectMapper, boolean executeGeneratedTests) {
+        this(objectMapper, executeGeneratedTests, null);
+    }
+
+    @Autowired
+    public IsolatedGitWorkspaceWorker(
+            ObjectMapper objectMapper,
+            @Value("${nextdeveloper.worker.execute-generated-tests:false}") boolean executeGeneratedTests,
+            RemoteTestRunnerClient remoteTestRunnerClient
+    ) {
         this.objectMapper = objectMapper;
         this.executeGeneratedTests = executeGeneratedTests;
+        this.remoteTestRunnerClient = remoteTestRunnerClient;
+    }
+
+    public boolean isRemoteTestRunnerConfigured() {
+        return remoteTestRunnerClient != null && remoteTestRunnerClient.isConfigured();
     }
 
     public WorkspaceSession openIsolatedBranch(TaskSpec spec, String runId) {
@@ -185,12 +200,21 @@ public class IsolatedGitWorkspaceWorker {
 
             // Scan the committed candidate before permitting any test execution.
             SecurityScanResult scan = scanCommittedSnapshot(dir, commitSha);
-            // Runner allowlisting does not constrain the generated program itself.
-            CmdOutput testRes = !scan.status().equals("passed")
-                    ? new CmdOutput(126, "", "Tests blocked by snapshot security findings")
-                    : multiFile && !executeGeneratedTests
-                    ? new CmdOutput(126, "", "Generated tests require a disposable credential-free runner; execution disabled by default")
-                    : runCmdAllowFailure(dir, testArgv);
+            // Execute multi-file generated tests ONLY in the dedicated credential-free isolated runner
+            // (or explicit local opt-in); never inside the credential-bearing API container by default.
+            CmdOutput testRes;
+            if (!scan.status().equals("passed")) {
+                testRes = new CmdOutput(126, "", "Tests blocked by snapshot security findings");
+            } else if (multiFile && isRemoteTestRunnerConfigured()) {
+                RemoteTestRunnerClient.RunnerExecutionOutcome remote =
+                        remoteTestRunnerClient.runTests(testCommandDisplay, writtenFiles);
+                testRes = new CmdOutput(remote.exitCode(), remote.stdout(), remote.stderr());
+            } else if (multiFile && !executeGeneratedTests) {
+                testRes = new CmdOutput(126, "",
+                        "Generated tests require a disposable credential-free runner; execution disabled by default");
+            } else {
+                testRes = runCmdAllowFailure(dir, testArgv);
+            }
             boolean testsPassed = testRes.exitCode() == 0;
             if (!runCmd(dir, "git", "status", "--porcelain").stdout().isBlank()
                     || !commitSha.equals(runCmd(dir, "git", "rev-parse", "HEAD").stdout().trim())) {

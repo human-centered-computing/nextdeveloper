@@ -375,6 +375,7 @@ function renderContractsGrid() {
     <div class="info-card"><strong>${escapeHtml(t('nextContributionStatusLabel'))}</strong><br/><code>${escapeHtml(s.nextContribution?.status)}</code><br/><span class="muted">${escapeHtml(s.nextContribution?.disclosure)}</span></div>
     <div class="info-card"><strong>${escapeHtml(t('nextAiStatusLabel'))}</strong><br/><code>${escapeHtml(s.nextAiGateway?.mode || 'UNCONFIGURED_FAIL_CLOSED')}</code></div>
     <div class="info-card"><strong>Host CLI Bridge (Codex / Gemini)</strong><br/><code>${escapeHtml(s.cliBridge?.status || 'UNCONFIGURED')}</code><br/><span class="muted">codex-cli: ${escapeHtml(s.cliBridge?.providers?.['codex-cli']?.authenticated ? 'authenticated' : (s.cliBridge?.providers?.['codex-cli']?.note || 'unconfigured'))} · gemini-cli: ${escapeHtml(s.cliBridge?.providers?.['gemini-cli']?.authenticated ? 'authenticated' : (s.cliBridge?.providers?.['gemini-cli']?.note || 'unconfigured'))}</span></div>
+    <div class="info-card"><strong>Isolated Test Runner (Credential-Free)</strong><br/><code>${escapeHtml(s.isolatedTestRunner?.status || 'UNCONFIGURED')}</code><br/><span class="muted">credentialFree=${s.isolatedTestRunner?.credentialFree !== false} · network-internal</span></div>
     <div class="info-card"><strong>NextRoadmap</strong><br/><code>${escapeHtml(s.nextRoadmap?.status)}</code></div>
   `;
 }
@@ -434,6 +435,9 @@ async function loadRoles() {
 }
 
 async function loadProvidersAndContracts() {
+  if (!state.integrationStatus) {
+    await loadIntegrationStatus();
+  }
   renderContractsGrid();
   if (state.oidcMode && !state.accessToken) {
     renderSignInCard('providers-grid');
@@ -774,8 +778,11 @@ async function init() {
 
   document.getElementById('refresh-tasks').onclick = () => loadTasks();
   document.getElementById('refresh-outbox').onclick = () => loadOutbox();
+}
 
-  document.getElementById('propose-form').onsubmit = async (e) => {
+const proposeFormEl = document.getElementById('propose-form');
+if (proposeFormEl) {
+  proposeFormEl.onsubmit = async (e) => {
     e.preventDefault();
     const fd = new FormData(e.target);
     try {

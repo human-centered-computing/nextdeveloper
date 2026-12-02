@@ -327,8 +327,11 @@ public class FactoryPipelineOrchestrator {
         String prSummary = "Branch `" + session.branchName() + "` @ commit `"
                 + (lastRound != null ? lastRound.commitSha() : "none") + "` (" + roundsExecuted + "/" + maxRounds
                 + " rounds, mode=" + workspaceMode + "). Ready for independent human decision; never auto-merged.";
-        String limitations = "Synthetic baseline, not the target repository checkout; generated tests disabled unless opted in; "
-                + "temporary directory is not an OS sandbox; short-lived worker grants revoked after run; "
+        String testExecutionNote = gitWorker.isRemoteTestRunnerConfigured()
+                ? "generated tests executed in isolated credential-free, network-internal runner"
+                : "generated tests disabled unless opted in; temporary directory is not an OS sandbox";
+        String limitations = "Synthetic baseline, not the target repository checkout; " + testExecutionNote + "; "
+                + "short-lived worker grants revoked after run; "
                 + "no direct push to main or autonomous merge. Independent human approval remains mandatory; "
                 + "actual human benefit must be measured via NextResult.";
 

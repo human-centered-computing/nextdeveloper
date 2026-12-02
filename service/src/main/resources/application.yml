@@ -26,6 +26,7 @@ management:
 nextdeveloper:
   worker:
     execute-generated-tests: ${ND_EXECUTE_GENERATED_TESTS:false}
+    test-runner-url: ${ND_TEST_RUNNER_URL:}
   security:
     oidc-enabled: ${NEXTDEVELOPER_OIDC_ENABLED:false}
     issuer-uri: ${NEXTDEVELOPER_ISSUER_URI:}

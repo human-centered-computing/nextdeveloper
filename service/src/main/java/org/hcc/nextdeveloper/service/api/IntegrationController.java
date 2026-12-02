@@ -22,6 +22,7 @@ import org.hcc.nextdeveloper.service.provider.HostCliBridgeClient;
 import org.hcc.nextdeveloper.service.provider.LocalOpenAiCompatibleProviderAdapter;
 import org.hcc.nextdeveloper.service.provider.NextAiGatewayProviderAdapter;
 import org.hcc.nextdeveloper.service.security.ActorAuthenticationService;
+import org.hcc.nextdeveloper.service.worker.RemoteTestRunnerClient;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -43,6 +44,7 @@ public class IntegrationController {
     private final NextAiGatewayProviderAdapter nextAiGatewayAdapter;
     private final LocalOpenAiCompatibleProviderAdapter localLlmAdapter;
     private final HostCliBridgeClient hostCliBridgeClient;
+    private final RemoteTestRunnerClient remoteTestRunnerClient;
     private final NextLogAuditForwarder nextLogAuditForwarder;
     private final FactoryWorkflowService workflowService;
     private final ActorAuthenticationService authService;
@@ -56,6 +58,7 @@ public class IntegrationController {
             NextAiGatewayProviderAdapter nextAiGatewayAdapter,
             LocalOpenAiCompatibleProviderAdapter localLlmAdapter,
             HostCliBridgeClient hostCliBridgeClient,
+            RemoteTestRunnerClient remoteTestRunnerClient,
             NextLogAuditForwarder nextLogAuditForwarder,
             FactoryWorkflowService workflowService,
             ActorAuthenticationService authService,
@@ -68,6 +71,7 @@ public class IntegrationController {
         this.nextAiGatewayAdapter = nextAiGatewayAdapter;
         this.localLlmAdapter = localLlmAdapter;
         this.hostCliBridgeClient = hostCliBridgeClient;
+        this.remoteTestRunnerClient = remoteTestRunnerClient;
         this.nextLogAuditForwarder = nextLogAuditForwarder;
         this.workflowService = workflowService;
         this.authService = authService;
@@ -195,6 +199,7 @@ public class IntegrationController {
                 "status", "MOCK_READ_ONLY_REFERENCE"
         ));
         status.put("cliBridge", hostCliBridgeClient.probeHealth());
+        status.put("isolatedTestRunner", remoteTestRunnerClient.probeHealth());
         String providerMode = (hostCliBridgeClient.isConfigured() && localLlmAdapter.isConfigured())
                 ? "HOST_CLI_BRIDGE_AND_LOCAL_LLM_CONFIGURED"
                 : (hostCliBridgeClient.isConfigured()

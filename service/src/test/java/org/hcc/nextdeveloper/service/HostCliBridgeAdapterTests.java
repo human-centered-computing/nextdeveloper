@@ -44,6 +44,8 @@ class HostCliBridgeAdapterTests {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.cliBridge.configured", is(false)))
                 .andExpect(jsonPath("$.cliBridge.status", is("UNCONFIGURED")))
+                .andExpect(jsonPath("$.isolatedTestRunner.configured", is(false)))
+                .andExpect(jsonPath("$.isolatedTestRunner.status", is("UNCONFIGURED")))
                 .andExpect(jsonPath("$.aiProviders.cliBridgeConfigured", is(false)))
                 .andExpect(jsonPath("$.aiProviders.registeredMockAdapters", hasItems("codex-cli", "gemini-cli")));
 
