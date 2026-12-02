@@ -107,6 +107,7 @@ public class TwelveRoleOrchestrationService {
         }
         FactoryTask task = workflowService.inspectTask(taskId).task();
         TaskSpec spec = task.getSpec();
+        workflowService.authorizePipelineOperator(triggeredBy, spec);
         if (task.getState() == WorkflowState.PROPOSED) {
             throw new DomainRuleException(
                     ErrorCode.INVALID_STATE_TRANSITION,
@@ -171,8 +172,8 @@ public class TwelveRoleOrchestrationService {
                 + "- **Exact Commit SHA:** `" + run.finalCommitSha() + "`\n"
                 + "- **Workspace Mode:** `" + run.workspaceMode() + "`\n"
                 + "- **Status:** `" + run.status() + "`\n";
-        saveStage(taskId, spec.projectId(), 7, "DEVELOPER", "Target Product Repo",
-                spec.repositoryRef(), safeProjectFolder + "/",
+        saveStage(taskId, spec.projectId(), 7, "DEVELOPER", "NextCode",
+                NextCodeTarget.REPOSITORY, NextCodeTarget.applicationName(spec) + "/",
                 runPassed ? "COMPLETED" : "FAILED", producerId,
                 "Commit " + shortSha(run.finalCommitSha()) + " (" + run.roundsExecuted() + "/" + run.maxRounds() + " rounds)",
                 devDoc, clock.instant());
@@ -277,6 +278,7 @@ public class TwelveRoleOrchestrationService {
             );
         }
         FactoryTask task = workflowService.inspectTask(taskId).task();
+        workflowService.authorizePipelineOperator(triggeredBy, task.getSpec());
         if (task.getState() != WorkflowState.HUMAN_APPROVED && task.getState() != WorkflowState.DELIVERED) {
             throw new DomainRuleException(
                     ErrorCode.INVALID_STATE_TRANSITION,
@@ -304,13 +306,13 @@ public class TwelveRoleOrchestrationService {
                     .findFirst()
                     .orElseThrow(() -> new DomainRuleException(ErrorCode.VALIDATION_ERROR, "No verified product bundle to publish"));
             pubResult = gitHubWorkspaceClient.publishApprovedBranch(
-                    stage.repositoryRef(),
+                    NextCodeTarget.REPOSITORY,
                     run.branchName(),
                     "feat(" + safeProj + "): human-approved product implementation (" + run.runId() + ")",
                     "feat(" + safeProj + "): " + task.getSpec().title(),
                     "Human-approved NextDeveloper Stage 7 implementation for project `" + stage.projectId() + "`.",
                     run.generatedFilesJson(),
-                    safeProj
+                    NextCodeTarget.applicationName(task.getSpec())
             );
         } else {
             String fileName = stage.targetPath().contains("/")

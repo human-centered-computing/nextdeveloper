@@ -429,9 +429,10 @@ public class FactoryPipelineOrchestrator {
             );
         }
         String safeTaskSegment = taskId.replaceAll("[^a-zA-Z0-9._-]", "-");
+        workflowService.authorizePipelineOperator(triggeredBy, spec);
         String effectiveSubdir = (targetSubdir == null || targetSubdir.isBlank())
-                ? "factory-proposals/" + safeTaskSegment
-                : targetSubdir.trim();
+                ? NextCodeTarget.applicationName(spec)
+                : NextCodeTarget.validate(targetSubdir.trim());
         String prBody = "## NextDeveloper Governed Proposal\n"
                 + "- **Task ID:** `" + spec.taskId() + "`\n"
                 + "- **Role:** `" + spec.requiredRole() + "`\n"
@@ -443,7 +444,7 @@ public class FactoryPipelineOrchestrator {
                 + "- **Benefit Hypothesis (Unverified until NextResult):** " + spec.benefitHypothesis() + "\n";
 
         java.util.Map<String, Object> result = gitHubWorkspaceClient.publishApprovedBranch(
-                spec.repositoryRef(),
+                NextCodeTarget.REPOSITORY,
                 run.branchName(),
                 "feat(" + safeTaskSegment + "): human-approved NextDeveloper proposal (" + run.runId() + ")",
                 run.prProposalTitle(),

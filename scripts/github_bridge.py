@@ -101,10 +101,18 @@ def _git_bin() -> str:
     return "git"
 
 
-def _git_env() -> dict[str, str]:
+def _git_env(repo_ref: str = "") -> dict[str, str]:
     env = os.environ.copy()
     env["GIT_TERMINAL_PROMPT"] = "0"
     env["GIT_SSH_COMMAND"] = "ssh -o BatchMode=yes -o ConnectTimeout=8 -o StrictHostKeyChecking=accept-new"
+    if repo_ref == "human-centered-computing/nextcode" and os.environ.get("NEXTDEVELOPER_NEXTCODE_LOCAL_URL"):
+        key = os.environ.get("NEXTDEVELOPER_NEXTCODE_SSH_KEY", "")
+        hosts = os.environ.get("NEXTDEVELOPER_NEXTCODE_KNOWN_HOSTS", "")
+        if not key or not hosts:
+            raise ValueError("Local NextCode requires its dedicated SSH key and known_hosts file")
+        import shlex
+        env["GIT_SSH_COMMAND"] = ("ssh -o BatchMode=yes -o ConnectTimeout=8 -o IdentitiesOnly=yes "
+            "-o StrictHostKeyChecking=yes -i " + shlex.quote(key) + " -o " + shlex.quote('UserKnownHostsFile="' + hosts + '"'))
     return env
 
 
@@ -150,6 +158,14 @@ def validate_rel_path(raw_path: str) -> str:
 
 
 def _ssh_url(repo_ref: str) -> str:
+    if repo_ref == "human-centered-computing/nextcode":
+        local = os.environ.get("NEXTDEVELOPER_NEXTCODE_LOCAL_URL", "").strip()
+        if local:
+            from urllib.parse import urlparse
+            parsed = urlparse(local)
+            if parsed.scheme != "ssh" or parsed.username != "git" or parsed.password or parsed.query or parsed.fragment or parsed.path != "/human-centered-computing/nextcode.git":
+                raise ValueError("Local NextCode URL must be an explicit credential-free SSH repository URL")
+            return local
     return f"git@github.com:{repo_ref}.git"
 
 
@@ -175,7 +191,7 @@ def resolve_head(repo_ref: str) -> dict[str, Any]:
         [_git_bin(), "ls-remote", "--symref", ssh_url, "HEAD"],
         capture_output=True,
         text=True,
-        env=_git_env(),
+        env=_git_env(safe_ref),
         timeout=12,
         check=False,
     )
@@ -285,7 +301,7 @@ def fetch_snapshot(repo_ref: str) -> dict[str, Any]:
             [_git_bin(), "clone", "--depth", "1", "--no-tags", _ssh_url(safe_ref), tmpdir],
             capture_output=True,
             text=True,
-            env=_git_env(),
+            env=_git_env(safe_ref),
             timeout=25,
             check=False,
         )
@@ -372,7 +388,7 @@ def publish_approved_branch(
 
     with tempfile.TemporaryDirectory(prefix="nd-gh-pub-") as tmpdir:
         git = _git_bin()
-        env = _git_env()
+        env = _git_env(safe_ref)
         clone = subprocess.run(
             [git, "clone", "--depth", "1", "--no-tags", _ssh_url(safe_ref), tmpdir],
             capture_output=True, text=True, env=env, timeout=30, check=False,
@@ -426,7 +442,12 @@ def publish_approved_branch(
         pr_created = False
         pr_note = "Branch pushed via SSH; open Draft PR using comparePrUrl (or run 'gh auth login' on host for automatic Draft PR creation)."
 
-        if check_gh_cli_authenticated():
+        is_local = bool(os.environ.get("NEXTDEVELOPER_NEXTCODE_LOCAL_URL")) and safe_ref == "human-centered-computing/nextcode"
+        if is_local:
+            branch_url = ""
+            compare_pr_url = ""
+            pr_note = "Saved to local NextCode Git; GitHub publication remains pending explicit synchronization."
+        if not is_local and check_gh_cli_authenticated():
             gh_bin = shutil.which("gh")
             pr_proc = subprocess.run(
                 [
@@ -448,6 +469,8 @@ def publish_approved_branch(
 
         return {
             "repositoryRef": safe_ref,
+            "storageBackend": "LOCAL_NEXTCODE" if is_local else "GITHUB",
+            "githubSyncPending": is_local,
             "defaultBranch": default_branch,
             "baseSha": head_info["headSha"],
             "branchName": safe_branch,

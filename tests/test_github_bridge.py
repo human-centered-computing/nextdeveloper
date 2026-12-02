@@ -53,3 +53,20 @@ class GitHubBridgeValidationTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+class LocalNextCodeTests(unittest.TestCase):
+    def test_local_routing_is_explicit_and_only_applies_to_nextcode(self):
+        from unittest.mock import patch
+        with patch.dict('os.environ', {
+            'NEXTDEVELOPER_NEXTCODE_LOCAL_URL': 'ssh://git@127.0.0.1:2224/human-centered-computing/nextcode.git',
+            'NEXTDEVELOPER_NEXTCODE_SSH_KEY': '/tmp/key with spaces',
+            'NEXTDEVELOPER_NEXTCODE_KNOWN_HOSTS': '/tmp/known_hosts',
+        }):
+            self.assertTrue(github_bridge._ssh_url('human-centered-computing/nextcode').startswith('ssh://'))
+            self.assertEqual(github_bridge._ssh_url('human-centered-computing/nextroadmap'), 'git@github.com:human-centered-computing/nextroadmap.git')
+            env = github_bridge._git_env('human-centered-computing/nextcode')
+            self.assertIn('StrictHostKeyChecking=yes', env['GIT_SSH_COMMAND'])
+            self.assertNotIn('/tmp/key', github_bridge._git_env('human-centered-computing/nextroadmap')['GIT_SSH_COMMAND'])
+        with patch.dict('os.environ', {'NEXTDEVELOPER_NEXTCODE_LOCAL_URL': 'https://user:password@example.invalid/repo'}):
+            with self.assertRaises(ValueError):
+                github_bridge._ssh_url('human-centered-computing/nextcode')
