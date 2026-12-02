@@ -103,10 +103,10 @@ public class HostCliBridgeClient {
                     "providerId", providerId,
                     "role", request.role().name(),
                     "prompt", request.promptSummary(),
-                    "timeoutSeconds", 120
+                    "timeoutSeconds", 150
             );
             HttpRequest httpRequest = HttpRequest.newBuilder(URI.create(bridgeBaseUrl + "/v1/execute"))
-                    .timeout(Duration.ofSeconds(150))
+                    .timeout(Duration.ofSeconds(175))
                     .header("Content-Type", "application/json")
                     .header("Authorization", "Bearer " + bridgeToken)
                     .POST(HttpRequest.BodyPublishers.ofString(objectMapper.writeValueAsString(payload)))

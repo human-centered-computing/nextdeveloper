@@ -549,6 +549,22 @@ function renderTaskDetail() {
   const rev = task.currentRevisionId || 'rev-v1';
   const contribution = d.contributionSummary || {};
   const latestRun = (d.pipelineRuns && d.pipelineRuns.length > 0) ? d.pipelineRuns[0] : null;
+  const s = state.integrationStatus || {};
+  const isLocalOnlyData = spec.dataClassification === 'CONFIDENTIAL' || spec.dataClassification === 'RESTRICTED';
+  const codexReady = Boolean(s.cliBridge?.providers?.['codex-cli']?.authenticated);
+  const localLlmReady = Boolean(s.aiProviders?.localLlmConfigured);
+  const defaultProducer = isLocalOnlyData
+    ? (localLlmReady ? 'local-llm' : 'mock-codex')
+    : (codexReady ? 'codex-cli' : (localLlmReady ? 'local-llm' : 'mock-codex'));
+  const defaultReviewer = localLlmReady ? 'local-llm' : 'mock-gemini';
+  let producedFilePaths = [];
+  if (latestRun?.generatedFilesJson) {
+    try {
+      const parsed = JSON.parse(latestRun.generatedFilesJson);
+      const arr = Array.isArray(parsed) ? parsed : (parsed.files || []);
+      producedFilePaths = arr.map((f) => f.path).filter(Boolean);
+    } catch { /* ignore malformed artifact json */ }
+  }
 
   container.innerHTML = `
     <div class="card-header">
@@ -573,10 +589,10 @@ function renderTaskDetail() {
         <label>
           <span>${t('fieldProducer')}</span>
           <select id="pipe-producer">
-            <option value="codex-cli">codex-cli (Host Codex CLI Subscription)</option>
+            <option value="codex-cli"${defaultProducer === 'codex-cli' ? ' selected' : ''}>codex-cli (Host Codex CLI Subscription)</option>
             <option value="gemini-cli">gemini-cli (Host Gemini CLI Subscription)</option>
-            <option value="local-llm">local-llm (llama.cpp / Ollama)</option>
-            <option value="mock-codex" selected>mock-codex (Synthetic)</option>
+            <option value="local-llm"${defaultProducer === 'local-llm' ? ' selected' : ''}>local-llm (llama.cpp / Ollama)</option>
+            <option value="mock-codex"${defaultProducer === 'mock-codex' ? ' selected' : ''}>mock-codex (Synthetic)</option>
             <option value="openai-codex">openai-codex (Live API)</option>
             <option value="google-gemini">google-gemini (Live API)</option>
           </select>
@@ -584,16 +600,16 @@ function renderTaskDetail() {
         <label>
           <span>${t('fieldReviewer')}</span>
           <select id="pipe-reviewer">
+            <option value="local-llm"${defaultReviewer === 'local-llm' ? ' selected' : ''}>local-llm (llama.cpp / Ollama)</option>
             <option value="gemini-cli">gemini-cli (Host Gemini CLI Subscription)</option>
             <option value="codex-cli">codex-cli (Host Codex CLI Subscription)</option>
-            <option value="local-llm">local-llm (llama.cpp / Ollama)</option>
-            <option value="mock-gemini" selected>mock-gemini (Synthetic)</option>
+            <option value="mock-gemini"${defaultReviewer === 'mock-gemini' ? ' selected' : ''}>mock-gemini (Synthetic)</option>
             <option value="google-gemini">google-gemini (Live API)</option>
           </select>
         </label>
         <label>
           <span>${t('fieldMaxRounds')}</span>
-          <input id="pipe-rounds" type="number" min="1" max="3" value="3" />
+          <input id="pipe-rounds" type="number" min="1" max="3" value="2" />
         </label>
       </div>
       <label class="checkbox-row">
@@ -622,10 +638,11 @@ function renderTaskDetail() {
         <div class="meta-box"><strong>Independent Technical Review:</strong><br/>${escapeHtml(latestRun.independentReviewNotes)}</div>
         <div class="meta-box"><strong>Security Snapshot Scan:</strong><br/><code>${escapeHtml(latestRun.securityScanJson)}</code></div>
       </div>
+      ${producedFilePaths.length ? `<div class="status-strip" style="margin:8px 0">${producedFilePaths.map((p) => `<span class="status-pill"><code>${escapeHtml(p)}</code></span>`).join('')}</div>` : ''}
       <div class="diff-view">${renderUnifiedDiff(latestRun.unifiedDiff)}</div>
       <div class="console-view" style="margin-top:8px">$ ${escapeHtml(latestRun.testCommand)}\n${escapeHtml(latestRun.testOutput)}</div>
       <p class="muted" style="margin-top:6px">${escapeHtml(latestRun.limitations)}</p>
-      ${latestRun.generatedFilesJson ? `<button type="button" class="btn" id="act-download">${t('downloadBundle')}</button>` : ''}
+      ${latestRun.generatedFilesJson ? `<button type="button" class="btn btn-primary" id="act-download">${t('downloadBundle')}</button>` : ''}
     ` : ''}
 
     <h3>${t('contributionTitle')}</h3>
@@ -651,13 +668,20 @@ function renderTaskDetail() {
   `;
 
   const id = spec.taskId;
-  const runAction = async (fn, successMsg) => {
+  const runAction = async (fn, successMsg, pendingMsg = '', triggerBtn = null) => {
+    const origText = triggerBtn ? triggerBtn.textContent : '';
     try {
+      if (triggerBtn) { triggerBtn.disabled = true; if (pendingMsg) triggerBtn.textContent = pendingMsg; }
+      if (pendingMsg) showToast(pendingMsg);
       await fn();
       showToast(successMsg);
       await loadTasks();
       await loadTaskDetail(id);
-    } catch (err) { showToast(err.message, true); }
+    } catch (err) {
+      showToast(err.message, true);
+    } finally {
+      if (triggerBtn) { triggerBtn.disabled = false; triggerBtn.textContent = origText; }
+    }
   };
 
   const downloadButton = document.getElementById('act-download');
@@ -677,17 +701,20 @@ function renderTaskDetail() {
     apiFetch(`/api/v1/tasks/${id}/scope`, { method: 'POST', body: JSON.stringify({ rationale: 'Human scope approved via Factory UI' }) }),
     'Scope approved by human.'
   );
-  document.getElementById('act-run-pipeline').onclick = () => runAction(() =>
+  const pipeBtn = document.getElementById('act-run-pipeline');
+  pipeBtn.onclick = () => runAction(() =>
     apiFetch(`/api/v1/tasks/${id}/run-pipeline`, {
       method: 'POST',
       body: JSON.stringify({
         producerProviderId: document.getElementById('pipe-producer').value,
         reviewerProviderId: document.getElementById('pipe-reviewer').value,
-        maxRounds: Number(document.getElementById('pipe-rounds').value || 3),
+        maxRounds: Number(document.getElementById('pipe-rounds').value || 2),
         simulateInitialTestFailure: document.getElementById('pipe-sim-fail').checked
       })
     }),
-    'Factory pipeline completed; inspect diff & test evidence before human approval.'
+    'Factory pipeline completed; inspect diff, tests & download ZIP before human approval.',
+    '⏳ Çalışıyor: kod üretimi, izole testler ve bağımsız inceleme...',
+    pipeBtn
   );
   document.getElementById('act-approve').onclick = () => runAction(() =>
     apiFetch(`/api/v1/tasks/${id}/decisions`, {
