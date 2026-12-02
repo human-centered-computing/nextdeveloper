@@ -92,3 +92,11 @@ Record backups and restore results separately from mirrors. Include Git history,
 ## Design integrity
 
 Create product-specific user research, information architecture, design alternatives, human approval and acceptance checks; document AI assistance. Maintain upstream interfaces, use separate presentation when appropriate, validate contract and regression tests on upgrades.
+
+## Authenticated NextContribution ingestion
+
+The remote envelope adapter optionally reads `NEXTCONTRIBUTION_FACTORY_TOKEN_FILE` from a
+read-only mounted file and sends it only as `X-NCT-Factory-Token`. It never includes the credential
+in attribution JSON. The institution deploys this ingestion-only credential separately from ledger
+signing keys. Existing fallback receipt semantics are preserved; a fallback receipt is not remote
+acceptance or an exactly-once delivery guarantee.
