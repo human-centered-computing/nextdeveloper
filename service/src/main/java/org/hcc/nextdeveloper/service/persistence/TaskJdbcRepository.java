@@ -125,6 +125,12 @@ public class TaskJdbcRepository {
         syncChildren(task);
     }
 
+    /** Hold the aggregate row lock until the caller's mutation transaction commits. */
+    public void lockForMutation(String taskId) {
+        jdbc.sql("SELECT task_id FROM factory_tasks WHERE task_id = :taskId FOR UPDATE")
+                .param("taskId", taskId).query(String.class).optional();
+    }
+
     public Optional<FactoryTask> findById(String taskId) {
         Optional<FactoryTask> taskOpt = jdbc.sql("SELECT * FROM factory_tasks WHERE task_id = :taskId")
                 .param("taskId", taskId)

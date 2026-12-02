@@ -446,13 +446,22 @@ class PhaseAServiceIntegrationTests {
                         .header(ActorAuthenticationService.HEADER_ACTOR_TOKEN, "internal-non-login-worker-nd-worker-producer"))
                 .andExpect(status().isUnauthorized());
 
-        // Unconfigured live provider fails closed cleanly (422 CAPABILITY_UNSUPPORTED)
+        mockMvc.perform(get("/api/v1/outbox")
+                        .header(ActorAuthenticationService.HEADER_ACTOR_ID, "human-other-proj")
+                        .header(ActorAuthenticationService.HEADER_ACTOR_TOKEN, "pilot-other-token-01"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()", is(0)));
+        mockMvc.perform(get("/api/nextdeveloper/summary")
+                        .header(ActorAuthenticationService.HEADER_ACTOR_ID, "human-other-proj")
+                        .header(ActorAuthenticationService.HEADER_ACTOR_TOKEN, "pilot-other-token-01"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.taskCount", is(0)));
+
+        // Tasks awaiting independent review cannot invoke further AI execution (422).
         mockMvc.perform(post("/api/v1/tasks/" + taskId + "/run-pipeline")
                         .header(ActorAuthenticationService.HEADER_ACTOR_ID, "human-maintainer-1")
                         .header(ActorAuthenticationService.HEADER_ACTOR_TOKEN, "pilot-maint-token-01")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"producerProviderId\":\"openai-codex\",\"reviewerProviderId\":\"mock-gemini\",\"maxRounds\":1,\"simulateInitialTestFailure\":false}"))
                 .andExpect(status().isUnprocessableEntity())
-                .andExpect(jsonPath("$.errorCode", is("CAPABILITY_UNSUPPORTED")));
+                .andExpect(jsonPath("$.errorCode", is("INVALID_STATE_TRANSITION")));
     }
 }

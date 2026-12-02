@@ -104,6 +104,7 @@ public class FactoryWorkflowService {
 
     @Transactional
     public FactoryTask approveScope(ActorPrincipal actor, String taskId, String eventId, String rationale) {
+        taskRepository.lockForMutation(taskId);
         FactoryTask task = loadTaskOrThrow(taskId);
         Instant now = clock.instant();
         List<PermissionGrant> grants = effectiveGrants(actor, task.getSpec().projectId(), now);
@@ -115,6 +116,7 @@ public class FactoryWorkflowService {
 
     @Transactional
     public FactoryTask assignTask(ActorPrincipal actor, String taskId, String eventId, TaskAssignment assignment) {
+        taskRepository.lockForMutation(taskId);
         FactoryTask task = loadTaskOrThrow(taskId);
         Instant now = clock.instant();
         List<PermissionGrant> grants = effectiveGrants(actor, task.getSpec().projectId(), now);
@@ -126,6 +128,7 @@ public class FactoryWorkflowService {
 
     @Transactional
     public FactoryTask startWork(ActorPrincipal actor, String taskId, String eventId) {
+        taskRepository.lockForMutation(taskId);
         FactoryTask task = loadTaskOrThrow(taskId);
         Instant now = clock.instant();
         List<PermissionGrant> grants = effectiveGrants(actor, task.getSpec().projectId(), now);
@@ -142,8 +145,14 @@ public class FactoryWorkflowService {
             String providerId,
             AiExecutionRequest request
     ) {
+        taskRepository.lockForMutation(taskId);
         FactoryTask task = loadTaskOrThrow(taskId);
         Instant now = clock.instant();
+        if (task.getState() != org.hcc.nextdeveloper.core.model.WorkflowState.IN_PROGRESS
+                && task.getState() != org.hcc.nextdeveloper.core.model.WorkflowState.ASSIGNED) {
+            throw new DomainRuleException(ErrorCode.INVALID_STATE_TRANSITION,
+                    "AI execution is not allowed in state " + task.getState());
+        }
         TaskAssignment assignment = task.getLatestAssignment().orElseThrow(() ->
                 new DomainRuleException(ErrorCode.UNAUTHORIZED, "Task must be assigned before AI execution"));
         if (assignment.isExpiredAt(now)) {
@@ -176,6 +185,7 @@ public class FactoryWorkflowService {
             List<ContributionSegment> contributors,
             String summary
     ) {
+        taskRepository.lockForMutation(taskId);
         FactoryTask task = loadTaskOrThrow(taskId);
         Instant now = clock.instant();
         List<PermissionGrant> grants = effectiveGrants(uploader, task.getSpec().projectId(), now);
@@ -204,6 +214,7 @@ public class FactoryWorkflowService {
             String summary,
             String reproducibleCommand
     ) {
+        taskRepository.lockForMutation(taskId);
         FactoryTask task = loadTaskOrThrow(taskId);
         Instant now = clock.instant();
         List<PermissionGrant> grants = effectiveGrants(reviewer, task.getSpec().projectId(), now);
@@ -225,6 +236,7 @@ public class FactoryWorkflowService {
             String rationale,
             String limitations
     ) {
+        taskRepository.lockForMutation(taskId);
         FactoryTask task = loadTaskOrThrow(taskId);
         Instant now = clock.instant();
         List<PermissionGrant> grants = effectiveGrants(approver, task.getSpec().projectId(), now);
@@ -244,6 +256,7 @@ public class FactoryWorkflowService {
             String revisionId,
             String deliveryNote
     ) {
+        taskRepository.lockForMutation(taskId);
         FactoryTask task = loadTaskOrThrow(taskId);
         Instant now = clock.instant();
         List<PermissionGrant> grants = effectiveGrants(actor, task.getSpec().projectId(), now);
@@ -318,6 +331,10 @@ public class FactoryWorkflowService {
         return effectiveGrants(actor, spec.projectId(), now).stream().anyMatch(g ->
                 g.projectId().equals(spec.projectId()) && g.isActiveAt(now)
                         && g.allowedClassifications().contains(spec.dataClassification()));
+    }
+
+    public boolean canReadTaskId(ActorPrincipal actor, String taskId) {
+        return taskRepository.findById(taskId).map(task -> canReadTask(actor, task.getSpec())).orElse(false);
     }
 
     public void authorizeTaskRead(ActorPrincipal actor, String taskId) {

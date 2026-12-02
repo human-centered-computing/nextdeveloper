@@ -43,7 +43,8 @@ Arabic resources and Arabic RTL; some older operator detail strings still need l
 ## Known runtime limits
 
 Budget estimates are per-call checks, not a verified aggregate billing cap. Pipeline runs are
-synchronous and lack durable restart/resume, distributed locking and a separate trusted executor.
+synchronous and lack durable restart/resume, pipeline-level coordination and a separate trusted executor.
+Task mutations themselves use database row locks before rehydration to prevent lost updates.
 Temporary grants are revoked on completion/error after grant setup; provider failures do not yet
 produce a full failed-run record. OIDC project permissions derive from realm roles and need a
 reviewed project membership mapping. The outbox is persisted; external exactly-once delivery is

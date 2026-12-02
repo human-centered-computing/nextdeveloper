@@ -90,7 +90,7 @@ public class IntegrationController {
             @RequestHeader(value = ActorAuthenticationService.HEADER_ACTOR_TOKEN, required = false) String token
     ) {
         ActorPrincipal principal = authService.authenticate(actorId, token);
-        List<TaskSummaryRow> tasks = workflowService.listTasks();
+        List<TaskSummaryRow> tasks = workflowService.listTasksForActor(principal);
         Map<String, Object> summary = new LinkedHashMap<>();
         summary.put("module", "nextdeveloper");
         summary.put("actor", principal);
@@ -143,8 +143,9 @@ public class IntegrationController {
             @RequestHeader(value = ActorAuthenticationService.HEADER_ACTOR_TOKEN, required = false) String token,
             @RequestParam(defaultValue = "50") int limit
     ) {
-        authService.authenticate(actorId, token);
-        return outboxRepository.listRecent(Math.min(Math.max(limit, 1), 200));
+        ActorPrincipal principal = authService.authenticate(actorId, token);
+        return outboxRepository.listRecent(Math.min(Math.max(limit, 1), 200)).stream()
+                .filter(event -> workflowService.canReadTaskId(principal, event.taskId())).toList();
     }
 
     @GetMapping("/api/v1/integrations/status")
