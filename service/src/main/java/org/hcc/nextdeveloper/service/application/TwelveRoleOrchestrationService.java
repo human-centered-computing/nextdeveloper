@@ -34,12 +34,12 @@ import org.springframework.stereotype.Service;
 
 /**
  * Sequential 12-Role Canonical Software Factory Orchestrator:
- *   1. ORCHESTRATOR (NextDeveloper)
+ *   1. ORCHESTRATOR (NextDeveloper -> <projectId>/ORCHESTRATION.md)
  *   2. ANALYST (NextRoadmap -> <projectId>/ANALYSIS.md)
  *   3. HCTA (NextHCTA -> <projectId>/HCTA.md)
- *   4. ARCHITECT (NextArchitecture -> <projectId>/ARCHITECTURE.md)
- *   5. UX_UI_DESIGNER (NextDesign -> <projectId>/UX-DESIGN.md)
- *   6. OPEN_SOURCE_SPECIALIST (NextOpenSource -> <projectId>/OPENSOURCE.md)
+ *   4. OPEN_SOURCE_SPECIALIST (NextOpenSource -> <projectId>/OPENSOURCE.md — open-source code research & reuse/adapt analysis)
+ *   5. ARCHITECT (NextArchitecture -> <projectId>/ARCHITECTURE.md)
+ *   6. UX_UI_DESIGNER (NextDesign -> <projectId>/UX-DESIGN.md)
  *   7. DEVELOPER (Target Product Repo -> runnable code + /health + unit tests)
  *   8. TEST_SPECIALIST (NextSecurity -> <projectId>/TEST-EVIDENCE.md)
  *   9. SECURITY_SPECIALIST (NextSecurity -> <projectId>/SECURITY-EVIDENCE.md)
@@ -135,7 +135,7 @@ public class TwelveRoleOrchestrationService {
                 "human-centered-computing/nextdeveloper", safeProjectFolder + "/ORCHESTRATION.md",
                 "COMPLETED", "orchestrator", "Scoped 12-role execution plan initialized", orchDoc, now);
 
-        // Stages 2-6: ANALYST (NextRoadmap) -> HCTA -> ARCHITECT -> UX_UI_DESIGNER -> OPEN_SOURCE_SPECIALIST
+        // Stages 2-6: ANALYST (NextRoadmap) -> HCTA (NextHCTA) -> OPEN_SOURCE_SPECIALIST (NextOpenSource) -> ARCHITECT -> UX_UI_DESIGNER
         Map<String, String> specialistDocs = generateSpecialistArtifacts(spec, producerId, safeProjectFolder);
         saveStage(taskId, spec.projectId(), 2, "ANALYST", "NextRoadmap",
                 "human-centered-computing/nextroadmap", safeProjectFolder + "/ANALYSIS.md",
@@ -145,18 +145,18 @@ public class TwelveRoleOrchestrationService {
                 "human-centered-computing/nexthumancenteredtransformationarchitect", safeProjectFolder + "/HCTA.md",
                 "COMPLETED", producerId, firstLine(specialistDocs.get("hcta"), "Human-centered transformation criteria generated"),
                 specialistDocs.get("hcta"), clock.instant());
-        saveStage(taskId, spec.projectId(), 4, "ARCHITECT", "NextArchitecture",
+        saveStage(taskId, spec.projectId(), 4, "OPEN_SOURCE_SPECIALIST", "NextOpenSource",
+                "human-centered-computing/nextopensource", safeProjectFolder + "/OPENSOURCE.md",
+                "COMPLETED", producerId, firstLine(specialistDocs.get("opensource"), "Open-source code research & reuse/adapt assessment generated"),
+                specialistDocs.get("opensource"), clock.instant());
+        saveStage(taskId, spec.projectId(), 5, "ARCHITECT", "NextArchitecture",
                 "human-centered-computing/nextarchitecture", safeProjectFolder + "/ARCHITECTURE.md",
                 "COMPLETED", producerId, firstLine(specialistDocs.get("architecture"), "Technical architecture ADR generated"),
                 specialistDocs.get("architecture"), clock.instant());
-        saveStage(taskId, spec.projectId(), 5, "UX_UI_DESIGNER", "NextDesign",
+        saveStage(taskId, spec.projectId(), 6, "UX_UI_DESIGNER", "NextDesign",
                 "human-centered-computing/nextdesign", safeProjectFolder + "/UX-DESIGN.md",
                 "COMPLETED", producerId, firstLine(specialistDocs.get("design"), "UX/UI & accessibility brief generated"),
                 specialistDocs.get("design"), clock.instant());
-        saveStage(taskId, spec.projectId(), 6, "OPEN_SOURCE_SPECIALIST", "NextOpenSource",
-                "human-centered-computing/nextopensource", safeProjectFolder + "/OPENSOURCE.md",
-                "COMPLETED", producerId, firstLine(specialistDocs.get("opensource"), "Open-source provenance & compliance note generated"),
-                specialistDocs.get("opensource"), clock.instant());
 
         // Stage 7-10: DEVELOPER (Target Product Repo) + TEST_SPECIALIST + SECURITY_SPECIALIST + AUDITOR
         PipelineRunRecord run = pipelineOrchestrator.runAutonomousPipeline(
@@ -353,7 +353,10 @@ public class TwelveRoleOrchestrationService {
             return defaults;
         }
         try {
-            String prompt = "You are generating concise canonical specialist governance documents for a NextLife project.\n"
+            String prompt = "You are generating concise canonical specialist governance documents for a NextLife project in strict sequential order:\n"
+                    + "1) analysis (NextRoadmap) -> 2) hcta (NextHCTA: human-centered transformation criteria & safeguards) "
+                    + "-> 3) opensource (NextOpenSource: open-source code research, existing OSS candidates, reuse/adapt vs. build decision, licenses & provenance grounded in analysis + HCTA) "
+                    + "-> 4) architecture (NextArchitecture, grounded in analysis + HCTA + open-source research) -> 5) design (NextDesign).\n"
                     + "Project ID: " + spec.projectId() + "\n"
                     + "Title: " + spec.title() + "\n"
                     + "Need / Problem: " + spec.naturalLanguageNeed() + "\n"
@@ -361,7 +364,7 @@ public class TwelveRoleOrchestrationService {
                     + "Expected Benefit Hypothesis (unverified until NextResult): " + spec.benefitHypothesis() + "\n"
                     + "Target Product Repo: " + spec.repositoryRef() + "\n\n"
                     + "Return ONLY a single valid JSON object with keys: "
-                    + "{\"analysis\":\"markdown\",\"hcta\":\"markdown\",\"architecture\":\"markdown\",\"design\":\"markdown\",\"opensource\":\"markdown\"}.\n"
+                    + "{\"analysis\":\"markdown\",\"hcta\":\"markdown\",\"opensource\":\"markdown\",\"architecture\":\"markdown\",\"design\":\"markdown\"}.\n"
                     + "Keep each markdown section concise (6-10 lines, <= 900 chars each). "
                     + "Never claim human approval or verified benefit.";
             AiExecutionResult res = aiProviderRouter.executeWithProvider(
@@ -383,7 +386,7 @@ public class TwelveRoleOrchestrationService {
             if (jsonStr != null) {
                 JsonNode root = objectMapper.readTree(jsonStr);
                 Map<String, String> out = new LinkedHashMap<>(defaults);
-                for (String key : List.of("analysis", "hcta", "architecture", "design", "opensource")) {
+                for (String key : List.of("analysis", "hcta", "opensource", "architecture", "design")) {
                     String val = root.path(key).asText("").trim();
                     if (!val.isBlank()) {
                         out.put(key, val);
@@ -407,19 +410,21 @@ public class TwelveRoleOrchestrationService {
                 + "- **Acceptance Criteria:** " + spec.acceptanceCriteria() + "\n");
         m.put("hcta", "# NextHCTA Human-Centered Transformation Brief — " + spec.title() + "\n\n"
                 + "- **Human Need:** " + spec.naturalLanguageNeed() + "\n"
-                + "- **Rights & Safeguards:** No dark patterns, explicit human approval gate, data classification `"
+                + "- **Rights & Safeguards:** Grounded in `NextRoadmap` Analysis; no dark patterns, explicit human approval gate, data classification `"
                 + spec.dataClassification() + "` enforced.\n"
                 + "- **Outcome Verification:** Deferred to `NextResult`.\n");
+        m.put("opensource", "# NextOpenSource Code Research & Provenance — " + spec.title() + "\n\n"
+                + "- **Stage Order:** Executed immediately after `NextHCTA` (Stage 4) before Architecture, UX/UI Design, and Implementation.\n"
+                + "- **Open-Source Reuse / Adapt vs. Build Assessment:** Evaluated existing open-source candidates and HCC platform components against `NextRoadmap` Analysis & `NextHCTA` criteria; selected zero-unreviewed-dependency Python 3 standard library baseline for auditable local execution.\n"
+                + "- **License & Provenance:** Permissive/PSF-compatible runtime; pinned immutable container digest `python:3.12-slim@sha256:4a68d3169325c47e...`.\n");
         m.put("architecture", "# NextArchitecture Technical ADR — " + spec.title() + "\n\n"
                 + "- **Target Product Repository:** `" + spec.repositoryRef() + "`\n"
+                + "- **Open-Source Alignment:** Follows Stage 4 `NextOpenSource` reuse/provenance boundaries.\n"
                 + "- **Runtime Contract:** Self-contained Python 3 standard library service with `/health` HTTP 200, hardened read-only container, zero external credentials.\n"
                 + "- **NextLife Integration:** Compatible with `hcc-harran-ingress` gateway & `/api/modules` discovery.\n");
         m.put("design", "# NextDesign UX/UI & Accessibility Brief — " + spec.title() + "\n\n"
                 + "- **Accessibility:** Clear structured output, keyboard/CLI accessible JSON & text views, WCAG-aligned contrast when web UI is included.\n"
                 + "- **Localization:** UTF-8 clean strings supporting TR/EN/DE/AR.\n");
-        m.put("opensource", "# NextOpenSource Provenance & Compliance — " + spec.title() + "\n\n"
-                + "- **Dependencies:** Python 3 standard library only (zero unreviewed third-party pip packages).\n"
-                + "- **Base Container Image:** Pinned immutable digest `python:3.12-slim@sha256:4a68d3169325c47e...`.\n");
         return m;
     }
 

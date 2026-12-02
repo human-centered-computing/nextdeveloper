@@ -9,6 +9,19 @@ import github_bridge  # noqa: E402
 class GitHubBridgeValidationTests(unittest.TestCase):
     def test_canonical_12_roles_map_to_hcc_org_repos(self):
         self.assertEqual(len(github_bridge.CANONICAL_ROLE_WORKSPACES), 12)
+        roles = [entry["role"] for entry in github_bridge.CANONICAL_ROLE_WORKSPACES]
+        self.assertEqual(
+            roles[:7],
+            [
+                "ORCHESTRATOR",
+                "ANALYST",
+                "HUMAN_CENTERED_TRANSFORMATION_ARCHITECT",
+                "OPEN_SOURCE_SPECIALIST",
+                "ARCHITECT",
+                "UX_UI_DESIGNER",
+                "DEVELOPER",
+            ],
+        )
         for entry in github_bridge.CANONICAL_ROLE_WORKSPACES:
             safe = github_bridge.validate_repo_ref(entry["repositoryRef"])
             self.assertTrue(safe.startswith("human-centered-computing/"))
