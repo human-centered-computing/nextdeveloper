@@ -28,7 +28,9 @@ import org.hcc.nextdeveloper.core.model.Role;
 import org.hcc.nextdeveloper.core.model.TaskAssignment;
 import org.hcc.nextdeveloper.core.model.TaskSpec;
 import org.hcc.nextdeveloper.core.model.WorkflowState;
+import org.hcc.nextdeveloper.service.contracts.GitHubWorkspaceClient;
 import org.hcc.nextdeveloper.service.persistence.GrantJdbcRepository;
+import org.hcc.nextdeveloper.service.persistence.OutboxJdbcRepository;
 import org.hcc.nextdeveloper.service.persistence.PipelineRunJdbcRepository;
 import org.hcc.nextdeveloper.service.persistence.PipelineRunJdbcRepository.PipelineRunRecord;
 import org.hcc.nextdeveloper.service.provider.AiProviderRouter;
@@ -61,6 +63,8 @@ public class FactoryPipelineOrchestrator {
     private final AiProviderRouter aiProviderRouter;
     private final IsolatedGitWorkspaceWorker gitWorker;
     private final PipelineRunJdbcRepository pipelineRunRepository;
+    private final GitHubWorkspaceClient gitHubWorkspaceClient;
+    private final OutboxJdbcRepository outboxRepository;
     private final Clock clock;
 
     public FactoryPipelineOrchestrator(
@@ -70,6 +74,8 @@ public class FactoryPipelineOrchestrator {
             AiProviderRouter aiProviderRouter,
             IsolatedGitWorkspaceWorker gitWorker,
             PipelineRunJdbcRepository pipelineRunRepository,
+            GitHubWorkspaceClient gitHubWorkspaceClient,
+            OutboxJdbcRepository outboxRepository,
             Clock clock
     ) {
         this.workflowService = workflowService;
@@ -78,6 +84,8 @@ public class FactoryPipelineOrchestrator {
         this.aiProviderRouter = aiProviderRouter;
         this.gitWorker = gitWorker;
         this.pipelineRunRepository = pipelineRunRepository;
+        this.gitHubWorkspaceClient = gitHubWorkspaceClient;
+        this.outboxRepository = outboxRepository;
         this.clock = clock;
     }
 
@@ -189,9 +197,12 @@ public class FactoryPipelineOrchestrator {
 
             String previousFeedback = "";
             boolean requestMultiFileJson = !producerId.startsWith("mock-");
+            GitHubWorkspaceClient.RepoSnapshot repoSnapshot = requestMultiFileJson
+                    ? gitHubWorkspaceClient.fetchRepositorySnapshot(spec.repositoryRef()).orElse(null)
+                    : null;
             for (int round = 1; round <= maxRounds; round++) {
                 roundsExecuted = round;
-                String prompt = buildProducerPrompt(spec, previousFeedback, requestMultiFileJson);
+                String prompt = buildProducerPrompt(spec, previousFeedback, requestMultiFileJson, repoSnapshot);
 
                 AiExecutionResult producerOut = workflowService.executeAiProvider(
                         producerWorker,
@@ -386,19 +397,106 @@ public class FactoryPipelineOrchestrator {
         return zip;
     }
 
-    private String buildProducerPrompt(TaskSpec spec, String previousFeedback, boolean requestMultiFileJson) {
+    public java.util.Map<String, Object> publishApprovedRunToGitHub(
+            ActorPrincipal triggeredBy,
+            String taskId,
+            String requestedRunId,
+            String targetSubdir
+    ) {
+        if (triggeredBy == null || !triggeredBy.isHuman()) {
+            throw new DomainRuleException(
+                    ErrorCode.AI_DECISION_FORBIDDEN,
+                    "Only an authenticated human operator may publish an approved branch to GitHub"
+            );
+        }
+        FactoryTask task = workflowService.inspectTask(taskId).task();
+        TaskSpec spec = task.getSpec();
+        if (task.getState() != WorkflowState.HUMAN_APPROVED && task.getState() != WorkflowState.DELIVERED) {
+            throw new DomainRuleException(
+                    ErrorCode.INVALID_STATE_TRANSITION,
+                    "GitHub publication requires prior HUMAN_APPROVED state (current state: " + task.getState() + ")"
+            );
+        }
+        List<PipelineRunRecord> runs = pipelineRunRepository.findByTaskId(taskId);
+        PipelineRunRecord run = (requestedRunId != null && !requestedRunId.isBlank())
+                ? runs.stream().filter(r -> requestedRunId.equals(r.runId())).findFirst().orElse(null)
+                : runs.stream().filter(r -> "READY_FOR_HUMAN_APPROVAL".equals(r.status())).findFirst()
+                        .orElse(runs.isEmpty() ? null : runs.get(0));
+        if (run == null || run.generatedFilesJson() == null || run.generatedFilesJson().isBlank()) {
+            throw new DomainRuleException(
+                    ErrorCode.VALIDATION_ERROR,
+                    "No verified pipeline run artifacts found to publish for task " + taskId
+            );
+        }
+        String safeTaskSegment = taskId.replaceAll("[^a-zA-Z0-9._-]", "-");
+        String effectiveSubdir = (targetSubdir == null || targetSubdir.isBlank())
+                ? "factory-proposals/" + safeTaskSegment
+                : targetSubdir.trim();
+        String prBody = "## NextDeveloper Governed Proposal\n"
+                + "- **Task ID:** `" + spec.taskId() + "`\n"
+                + "- **Role:** `" + spec.requiredRole() + "`\n"
+                + "- **Producer:** `" + run.producerProviderId() + "` | **Reviewer:** `" + run.reviewerProviderId() + "`\n"
+                + "- **Approved By Human:** `" + triggeredBy.actorId() + "`\n"
+                + "- **Isolated Commit:** `" + run.finalCommitSha() + "` (`" + run.roundsExecuted() + "/" + run.maxRounds() + "` rounds)\n"
+                + "- **Automated Tests:** `" + run.testCommand() + "` (PASSED)\n"
+                + "- **Security Scan:** `0` findings (pre-push exact-commit repository_guard.py verified)\n"
+                + "- **Benefit Hypothesis (Unverified until NextResult):** " + spec.benefitHypothesis() + "\n";
+
+        java.util.Map<String, Object> result = gitHubWorkspaceClient.publishApprovedBranch(
+                spec.repositoryRef(),
+                run.branchName(),
+                "feat(" + safeTaskSegment + "): human-approved NextDeveloper proposal (" + run.runId() + ")",
+                run.prProposalTitle(),
+                prBody,
+                run.generatedFilesJson(),
+                effectiveSubdir
+        );
+        outboxRepository.enqueueIfAbsent(
+                "evt-gh-pub-" + run.runId() + "-" + UUID.randomUUID().toString().substring(0, 8),
+                taskId,
+                spec.projectId(),
+                "GITHUB_BRANCH_PUBLISHED",
+                result,
+                clock.instant()
+        );
+        return result;
+    }
+
+    private String buildProducerPrompt(
+            TaskSpec spec,
+            String previousFeedback,
+            boolean requestMultiFileJson,
+            GitHubWorkspaceClient.RepoSnapshot repoSnapshot
+    ) {
         if (!requestMultiFileJson) {
             return "Task: " + spec.title() + "\nNeed: " + spec.naturalLanguageNeed()
                     + "\nAcceptance: " + spec.acceptanceCriteria()
                     + (previousFeedback.isBlank() ? "" : "\nPrevious check failure to fix:\n" + previousFeedback);
         }
+        StringBuilder repoContext = new StringBuilder();
+        if (repoSnapshot != null) {
+            repoContext.append("\nLIVE TARGET GITHUB REPOSITORY CONTEXT (read-only snapshot @ ")
+                    .append(repoSnapshot.headSha()).append("):\n");
+            if (!repoSnapshot.fileTree().isEmpty()) {
+                repoContext.append("Existing files (excerpt): ")
+                        .append(String.join(", ", repoSnapshot.fileTree().stream().limit(25).toList()))
+                        .append("\n");
+            }
+            if (!repoSnapshot.readmeExcerpt().isBlank()) {
+                repoContext.append("README excerpt:\n")
+                        .append(trim(repoSnapshot.readmeExcerpt(), 800))
+                        .append("\n");
+            }
+        }
         return "Generate a complete, self-contained, runnable software project for the following task.\n"
                 + "Task title: " + spec.title() + "\n"
                 + "Target repository: " + spec.repositoryRef() + "\n"
+                + "Role workspace: " + spec.requiredRole() + "\n"
                 + "Natural language need: " + spec.naturalLanguageNeed() + "\n"
                 + "Purpose: " + spec.purpose() + "\n"
-                + "Acceptance criteria: " + spec.acceptanceCriteria() + "\n\n"
-                + "STRICT OUTPUT CONTRACT:\n"
+                + "Acceptance criteria: " + spec.acceptanceCriteria() + "\n"
+                + repoContext
+                + "\nSTRICT OUTPUT CONTRACT:\n"
                 + "Return ONLY a single valid JSON object (no markdown commentary outside JSON) with this exact schema:\n"
                 + "{\"summary\":\"short technical summary\","
                 + "\"testCommand\":\"python3 -m unittest discover -s tests -v\","

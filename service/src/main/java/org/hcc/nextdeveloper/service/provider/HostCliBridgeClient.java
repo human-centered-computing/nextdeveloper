@@ -82,6 +82,12 @@ public class HostCliBridgeClient {
             } else {
                 result.put("providers", Map.of());
             }
+            JsonNode githubNode = root.path("github");
+            if (githubNode.isObject()) {
+                @SuppressWarnings("unchecked")
+                Map<String, Object> github = objectMapper.convertValue(githubNode, Map.class);
+                result.put("github", github);
+            }
             return result;
         } catch (Exception ex) {
             result.put("status", "UNREACHABLE");

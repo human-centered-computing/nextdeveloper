@@ -22,6 +22,7 @@ const state = {
   selectedTaskId: null,
   selectedDetail: null,
   integrationStatus: null,
+  modules: [],
   providers: [],
   roles: [],
   outbox: []
@@ -60,6 +61,10 @@ async function loadTranslations(lang) {
   document.querySelectorAll('.lang-btn').forEach((btn) => {
     btn.classList.toggle('active', btn.dataset.lang === safeLang);
   });
+  const toggleBtn = document.getElementById('sidebar-toggle');
+  if (toggleBtn) toggleBtn.setAttribute('aria-label', t('menuToggle'));
+  const portalLink = document.getElementById('portal-home-link');
+  if (portalLink) portalLink.setAttribute('aria-label', t('portalHome'));
 }
 
 function hideToast() {
@@ -277,27 +282,51 @@ async function apiFetch(path, options = {}, retriedAfterRefresh = false) {
   return json;
 }
 
+function initialsOf(name) {
+  return String(name || 'NL')
+    .split(/[._\-\s@]+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part.charAt(0).toUpperCase())
+    .join('') || 'NL';
+}
+
 function renderAuthControls() {
   const box = document.getElementById('auth-controls');
   box.innerHTML = '';
   if (state.oidcMode) {
     if (state.accessToken) {
       const payload = parseJwtPayload(state.accessToken);
-      const span = document.createElement('span');
-      span.textContent = payload?.preferred_username || payload?.sub || 'NextID User';
+      const displayName = payload?.name || payload?.preferred_username || payload?.sub || 'NextID User';
+      const chip = document.createElement('div');
+      chip.className = 'profile-chip';
+      const avatar = document.createElement('span');
+      avatar.className = 'avatar';
+      avatar.setAttribute('aria-hidden', 'true');
+      avatar.textContent = initialsOf(displayName);
+      const nameEl = document.createElement('span');
+      nameEl.className = 'profile-name';
+      nameEl.textContent = displayName;
+      nameEl.title = displayName;
       const btn = document.createElement('button');
-      btn.type = 'button'; btn.className = 'btn'; btn.textContent = t('signOut');
+      btn.type = 'button';
+      btn.className = 'profile-logout';
+      btn.textContent = t('signOut');
       btn.onclick = signOutOidc;
-      box.append(span, btn);
+      chip.append(avatar, nameEl, btn);
+      box.append(chip);
     } else {
       const btn = document.createElement('button');
-      btn.type = 'button'; btn.className = 'btn btn-primary'; btn.textContent = t('signIn');
+      btn.type = 'button';
+      btn.className = 'btn btn-primary';
+      btn.textContent = t('signIn');
       btn.onclick = startOidcLogin;
       box.append(btn);
     }
     return;
   }
   const label = document.createElement('span');
+  label.className = 'actor-label';
   label.textContent = `${t('actorLabel')}:`;
   const select = document.createElement('select');
   select.setAttribute('aria-label', t('actorLabel'));
@@ -329,20 +358,151 @@ function switchTab(tab) {
   if (tab === 'outbox') loadOutbox();
 }
 
-async function loadNextLifeModules() {
+function translateSectionTitle(section) {
+  const keyMap = {
+    'Kontrol Merkezi': 'sectionControlCenter',
+    'Kimlik ve Yetki': 'sectionIdentity',
+    'Süreçler': 'sectionProcesses',
+    'Veri ve Katılım': 'sectionData',
+    'Operasyon': 'sectionOperations',
+    'Analiz ve Sistem': 'sectionSystem'
+  };
+  const key = keyMap[section];
+  return key ? t(key) : section;
+}
+
+function renderSidebarModules() {
   const nav = document.getElementById('nextlife-modules');
+  if (!nav) return;
   nav.innerHTML = '';
+
+  const homeUrl = state.config?.portalHomeUrl || '/home';
+  const sections = [
+    {
+      title: 'Kontrol Merkezi',
+      items: [{ id: 'home', label: t('navDashboard'), url: homeUrl, icon: '⌂', description: t('portalHome') }]
+    }
+  ];
+
+  const modules = state.modules.length
+    ? state.modules
+    : [{
+      id: 'nextdeveloper',
+      label: 'NextDeveloper',
+      url: `${BASE_PATH || '/'}`,
+      section: 'Analiz ve Sistem',
+      icon: 'DV',
+      description: t('subtitle')
+    }];
+
+  const sectionOrder = [];
+  const grouped = new Map();
+  modules.forEach((m) => {
+    const sec = m.section || 'Analiz ve Sistem';
+    if (!grouped.has(sec)) {
+      grouped.set(sec, []);
+      sectionOrder.push(sec);
+    }
+    grouped.get(sec).push(m);
+  });
+
+  sectionOrder.forEach((title) => {
+    sections.push({ title, items: grouped.get(title) });
+  });
+
+  sections.forEach((sec) => {
+    const sectionEl = document.createElement('section');
+    sectionEl.className = 'nav-section';
+    const heading = document.createElement('h2');
+    heading.textContent = translateSectionTitle(sec.title);
+    sectionEl.append(heading);
+
+    sec.items.forEach((item) => {
+      const a = document.createElement('a');
+      if (item.id === 'nextdeveloper') {
+        a.className = 'active';
+        a.setAttribute('aria-current', 'page');
+      }
+      a.href = item.url || '#';
+      a.title = item.description || item.label;
+
+      const iconEl = document.createElement('span');
+      iconEl.className = 'nav-icon';
+      iconEl.setAttribute('aria-hidden', 'true');
+      iconEl.textContent = item.icon || String(item.label || 'NL').slice(0, 2).toUpperCase();
+
+      const labelEl = document.createElement('span');
+      labelEl.className = 'nav-label';
+      labelEl.textContent = item.label;
+
+      a.append(iconEl, labelEl);
+      sectionEl.append(a);
+    });
+
+    nav.append(sectionEl);
+  });
+}
+
+async function loadNextLifeModules() {
   try {
     const res = await fetch('/api/modules', { cache: 'no-store' });
-    if (!res.ok) return;
-    const data = await res.json();
-    (data.modules || []).forEach((m) => {
-      const a = document.createElement('a');
-      a.className = `module-chip ${m.id === 'nextdeveloper' ? 'active' : ''}`;
-      a.href = m.url; a.textContent = m.label; a.title = m.description || m.label;
-      nav.append(a);
-    });
+    if (res.ok) {
+      const data = await res.json();
+      state.modules = Array.isArray(data.modules) ? data.modules : [];
+    }
   } catch { /* standalone without gateway */ }
+  renderSidebarModules();
+}
+
+function setupSidebarShell() {
+  const sidebar = document.getElementById('nl-sidebar');
+  const toggleBtn = document.getElementById('sidebar-toggle');
+  const backdrop = document.getElementById('sidebar-backdrop');
+  if (!sidebar || !toggleBtn) return;
+
+  const isMobile = () => window.matchMedia('(max-width: 820px)').matches;
+
+  const closeMobile = () => {
+    sidebar.classList.remove('open');
+    if (backdrop) backdrop.classList.add('hidden');
+    if (isMobile()) toggleBtn.setAttribute('aria-pressed', 'false');
+  };
+
+  if (localStorage.getItem('nd_sidebar_collapsed') === '1' && !isMobile()) {
+    sidebar.classList.add('collapsed');
+    toggleBtn.setAttribute('aria-pressed', 'true');
+  }
+
+  toggleBtn.onclick = () => {
+    if (isMobile()) {
+      const opened = sidebar.classList.toggle('open');
+      if (backdrop) backdrop.classList.toggle('hidden', !opened);
+      toggleBtn.setAttribute('aria-pressed', String(opened));
+    } else {
+      const collapsed = sidebar.classList.toggle('collapsed');
+      localStorage.setItem('nd_sidebar_collapsed', collapsed ? '1' : '0');
+      toggleBtn.setAttribute('aria-pressed', String(collapsed));
+    }
+  };
+
+  if (backdrop) backdrop.onclick = closeMobile;
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && sidebar.classList.contains('open')) closeMobile();
+  });
+  window.addEventListener('resize', () => {
+    if (!isMobile()) closeMobile();
+  });
+
+  const brandLogo = document.getElementById('brand-logo');
+  const brandFallback = document.getElementById('brand-fallback');
+  if (brandLogo && brandFallback) {
+    const showFallback = () => {
+      brandLogo.classList.add('hidden');
+      brandFallback.classList.remove('hidden');
+    };
+    brandLogo.addEventListener('error', showFallback);
+    if (brandLogo.complete && brandLogo.naturalWidth === 0) showFallback();
+  }
 }
 
 function renderSignInCard(targetId) {
@@ -375,9 +535,21 @@ function renderContractsGrid() {
     <div class="info-card"><strong>${escapeHtml(t('nextContributionStatusLabel'))}</strong><br/><code>${escapeHtml(s.nextContribution?.status)}</code><br/><span class="muted">${escapeHtml(s.nextContribution?.disclosure)}</span></div>
     <div class="info-card"><strong>${escapeHtml(t('nextAiStatusLabel'))}</strong><br/><code>${escapeHtml(s.nextAiGateway?.mode || 'UNCONFIGURED_FAIL_CLOSED')}</code></div>
     <div class="info-card"><strong>Host CLI Bridge (Codex / Gemini)</strong><br/><code>${escapeHtml(s.cliBridge?.status || 'UNCONFIGURED')}</code><br/><span class="muted">codex-cli: ${escapeHtml(s.cliBridge?.providers?.['codex-cli']?.authenticated ? 'authenticated' : (s.cliBridge?.providers?.['codex-cli']?.note || 'unconfigured'))} · gemini-cli: ${escapeHtml(s.cliBridge?.providers?.['gemini-cli']?.authenticated ? 'authenticated' : (s.cliBridge?.providers?.['gemini-cli']?.note || 'unconfigured'))}</span></div>
+    <div class="info-card"><strong>GitHub 12-Workspace Bridge (SSH / gh)</strong><br/><code>${escapeHtml(s.githubWorkspaces?.status || 'UNCONFIGURED')}</code><br/><span class="muted">org: ${escapeHtml((s.githubWorkspaces?.allowedOwners || ['human-centered-computing']).join(', '))} · roles: ${s.githubWorkspaces?.reachableCanonicalRoles ?? '—'}/${s.githubWorkspaces?.totalCanonicalRoles ?? 12} · gh PR: ${s.githubWorkspaces?.ghCliAuthenticated ? 'ready' : 'compare-url'}</span></div>
     <div class="info-card"><strong>Isolated Test Runner (Credential-Free)</strong><br/><code>${escapeHtml(s.isolatedTestRunner?.status || 'UNCONFIGURED')}</code><br/><span class="muted">credentialFree=${s.isolatedTestRunner?.credentialFree !== false} · network-internal</span></div>
     <div class="info-card"><strong>NextRoadmap</strong><br/><code>${escapeHtml(s.nextRoadmap?.status)}</code></div>
   `;
+}
+
+function isActiveMode(value) {
+  const upper = String(value || '').toUpperCase();
+  return Boolean(upper)
+    && !upper.includes('MOCK')
+    && !upper.includes('UNAVAILABLE')
+    && !upper.includes('DEFERRED')
+    && !upper.includes('UNCONFIGURED')
+    && !upper.includes('DISABLED')
+    && !upper.includes('FAIL');
 }
 
 async function loadIntegrationStatus() {
@@ -386,51 +558,123 @@ async function loadIntegrationStatus() {
     const res = await fetch(apiUrl('/api/v1/integrations/status'), { cache: 'no-store' });
     state.integrationStatus = await res.json();
     const s = state.integrationStatus;
+    const idMode = s.nextIdOidc?.mode || 'UNKNOWN';
+    const logMode = s.nextLogAudit?.mode || 'UNKNOWN';
     const nhStatus = s.nextHumanOversight?.status || 'UNAVAILABLE_DEFERRED';
     const ncStatus = s.nextContribution?.status || 'LOCAL_MOCK_ADAPTER';
+    const adapters = s.aiProviders?.registeredMockAdapters || [];
+
     const disclosure = document.getElementById('disclosure-text');
     if (disclosure) {
       disclosure.textContent = `${t('disclosureBanner')} ${t('nextHumanStatusLabel')}: ${nhStatus} · ${t('nextContributionStatusLabel')}: ${ncStatus}.`;
     }
+
+    const idOnline = isActiveMode(idMode);
+    const logOnline = isActiveMode(logMode);
+    const nhOnline = isActiveMode(nhStatus);
+    const ncOnline = isActiveMode(ncStatus);
+
     strip.innerHTML = `
-      <span class="status-pill"><strong>${escapeHtml(t('nextIdStatusLabel'))}:</strong> ${escapeHtml(s.nextIdOidc?.mode)}</span>
-      <span class="status-pill"><strong>${escapeHtml(t('nextLogStatusLabel'))}:</strong> ${escapeHtml(s.nextLogAudit?.mode)}</span>
-      <span class="status-pill"><strong>${escapeHtml(t('nextHumanStatusLabel'))}:</strong> ${escapeHtml(nhStatus)}</span>
-      <span class="status-pill"><strong>${escapeHtml(t('nextContributionStatusLabel'))}:</strong> ${escapeHtml(ncStatus)}</span>
-      <span class="status-pill"><strong>${escapeHtml(t('adaptersLabel'))}:</strong> ${escapeHtml((s.aiProviders?.registeredMockAdapters || []).join(', '))}</span>
+      <article class="metric-card ${idOnline ? 'online' : 'info'}">
+        <small>${idOnline ? '<i></i>' : ''}${escapeHtml(t('nextIdStatusLabel'))}</small>
+        <strong>${escapeHtml(idMode)}</strong>
+      </article>
+      <article class="metric-card ${logOnline ? 'online' : 'info'}">
+        <small>${logOnline ? '<i></i>' : ''}${escapeHtml(t('nextLogStatusLabel'))}</small>
+        <strong>${escapeHtml(logMode)}</strong>
+      </article>
+      <article class="metric-card ${nhOnline ? 'online' : 'warning'}">
+        <small>${nhOnline ? '<i></i>' : ''}${escapeHtml(t('nextHumanStatusLabel'))}</small>
+        <strong>${escapeHtml(nhStatus)}</strong>
+      </article>
+      <article class="metric-card ${ncOnline ? 'online' : 'warning'}">
+        <small>${ncOnline ? '<i></i>' : ''}${escapeHtml(t('nextContributionStatusLabel'))}</small>
+        <strong>${escapeHtml(ncStatus)}</strong>
+      </article>
+      <article class="metric-card info">
+        <small>${escapeHtml(t('adaptersLabel'))}</small>
+        <strong>${escapeHtml(adapters.join(', ') || '—')}</strong>
+      </article>
     `;
   } catch (err) {
-    strip.textContent = `Status error: ${err.message}`;
+    strip.innerHTML = `<article class="metric-card danger"><small>Status</small><strong>${escapeHtml(err.message)}</strong></article>`;
   }
 }
 
-async function loadRoles() {
+const ROLE_DEFAULT_REPO = {
+  ORCHESTRATOR: 'human-centered-computing/nextdeveloper',
+  ANALYST: 'human-centered-computing/nextroadmap',
+  HUMAN_CENTERED_TRANSFORMATION_ARCHITECT: 'human-centered-computing/nexthumancenteredtransformationarchitect',
+  ARCHITECT: 'human-centered-computing/nextarchitecture',
+  UX_UI_DESIGNER: 'human-centered-computing/nextdesign',
+  DEVELOPER: 'human-centered-computing/nextcode',
+  OPEN_SOURCE_SPECIALIST: 'human-centered-computing/nextopensource',
+  TEST_SPECIALIST: 'human-centered-computing/nextsecurity',
+  SECURITY_SPECIALIST: 'human-centered-computing/nextsecurity',
+  AUDITOR: 'human-centered-computing/nextaudit',
+  DEVOPS: 'human-centered-computing/nextdevops',
+  HUMAN_APPROVER: 'human-centered-computing/nextapproval',
+};
+
+async function loadRoles(forceRefresh = false) {
+  const wrap = document.getElementById('roles-table-wrap');
   try {
-    const res = await fetch(apiUrl('/api/v1/roles'), { cache: 'no-store' });
-    const text = await res.text();
-    if (!res.ok) {
-      if (res.status === 401 && state.oidcMode && !state.accessToken) {
-        renderSignInCard('roles-table-wrap');
-        return;
-      }
-      throw new Error(`[HTTP_${res.status}] ${text || res.status}`);
+    let rows = [];
+    let ghMeta = null;
+    if (!state.oidcMode || state.accessToken) {
+      try {
+        ghMeta = await apiFetch(`/api/v1/github/workspaces${forceRefresh ? '?refresh=1' : ''}`);
+        if (Array.isArray(ghMeta?.roleWorkspaces) && ghMeta.roleWorkspaces.length) {
+          rows = ghMeta.roleWorkspaces;
+        }
+      } catch { /* fallback to public /api/v1/roles */ }
     }
-    state.roles = text ? JSON.parse(text) : [];
-    document.getElementById('roles-table-wrap').innerHTML = `
+    if (!rows.length) {
+      const res = await fetch(apiUrl('/api/v1/roles'), { cache: 'no-store' });
+      const text = await res.text();
+      if (!res.ok) throw new Error(`[HTTP_${res.status}] ${text || res.status}`);
+      rows = text ? JSON.parse(text) : [];
+    }
+    state.roles = rows;
+    state.githubWorkspaces = ghMeta;
+    const summaryBar = ghMeta
+      ? `<div class="card-header" style="margin-bottom:10px">
+           <span class="muted">GitHub Org: <code>${escapeHtml((ghMeta.allowedOwners || []).join(', '))}</code> · Connected: <strong>${ghMeta.reachableCanonicalRoles}/${ghMeta.totalCanonicalRoles}</strong> · Transport: <code>${escapeHtml(ghMeta.transport)}</code> · Draft PR CLI: <code>${ghMeta.ghCliAuthenticated ? 'gh authenticated' : 'SSH + Compare URL'}</code></span>
+           <button type="button" class="btn btn-ghost" id="refresh-gh-workspaces">🔄 GitHub HEAD Yenile</button>
+         </div>`
+      : '';
+    wrap.innerHTML = `
+      ${summaryBar}
       <table class="data-table">
-        <thead><tr><th>Role</th><th>Canonical Workspace</th><th>Actor Mode</th><th>Responsibility</th></tr></thead>
+        <thead><tr><th>Role</th><th>Canonical Workspace</th><th>GitHub Repository</th><th>Live HEAD</th><th>Actor Mode</th><th>Action</th></tr></thead>
         <tbody>
-          ${state.roles.map((r) => `
+          ${rows.map((r) => `
             <tr>
-              <td><code>${escapeHtml(r.role)}</code></td>
+              <td><code>${escapeHtml(r.role)}</code><div class="muted" style="font-size:12px">${escapeHtml(r.responsibility)}</div></td>
               <td><strong>${escapeHtml(r.workspace)}</strong></td>
+              <td>${r.githubUrl ? `<a href="${escapeHtml(r.githubUrl)}" target="_blank" rel="noopener noreferrer"><code>${escapeHtml(r.repositoryRef)}</code></a>` : `<code>${escapeHtml(r.repositoryRef || '—')}</code>`}</td>
+              <td>${r.reachable
+                ? `<span class="badge badge-ok">CONNECTED</span><br/><code>${escapeHtml((r.headSha || '').slice(0, 10))}</code> <span class="muted">(${escapeHtml(r.defaultBranch || 'main')})</span>`
+                : `<span class="badge badge-warn">${ghMeta ? 'OFFLINE' : 'SIGN IN'}</span>`}</td>
               <td><span class="badge ${r.humanOnly ? 'badge-warn' : 'badge-ok'}">${r.humanOnly ? 'HUMAN ONLY' : 'Human / AI / Hybrid'}</span></td>
-              <td>${escapeHtml(r.responsibility)}</td>
+              <td><button type="button" class="btn btn-ghost use-role-repo-btn" data-role="${escapeHtml(r.role)}" data-repo="${escapeHtml(r.repositoryRef || '')}">Görev Hedefi Yap</button></td>
             </tr>
           `).join('')}
         </tbody>
       </table>
     `;
+    const refreshBtn = document.getElementById('refresh-gh-workspaces');
+    if (refreshBtn) refreshBtn.onclick = () => loadRoles(true);
+    wrap.querySelectorAll('.use-role-repo-btn').forEach((btn) => {
+      btn.onclick = () => {
+        const roleSel = document.getElementById('propose-role');
+        const repoInput = document.getElementById('propose-repo');
+        if (roleSel && btn.dataset.role) roleSel.value = btn.dataset.role;
+        if (repoInput && btn.dataset.repo) repoInput.value = btn.dataset.repo;
+        switchTab('factory');
+        showToast(`Hedef çalışma alanı seçildi: ${btn.dataset.role} → ${btn.dataset.repo}`);
+      };
+    });
   } catch (err) { showToast(err.message, true); }
 }
 
@@ -625,10 +869,12 @@ function renderTaskDetail() {
     <h3>${t('sectionHumanGate')}</h3>
     <div class="actions-grid">
       <button type="button" class="btn btn-success" id="act-approve">${t('btnApprove')}</button>
+      <button type="button" class="btn btn-primary" id="act-publish-gh"${(task.state === 'HUMAN_APPROVED' || task.state === 'DELIVERED') && latestRun?.generatedFilesJson ? '' : ' disabled title="Requires HUMAN_APPROVED state with verified artifacts"'}>🐙 GitHub Dal &amp; PR Gönder (nd/...)</button>
       <button type="button" class="btn btn-primary" id="act-deliver">${t('btnDeliver')}</button>
       <button type="button" class="btn btn-warn" id="act-block">${t('btnStopBlock')}</button>
       <button type="button" class="btn btn-danger" id="act-cancel">${t('btnCancel')}</button>
     </div>
+    <div id="github-publish-result"></div>
 
     ${latestRun ? `
       <h3>${t('sectionPrProposal')}</h3>
@@ -638,7 +884,7 @@ function renderTaskDetail() {
         <div class="meta-box"><strong>Independent Technical Review:</strong><br/>${escapeHtml(latestRun.independentReviewNotes)}</div>
         <div class="meta-box"><strong>Security Snapshot Scan:</strong><br/><code>${escapeHtml(latestRun.securityScanJson)}</code></div>
       </div>
-      ${producedFilePaths.length ? `<div class="status-strip" style="margin:8px 0">${producedFilePaths.map((p) => `<span class="status-pill"><code>${escapeHtml(p)}</code></span>`).join('')}</div>` : ''}
+      ${producedFilePaths.length ? `<div class="file-chips">${producedFilePaths.map((p) => `<span class="status-pill"><code>${escapeHtml(p)}</code></span>`).join('')}</div>` : ''}
       <div class="diff-view">${renderUnifiedDiff(latestRun.unifiedDiff)}</div>
       <div class="console-view" style="margin-top:8px">$ ${escapeHtml(latestRun.testCommand)}\n${escapeHtml(latestRun.testOutput)}</div>
       <p class="muted" style="margin-top:6px">${escapeHtml(latestRun.limitations)}</p>
@@ -723,6 +969,39 @@ function renderTaskDetail() {
     }),
     `Human approval recorded for ${rev}.`
   );
+  const ghPubBtn = document.getElementById('act-publish-gh');
+  if (ghPubBtn) {
+    ghPubBtn.onclick = async () => {
+      const origText = ghPubBtn.textContent;
+      try {
+        ghPubBtn.disabled = true;
+        ghPubBtn.textContent = '⏳ GitHub dalı doğrulanıp gönderiliyor...';
+        const published = await apiFetch(`/api/v1/tasks/${encodeURIComponent(id)}/publish-github`, {
+          method: 'POST',
+          body: JSON.stringify({ runId: latestRun?.runId || '' })
+        });
+        const box = document.getElementById('github-publish-result');
+        if (box) {
+          box.innerHTML = `
+            <div class="info-card" style="margin:10px 0">
+              <strong>🐙 GitHub'a Gönderildi (<code>${escapeHtml(published.repositoryRef)}</code>)</strong><br/>
+              Dal: <a href="${escapeHtml(published.branchUrl)}" target="_blank" rel="noopener noreferrer"><code>${escapeHtml(published.branchName)}</code></a> · Commit: <code>${escapeHtml((published.pushedCommitSha || '').slice(0, 12))}</code><br/>
+              ${published.pullRequestUrl
+                ? `Draft PR: <a href="${escapeHtml(published.pullRequestUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(published.pullRequestUrl)}</a>`
+                : `PR Aç (Compare): <a href="${escapeHtml(published.comparePrUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(published.comparePrUrl)}</a>`}<br/>
+              <span class="muted">${escapeHtml(published.note || '')}</span>
+            </div>
+          `;
+        }
+        showToast(`GitHub dalı yayınlandı: ${published.repositoryRef}@${published.branchName}`);
+      } catch (err) {
+        showToast(err.message, true);
+      } finally {
+        ghPubBtn.disabled = false;
+        ghPubBtn.textContent = origText;
+      }
+    };
+  }
   document.getElementById('act-deliver').onclick = () => runAction(() =>
     apiFetch(`/api/v1/tasks/${id}/deliver`, {
       method: 'POST',
@@ -750,15 +1029,24 @@ function escapeHtml(str) {
   return String(str ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 }
 
+async function refreshActiveView() {
+  await loadIntegrationStatus();
+  if (state.activeTab === 'factory') await loadTasks();
+  if (state.activeTab === 'roles') await loadRoles();
+  if (state.activeTab === 'providers') await loadProvidersAndContracts();
+  if (state.activeTab === 'outbox') await loadOutbox();
+}
+
 async function init() {
+  setupSidebarShell();
+
   const cfgRes = await fetch(`${BASE_PATH}/assets/runtime-config.json`, { cache: 'no-store' });
   state.config = await cfgRes.json();
   state.oidcMode = Boolean(state.config?.auth?.url && state.config?.auth?.realm && state.config?.auth?.clientId && state.config?.auth?.enabled !== false);
 
-  if (state.config?.portalHomeUrl) {
-    const portalLink = document.getElementById('portal-home-link');
+  const portalLink = document.getElementById('portal-home-link');
+  if (portalLink && state.config?.portalHomeUrl) {
     portalLink.href = state.config.portalHomeUrl;
-    portalLink.classList.remove('hidden');
   }
 
   document.querySelectorAll('[data-i18n-default]').forEach((el) => {
@@ -770,6 +1058,7 @@ async function init() {
   document.querySelectorAll('.lang-btn').forEach((btn) => {
     btn.onclick = async () => {
       await loadTranslations(btn.dataset.lang);
+      renderSidebarModules();
       renderAuthControls();
       await loadIntegrationStatus();
       renderTaskList();
@@ -803,8 +1092,20 @@ async function init() {
   await Promise.all([loadNextLifeModules(), loadIntegrationStatus()]);
   await loadTasks();
 
+  const heroRefresh = document.getElementById('hero-refresh');
+  if (heroRefresh) heroRefresh.onclick = () => refreshActiveView();
   document.getElementById('refresh-tasks').onclick = () => loadTasks();
   document.getElementById('refresh-outbox').onclick = () => loadOutbox();
+}
+
+const proposeRoleEl = document.getElementById('propose-role');
+if (proposeRoleEl) {
+  proposeRoleEl.onchange = () => {
+    const repoEl = document.getElementById('propose-repo');
+    if (repoEl && ROLE_DEFAULT_REPO[proposeRoleEl.value]) {
+      repoEl.value = ROLE_DEFAULT_REPO[proposeRoleEl.value];
+    }
+  };
 }
 
 const proposeFormEl = document.getElementById('propose-form');
@@ -830,7 +1131,7 @@ if (proposeFormEl) {
           budgetLimitUsd: 3.0,
           timeLimitMinutes: 45,
           accountableHumanId: state.oidcMode ? (parseJwtPayload(state.accessToken)?.preferred_username || 'human-maintainer-1') : 'human-maintainer-1',
-          requiredRole: 'DEVELOPER',
+          requiredRole: fd.get('requiredRole') || 'DEVELOPER',
           requiredChecks: ['AUTOMATED_TESTS', 'SECURITY_CHECK'],
           humanApprovalRequired: true
         })
