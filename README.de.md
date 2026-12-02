@@ -2,13 +2,30 @@
 
 > Übersetzungsstatus: KI-unterstützter Entwurf, menschliche Sprachprüfung ausstehend.
 
+
+## Release-Kandidat 0.1.0-rc.1
+
+Der bestehende Fabrikpilot bietet persistierte Mehrdatei-Projekte und authentifizierten ZIP-Export,
+strengere Pfad-/Testvalidierung, projektgebundene Start- und Leserechte, interne Konten ohne
+Anmeldung sowie deklarierte menschliche/KI-Beitragszahlen für die aktuelle Revision.
+Englisch ist die Standardsprache; Türkisch, Deutsch und Arabisch (RTL) bleiben wählbar.
+Inhalte und Entwicklungshistorie bleiben erhalten. [Release und Validierung](docs/RELEASE-0.1.0-rc.1.md) sind die kanonische englische Quelle.
+
+Die Git-Basis ist synthetisch, kein Checkout des Produkt-Repositories. Generierte Tests sind
+standardmäßig deaktiviert und benötigen eine separate kurzlebige Umgebung ohne Zugangsdaten.
+Beitragszahlen sind keine verifizierte Urheberschaft, Aufwandsprozente oder Wirkungsnachweise.
+Automatische Prüfungen und KI-Notizen ersetzen keine unabhängige menschliche Freigabe.
+Build: `mvn -B verify`; Python: `python3 -m unittest discover -s tests -v`.
+Lokaler Pilot: `docker compose up -d --build`, danach `./scripts/docker-smoke-test.sh`.
+Privater Vorschau-Kandidat, keine Produktionsbereitstellung.
+
 [English](README.md) · [Türkçe](README.tr.md) · [Deutsch](README.de.md) · [العربية](README.ar.md)
 
 **Menschenzentrierte Softwarefabrik – Zusammenarbeit von Mensch und KI, unabhängige Verifikation und Open-Source-Lieferung.**
 
 NextDeveloper ist ein eigenständiges HCC-Projekt zur Lieferkoordination; Produkt-Repositorys, Laufzeit, Maintainer, Releases und Lizenzen bleiben eigenständig.
 
-**Status:** Dokumentations- und Architekturgrundlage; keine laufende Fabrik, eingesetzten Agenten, erzwungenen CI-Freigaben oder Offline-Wiederherstellung.
+**Status:** Phase-A-Softwarefabrik-Pilot umgesetzt (`core/` abhängigkeitsfreier Java-21-ND-01-Domänenkern + 12 Abnahmetests; `service/` Spring-Boot-3.4.5- + PostgreSQL-17-Dienst mit NextID-OIDC-JWT-Unterstützung, optionaler NextLog-Weiterleitung, autonomer isolierter Git-Pipeline mit begrenzter Selbstkorrektur und Exact-Commit-Sicherheitsprüfung sowie deterministischen Mock- und konfigurierbaren lokalen/Cloud-KI-Adaptern; `ui/` 4-sprachige NextLife-Oberfläche für `/nextdeveloper/`). Live-KI-Endpunkte erfordern vom Betreiber bereitgestellte Umgebungsvariablen und schließen bei fehlender Konfiguration sicher (fail-closed); noch keine GitHub-Schreibzugangsdaten, kein NextHuman-Phase-B-Dienst (`UNAVAILABLE_DEFERRED`), keine NextContribution-Blockchain (nur lokaler Mock) und keine Produktionsfreigabe.
 
 ## Rollen und Arbeitsbereiche
 

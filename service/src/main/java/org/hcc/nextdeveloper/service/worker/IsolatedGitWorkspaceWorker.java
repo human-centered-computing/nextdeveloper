@@ -1,0 +1,432 @@
+package org.hcc.nextdeveloper.service.worker;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.TimeUnit;
+import java.util.regex.Pattern;
+import java.util.stream.Stream;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
+import org.hcc.nextdeveloper.core.model.TaskSpec;
+import org.hcc.nextdeveloper.service.worker.GeneratedProjectBundle.GeneratedFile;
+import org.springframework.stereotype.Component;
+import org.springframework.beans.factory.annotation.Value;
+
+/**
+ * Temporary Git workspace worker executing isolated feature-branch commits,
+ * structured multi-file code generation (Phase B) with synthetic fallback (Phase A),
+ * real allowlisted unit/shell test verification, unified diff generation, exact-commit
+ * repository security scanning, and downloadable ZIP artifact packaging.
+ *
+ * This directory and the runner allowlist are NOT an OS security boundary. Generated code
+ * executes only by explicit operator opt-in in a disposable credential-free environment.
+ * Never pushes to main. The baseline is synthetic, not a checkout of the target revision.
+ */
+@Component
+public class IsolatedGitWorkspaceWorker {
+
+    private static final Path WORKSPACE_ROOT = Path.of("/tmp/nd-workspaces");
+    private static final long MAX_BLOB_BYTES = 10L * 1024 * 1024;
+    private static final Set<String> ALLOWED_ENV_TEMPLATES = Set.of(".env.example", ".env.sample", ".env.template");
+    private static final Set<String> BLOCKED_FILENAMES = Set.of(
+            "id_rsa", "id_ed25519", "id_ecdsa", "credentials.json", ".npmrc", ".netrc", ".pypirc"
+    );
+    private static final List<String> BLOCKED_SUFFIXES = List.of(".key", ".p12", ".pfx", ".jks", ".kdbx");
+    private static final Map<String, Pattern> SECRET_PATTERNS = Map.of(
+            "private-key-header", Pattern.compile("-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY-----"),
+            "github-token-pattern", Pattern.compile("(?:gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,})"),
+            "aws-access-key-pattern", Pattern.compile("\\b(?:AKIA|ASIA)[A-Z0-9]{16}\\b")
+    );
+
+    private final ObjectMapper objectMapper;
+    private final boolean executeGeneratedTests;
+
+    public IsolatedGitWorkspaceWorker(ObjectMapper objectMapper,
+            @Value("${nextdeveloper.worker.execute-generated-tests:false}") boolean executeGeneratedTests) {
+        this.objectMapper = objectMapper;
+        this.executeGeneratedTests = executeGeneratedTests;
+    }
+
+    public WorkspaceSession openIsolatedBranch(TaskSpec spec, String runId) {
+        try {
+            String safeTask = sanitizeId(spec.taskId());
+            String safeRun = sanitizeId(runId);
+            Files.createDirectories(WORKSPACE_ROOT);
+            Path dir = Files.createTempDirectory(WORKSPACE_ROOT, "run-");
+
+            runCmd(dir, "git", "init", "-q", "-b", "main");
+            runCmd(dir, "git", "config", "user.name", "NextDeveloper Isolated Worker");
+            runCmd(dir, "git", "config", "user.email", "worker@nextdeveloper.local.invalid");
+
+            // Seed baseline independent product repository snapshot
+            Files.writeString(dir.resolve("README.md"),
+                    "# " + spec.repositoryRef() + "\n\nBaseline independent product repository snapshot.\n",
+                    StandardCharsets.UTF_8);
+            Files.createDirectories(dir.resolve("src"));
+            Files.createDirectories(dir.resolve("tests"));
+            Files.writeString(dir.resolve("src/status.sh"),
+                    "#!/usr/bin/env sh\nprintf '{\"status\":\"baseline\"}\\n'\n",
+                    StandardCharsets.UTF_8);
+            Files.writeString(dir.resolve("tests/run_tests.sh"),
+                    "#!/usr/bin/env sh\nset -eu\nsh src/status.sh | grep -q '\"status\"'\n",
+                    StandardCharsets.UTF_8);
+
+            runCmd(dir, "git", "add", "-A");
+            runCmd(dir, "git", "commit", "-qm", "chore: baseline product revision " + spec.sourceRevision());
+            String baseSha = runCmd(dir, "git", "rev-parse", "HEAD").stdout().trim();
+
+            String branchName = "nd/" + safeTask + "-" + safeRun.substring(0, Math.min(8, safeRun.length()));
+            runCmd(dir, "git", "checkout", "-qb", branchName);
+
+            return new WorkspaceSession(dir, branchName, baseSha);
+        } catch (IOException e) {
+            throw new IllegalStateException("Failed initializing isolated Git workspace", e);
+        }
+    }
+
+    public RoundExecutionResult applyPatchAndVerify(
+            WorkspaceSession session,
+            TaskSpec spec,
+            int round,
+            String producerProviderId,
+            String producerSummary,
+            boolean simulateDefectThisRound
+    ) {
+        try {
+            Path dir = session.workspaceDir();
+            String safeTask = sanitizeId(spec.taskId());
+
+            Optional<GeneratedProjectBundle> parsedBundle = Optional.empty();
+            if (!simulateDefectThisRound) {
+                parsedBundle = GeneratedProjectBundle.tryParse(objectMapper, producerSummary);
+            }
+
+            if (parsedBundle.isEmpty() && !Set.of("mock-codex", "mock-gemini").contains(producerProviderId)) {
+                throw new IllegalArgumentException("Live provider must return a valid project bundle; synthetic fallback is mock-only");
+            }
+            boolean multiFile = parsedBundle.isPresent();
+            String testCommandDisplay;
+            String[] testArgv;
+            Map<String, String> writtenFiles = new LinkedHashMap<>();
+
+            if (multiFile) {
+                GeneratedProjectBundle bundle = parsedBundle.get();
+                // Replace baseline synthetic scaffolding with real generated product files
+                clearWorkspaceExceptGit(dir);
+                Path canonicalRoot = dir.toAbsolutePath().normalize();
+                for (GeneratedFile file : bundle.files()) {
+                    Path target = canonicalRoot.resolve(file.path()).normalize();
+                    if (!target.startsWith(canonicalRoot)) {
+                        throw new IllegalArgumentException("Resolved path escaped isolated workspace: " + file.path());
+                    }
+                    if (target.getParent() != null) {
+                        Files.createDirectories(target.getParent());
+                    }
+                    Files.writeString(target, file.content(), StandardCharsets.UTF_8);
+                    writtenFiles.put(file.path(), file.content());
+                }
+                testCommandDisplay = bundle.testCommand();
+                testArgv = GeneratedProjectBundle.resolveAllowlistedCommand(testCommandDisplay);
+            } else {
+                // Phase A synthetic single-script fallback (used by mock providers & defect-loop simulations)
+                String featureStatus = simulateDefectThisRound ? "defect_missing_field" : "ok";
+                String implScript = "#!/usr/bin/env sh\n"
+                        + "# Task: " + safeTask + " (round " + round + ", producer: " + producerProviderId + ")\n"
+                        + "# Need: " + oneLine(spec.naturalLanguageNeed()) + "\n"
+                        + "printf '{\"status\":\"" + featureStatus + "\",\"task\":\"" + safeTask
+                        + "\",\"round\":" + round + ",\"accessible\":true}\\n'\n";
+                Files.createDirectories(dir.resolve("src"));
+                Files.createDirectories(dir.resolve("tests"));
+                Files.writeString(dir.resolve("src/status.sh"), implScript, StandardCharsets.UTF_8);
+
+                String docNote = "# " + spec.repositoryRef() + "\n\n"
+                        + "## Proposed Feature (" + spec.taskId() + " — Round " + round + ")\n"
+                        + "- **Need:** " + oneLine(spec.naturalLanguageNeed()) + "\n"
+                        + "- **Purpose:** " + oneLine(spec.purpose()) + "\n"
+                        + "- **Producer:** `" + producerProviderId + "`\n"
+                        + "- **Summary:** " + oneLine(producerSummary) + "\n"
+                        + "- **Acceptance criteria (" + spec.acceptanceCriteriaVersion() + "):** "
+                        + oneLine(spec.acceptanceCriteria()) + "\n";
+                Files.writeString(dir.resolve("README.md"), docNote, StandardCharsets.UTF_8);
+
+                String testScript = "#!/usr/bin/env sh\n"
+                        + "set -eu\n"
+                        + "OUT=$(sh src/status.sh)\n"
+                        + "echo \"Observed output: $OUT\"\n"
+                        + "echo \"$OUT\" | grep -q '\"status\":\"ok\"'\n"
+                        + "echo \"$OUT\" | grep -q '\"accessible\":true'\n"
+                        + "echo \"ALL FEATURE ACCEPTANCE CHECKS PASSED\"\n";
+                Files.writeString(dir.resolve("tests/run_tests.sh"), testScript, StandardCharsets.UTF_8);
+
+                writtenFiles.put("README.md", docNote);
+                writtenFiles.put("src/status.sh", implScript);
+                writtenFiles.put("tests/run_tests.sh", testScript);
+                testCommandDisplay = GeneratedProjectBundle.CMD_SH_TESTS;
+                testArgv = GeneratedProjectBundle.resolveAllowlistedCommand(testCommandDisplay);
+            }
+
+            runCmd(dir, "git", "add", "-A");
+            runCmd(dir, "git", "commit", "--allow-empty", "-qm",
+                    "feat(" + safeTask + "): round " + round + " proposal via " + producerProviderId);
+            String commitSha = runCmd(dir, "git", "rev-parse", "HEAD").stdout().trim();
+            String diff = runCmd(dir, "git", "diff", session.baseCommitSha() + ".." + commitSha).stdout();
+
+            // Scan the committed candidate before permitting any test execution.
+            SecurityScanResult scan = scanCommittedSnapshot(dir, commitSha);
+            // Runner allowlisting does not constrain the generated program itself.
+            CmdOutput testRes = !scan.status().equals("passed")
+                    ? new CmdOutput(126, "", "Tests blocked by snapshot security findings")
+                    : multiFile && !executeGeneratedTests
+                    ? new CmdOutput(126, "", "Generated tests require a disposable credential-free runner; execution disabled by default")
+                    : runCmdAllowFailure(dir, testArgv);
+            boolean testsPassed = testRes.exitCode() == 0;
+            if (!runCmd(dir, "git", "status", "--porcelain").stdout().isBlank()
+                    || !commitSha.equals(runCmd(dir, "git", "rev-parse", "HEAD").stdout().trim())) {
+                testsPassed = false;
+            }
+            String testOutput = (testRes.stdout() + "\n" + testRes.stderr()).trim();
+
+            // Execute exact-commit security snapshot scan (repository_guard.py parity)
+            String scanJson = objectMapper.writeValueAsString(scan);
+            String generatedFilesJson = serializeArtifacts(writtenFiles);
+
+            return new RoundExecutionResult(
+                    round,
+                    commitSha,
+                    diff,
+                    testCommandDisplay,
+                    testsPassed,
+                    testOutput,
+                    scan.status().equals("passed"),
+                    scanJson,
+                    multiFile,
+                    generatedFilesJson
+            );
+        } catch (IOException e) {
+            throw new IllegalStateException("Failed applying patch or running tests in isolated workspace", e);
+        }
+    }
+
+    public byte[] buildZipArchive(String generatedFilesJson) {
+        if (generatedFilesJson == null || generatedFilesJson.isBlank()) {
+            return new byte[0];
+        }
+        try {
+            JsonNode root = objectMapper.readTree(generatedFilesJson);
+            JsonNode filesNode = root.isArray() ? root : root.path("files");
+            if (!filesNode.isArray() || filesNode.isEmpty()) {
+                return new byte[0];
+            }
+            ByteArrayOutputStream baos = new ByteArrayOutputStream();
+            try (ZipOutputStream zos = new ZipOutputStream(baos, StandardCharsets.UTF_8)) {
+                for (JsonNode item : filesNode) {
+                    String safePath = GeneratedProjectBundle.validateRelativePath(item.path("path").asText(""));
+                    String content = item.path("content").asText(null);
+                    if (safePath == null || content == null) {
+                        continue;
+                    }
+                    zos.putNextEntry(new ZipEntry(safePath));
+                    zos.write(content.getBytes(StandardCharsets.UTF_8));
+                    zos.closeEntry();
+                }
+            }
+            return baos.toByteArray();
+        } catch (IOException e) {
+            throw new IllegalStateException("Failed packaging ZIP archive for generated files", e);
+        }
+    }
+
+    public void cleanupQuietly(WorkspaceSession session) {
+        if (session == null || session.workspaceDir() == null) {
+            return;
+        }
+        try (Stream<Path> walk = Files.walk(session.workspaceDir())) {
+            walk.sorted(Comparator.reverseOrder()).forEach(p -> {
+                try {
+                    Files.deleteIfExists(p);
+                } catch (IOException ignored) {
+                }
+            });
+        } catch (IOException ignored) {
+        }
+    }
+
+    private void clearWorkspaceExceptGit(Path dir) throws IOException {
+        try (Stream<Path> children = Files.list(dir)) {
+            for (Path child : children.toList()) {
+                if (".git".equals(child.getFileName().toString())) {
+                    continue;
+                }
+                try (Stream<Path> walk = Files.walk(child)) {
+                    walk.sorted(Comparator.reverseOrder()).forEach(p -> {
+                        try {
+                            Files.deleteIfExists(p);
+                        } catch (IOException ignored) {
+                        }
+                    });
+                }
+            }
+        }
+    }
+
+    private String serializeArtifacts(Map<String, String> writtenFiles) throws IOException {
+        List<Map<String, String>> list = new ArrayList<>();
+        for (Map.Entry<String, String> entry : writtenFiles.entrySet()) {
+            list.add(Map.of("path", entry.getKey(), "content", entry.getValue()));
+        }
+        return objectMapper.writeValueAsString(Map.of("files", list));
+    }
+
+    private SecurityScanResult scanCommittedSnapshot(Path repoDir, String commitSha) {
+        List<Map<String, String>> findings = new ArrayList<>();
+        CmdOutput tree = runCmd(repoDir, "git", "--no-replace-objects", "ls-tree", "-r", commitSha);
+        for (String line : tree.stdout().split("\n")) {
+            if (line.isBlank()) {
+                continue;
+            }
+            String[] tabParts = line.split("\t", 2);
+            if (tabParts.length != 2) {
+                continue;
+            }
+            String[] meta = tabParts[0].split(" ");
+            if (meta.length < 3) {
+                continue;
+            }
+            String mode = meta[0];
+            String type = meta[1];
+            String oid = meta[2];
+            String path = tabParts[1];
+            String lowerName = path.contains("/") ? path.substring(path.lastIndexOf('/') + 1).toLowerCase() : path.toLowerCase();
+
+            if (isBlockedPath(lowerName)) {
+                findings.add(Map.of("rule", "restricted-filename", "path", path));
+            }
+            if ("120000".equals(mode) || "160000".equals(mode) || !"blob".equals(type)) {
+                findings.add(Map.of("rule", "manual-review-special-entry", "path", path));
+                continue;
+            }
+            long size = Long.parseLong(runCmd(repoDir, "git", "cat-file", "-s", oid).stdout().trim());
+            if (size > MAX_BLOB_BYTES) {
+                findings.add(Map.of("rule", "manual-review-large-blob", "path", path));
+                continue;
+            }
+            String content = runCmd(repoDir, "git", "cat-file", "blob", oid).stdout();
+            for (Map.Entry<String, Pattern> entry : SECRET_PATTERNS.entrySet()) {
+                if (entry.getValue().matcher(content).find() || entry.getValue().matcher(path).find()) {
+                    findings.add(Map.of("rule", entry.getKey(), "path", "[REDACTED_IF_MATCHED] " + lowerName));
+                }
+            }
+        }
+        return new SecurityScanResult(commitSha, findings, findings.isEmpty() ? "passed" : "failed");
+    }
+
+    private boolean isBlockedPath(String lowerName) {
+        if (ALLOWED_ENV_TEMPLATES.contains(lowerName)) {
+            return false;
+        }
+        if (lowerName.equals(".env") || lowerName.startsWith(".env.") || BLOCKED_FILENAMES.contains(lowerName)) {
+            return true;
+        }
+        return BLOCKED_SUFFIXES.stream().anyMatch(lowerName::endsWith);
+    }
+
+    private CmdOutput runCmd(Path dir, String... cmd) {
+        CmdOutput out = runCmdAllowFailure(dir, cmd);
+        if (out.exitCode() != 0) {
+            throw new IllegalStateException("Command failed (" + String.join(" ", cmd) + "): " + out.stderr());
+        }
+        return out;
+    }
+
+    private CmdOutput runCmdAllowFailure(Path dir, String... cmd) {
+        try {
+            ProcessBuilder pb = new ProcessBuilder(cmd).directory(dir.toFile());
+            String path = System.getenv("PATH");
+            pb.environment().clear();
+            pb.environment().put("PATH", path == null ? "/usr/bin:/bin" : path);
+            pb.environment().put("HOME", dir.toAbsolutePath().toString());
+            pb.environment().put("GIT_CONFIG_NOSYSTEM", "1");
+            pb.environment().put("GIT_CONFIG_GLOBAL", "/dev/null");
+            pb.environment().put("PYTHONDONTWRITEBYTECODE", "1");
+            pb.environment().put("PYTHONPATH", dir.toAbsolutePath().toString());
+            Process proc = pb.start();
+            var stdoutBuffer = new ByteArrayOutputStream();
+            var stderrBuffer = new ByteArrayOutputStream();
+            Thread stdoutReader = Thread.ofVirtual().start(() -> drain(proc.getInputStream(), stdoutBuffer));
+            Thread stderrReader = Thread.ofVirtual().start(() -> drain(proc.getErrorStream(), stderrBuffer));
+            boolean finished = proc.waitFor(20, TimeUnit.SECONDS);
+            if (!finished) {
+                proc.descendants().forEach(ProcessHandle::destroyForcibly);
+                proc.destroyForcibly();
+                return new CmdOutput(124, "", "Command timed out after 20s");
+            }
+            stdoutReader.join(1000);
+            stderrReader.join(1000);
+            if (stdoutReader.isAlive() || stderrReader.isAlive()) {
+                proc.descendants().forEach(ProcessHandle::destroyForcibly);
+                return new CmdOutput(124, "", "Command streams did not close");
+            }
+            String stdout = stdoutBuffer.toString(StandardCharsets.UTF_8);
+            String stderr = stderrBuffer.toString(StandardCharsets.UTF_8);
+            return new CmdOutput(proc.exitValue(), stdout, stderr);
+        } catch (Exception e) {
+            throw new IllegalStateException("Process execution failed: " + String.join(" ", cmd), e);
+        }
+    }
+
+    private static void drain(java.io.InputStream input, ByteArrayOutputStream output) {
+        try (input) {
+            byte[] buffer = new byte[4096];
+            int count;
+            while ((count = input.read(buffer)) != -1) {
+                int remaining = 1024 * 1024 - output.size();
+                if (remaining > 0) output.write(buffer, 0, Math.min(count, remaining));
+            }
+        } catch (IOException ignored) {
+            // Process termination closes streams.
+        }
+    }
+
+    private String sanitizeId(String raw) {
+        return raw.replaceAll("[^a-zA-Z0-9._-]", "-");
+    }
+
+    private String oneLine(String raw) {
+        return raw == null ? "" : raw.replaceAll("[\\r\\n]+", " ").trim();
+    }
+
+    private record CmdOutput(int exitCode, String stdout, String stderr) {
+    }
+
+    public record WorkspaceSession(Path workspaceDir, String branchName, String baseCommitSha) {
+    }
+
+    public record SecurityScanResult(String revision, List<Map<String, String>> findings, String status) {
+    }
+
+    public record RoundExecutionResult(
+            int round,
+            String commitSha,
+            String unifiedDiff,
+            String testCommand,
+            boolean testsPassed,
+            String testOutput,
+            boolean securityPassed,
+            String securityScanJson,
+            boolean multiFileBundle,
+            String generatedFilesJson
+    ) {
+    }
+}

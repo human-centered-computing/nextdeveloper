@@ -2,11 +2,28 @@
 
 [English](README.md) · [Türkçe](README.tr.md) · [Deutsch](README.de.md) · [العربية](README.ar.md)
 
+
+## Release candidate 0.1.0-rc.1
+
+The existing factory pilot now includes persisted multi-file project bundles and authenticated ZIP
+export, stricter path/test validation, project-authorized pipeline delegation and read access,
+non-login internal workers, and current-revision declared human/AI contribution counts. English
+is the default UI language; Turkish, German and Arabic (RTL) remain selectable. Existing content
+and development history are preserved. See [release and validation](docs/RELEASE-0.1.0-rc.1.md).
+
+The Git baseline is synthetic, not a checkout of the named product repository. Generated test
+execution is disabled by default; enabling it requires a separate disposable, credential-free
+runner. Automated checks and AI notes never replace independent human release review.
+
+Build: `mvn -B verify`. Python checks: `python3 -m unittest discover -s tests -v`.
+Local pilot: `docker compose up -d --build`, then `./scripts/docker-smoke-test.sh`.
+This is a private preview release candidate, not a production deployment.
+
 **Human-centered software factory — human and AI collaboration, independent verification, open-source delivery.**
 
 NextDeveloper is an independent Human-Centered Computing project. It coordinates software delivery; it does not own other products' code repositories or runtime. Every product has its own repository, maintainer, release cycle and license.
 
-**Status:** Documentation and architecture foundation. No operational factory, deployed agents, enforced CI gates or offline recovery capability yet.
+**Status:** Phase A software factory pilot implemented (`core/` zero-dependency Java 21 ND-01 domain + 12 acceptance tests; `service/` Spring Boot 3.4.5 + PostgreSQL 17 ND-02/03/04 persistent service with NextID OIDC JWT support, optional NextLog forwarding, autonomous isolated-Git workspace pipeline with bounded self-correction and exact-commit security scanning, plus deterministic mock and configurable local/cloud AI provider adapters; `ui/` 4-language NextLife subpath UI ready for `/nextdeveloper/`). Live cloud/local AI endpoints require operator-supplied runtime environment variables and fail closed when unconfigured; no GitHub write credentials, NextHuman Phase B service (`UNAVAILABLE_DEFERRED`), NextContribution blockchain (local mock only), or production deployment authorization yet.
 
 ## Roles and workspaces
 

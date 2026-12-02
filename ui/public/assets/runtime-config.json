@@ -1,0 +1,13 @@
+{
+  "appName": "NextDeveloper",
+  "moduleId": "nextdeveloper",
+  "apiBaseUrl": "/api",
+  "auth": {
+    "enabled": false,
+    "url": "",
+    "realm": "",
+    "clientId": "nextdeveloper-web"
+  },
+  "portalHomeUrl": "",
+  "production": false
+}

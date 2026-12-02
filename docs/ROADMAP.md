@@ -1,5 +1,26 @@
 # Roadmap
 
+## Implementation checkpoint — 2026-12-02
+
+- [x] ND-01 Java domain with human/AI/hybrid attribution and revision-bound gates.
+- [x] ND-02 JDBC/Flyway service, persisted evidence and transactional outbox pilot.
+- [x] ND-04 two mock adapters plus optional configured cloud/local/host CLI adapters.
+- [x] Bounded synthetic Git workflow, structured multi-file bundle and persisted ZIP export.
+- [x] Current-revision declared human/AI segment and actor counts; English default and four-language resources.
+- [x] Local Maven verification and regression tests; see release validation for exact results.
+- [ ] Independent human review and merge of the complete implementation PR.
+- [ ] Separate trusted disposable worker with network/credential isolation and resource quotas.
+- [ ] Clone actual product revision, apply scoped edits without replacing existing files, publish a reviewed PR.
+- [ ] Durable asynchronous runs, failure records, concurrency control, aggregate budget/time accounting.
+- [ ] Project membership authorization for OIDC; full detail-string localization and accessibility audit.
+- [ ] Comprehensive dependency/history/secret/license/SBOM review before public production release.
+- [ ] Verified NextContribution receipts and NextResult outcome measurement.
+
+The historical foundation phases below are preserved as design history; unchecked tasks are not
+claims that their entire scope is still unimplemented. Implementation status above and actual
+verification evidence take precedence.
+
+
 ## Phase 1 — Governance and architecture (current)
 - [x] Establish independent repository with license.
 - [ ] Human review of organization governance and NextLife architecture PRs.

@@ -1,0 +1,99 @@
+# Local Phase A pilot stack (ND-01 core + ND-02/03/04 API + multilingual UI + PostgreSQL 17).
+# Bound to loopback 127.0.0.1 only; database is isolated on an internal bridge network.
+# For full NextLife/NextID/NextLog integration, deploy via human-centered-computing/nextconfig.
+
+name: hcc-nextdeveloper-pilot
+
+services:
+  postgres:
+    image: postgres:17-alpine@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: "${POSTGRES_DB:-nextdeveloper}"
+      POSTGRES_USER: "${POSTGRES_USER:-nextdeveloper}"
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:-local-pilot-change-me}"
+    volumes:
+      - nextdeveloper_pgdata:/var/lib/postgresql/data
+    networks:
+      - nextdev_internal
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-nextdeveloper} -d ${POSTGRES_DB:-nextdeveloper}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  nextdeveloper-api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        MAVEN_MIRROR_URL: "${MAVEN_MIRROR_URL:-}"
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      SERVER_ADDRESS: "0.0.0.0"
+      SERVER_PORT: "8080"
+      SPRING_DATASOURCE_URL: "jdbc:postgresql://postgres:5432/${POSTGRES_DB:-nextdeveloper}"
+      SPRING_DATASOURCE_USERNAME: "${POSTGRES_USER:-nextdeveloper}"
+      SPRING_DATASOURCE_PASSWORD: "${POSTGRES_PASSWORD:-local-pilot-change-me}"
+      NEXTDEVELOPER_OIDC_ENABLED: "${NEXTDEVELOPER_OIDC_ENABLED:-false}"
+      NEXTDEVELOPER_ISSUER_URI: "${NEXTDEVELOPER_ISSUER_URI:-}"
+      SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI: "${SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI:-}"
+      NEXTLOG_AUDIT_URL: "${NEXTLOG_AUDIT_URL:-}"
+      NEXTLOG_INGEST_API_KEY: "${NEXTLOG_INGEST_API_KEY:-}"
+      NEXTAI_LOCAL_LLM_URL: "${NEXTAI_LOCAL_LLM_URL:-}"
+      NEXTAI_LOCAL_LLM_MODEL: "${NEXTAI_LOCAL_LLM_MODEL:-qwen3:8b}"
+      NEXTAI_LOCAL_LLM_API_KEY: "${NEXTAI_LOCAL_LLM_API_KEY:-}"
+      NEXTAI_OPENAI_BASE_URL: "${NEXTAI_OPENAI_BASE_URL:-https://api.openai.com/v1/chat/completions}"
+      NEXTAI_OPENAI_MODEL: "${NEXTAI_OPENAI_MODEL:-gpt-4.1-mini}"
+      NEXTAI_OPENAI_API_KEY: "${NEXTAI_OPENAI_API_KEY:-}"
+      NEXTAI_GEMINI_MODEL: "${NEXTAI_GEMINI_MODEL:-gemini-2.5-flash}"
+      NEXTAI_GEMINI_API_KEY: "${NEXTAI_GEMINI_API_KEY:-}"
+      ND_SEED_SYNTHETIC_ACTORS: "${ND_SEED_SYNTHETIC_ACTORS:-true}"
+      ND_POLICY_REVISION: "${ND_POLICY_REVISION:-policy-rev-2026-12-01}"
+      ND_PILOT_TOKEN_MAINTAINER: "${ND_PILOT_TOKEN_MAINTAINER:-pilot-maint-token-01}"
+      ND_PILOT_TOKEN_ORCHESTRATOR: "${ND_PILOT_TOKEN_ORCHESTRATOR:-pilot-orch-token-01}"
+      ND_PILOT_TOKEN_DEVELOPER: "${ND_PILOT_TOKEN_DEVELOPER:-pilot-dev-token-01}"
+      ND_PILOT_TOKEN_UPLOADER: "${ND_PILOT_TOKEN_UPLOADER:-pilot-uploader-token-01}"
+      ND_PILOT_TOKEN_AI_CODEX: "${ND_PILOT_TOKEN_AI_CODEX:-pilot-ai-codex-token-01}"
+      ND_PILOT_TOKEN_AI_GEMINI: "${ND_PILOT_TOKEN_AI_GEMINI:-pilot-ai-gemini-token-01}"
+      ND_PILOT_TOKEN_REVIEWER: "${ND_PILOT_TOKEN_REVIEWER:-pilot-reviewer-token-01}"
+      ND_PILOT_TOKEN_APPROVER: "${ND_PILOT_TOKEN_APPROVER:-pilot-approver-token-01}"
+      ND_PILOT_TOKEN_OTHER_PROJECT: "${ND_PILOT_TOKEN_OTHER_PROJECT:-pilot-other-token-01}"
+    ports:
+      - "127.0.0.1:${API_PORT:-8197}:8080"
+    networks:
+      - nextdev_internal
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
+  nextdeveloper-ui:
+    build:
+      context: .
+      dockerfile: ui/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      nextdeveloper-api:
+        condition: service_healthy
+    environment:
+      NEXTDEVELOPER_API_URL: "http://nextdeveloper-api:8080"
+    ports:
+      - "127.0.0.1:${UI_PORT:-8080}:80"
+    networks:
+      - nextdev_internal
+    security_opt:
+      - no-new-privileges:true
+
+networks:
+  nextdev_internal:
+    driver: bridge
+
+volumes:
+  nextdeveloper_pgdata:

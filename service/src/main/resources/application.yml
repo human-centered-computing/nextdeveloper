@@ -1,0 +1,72 @@
+server:
+  address: ${SERVER_ADDRESS:127.0.0.1}
+  port: ${SERVER_PORT:8080}
+  max-http-request-header-size: 64KB
+
+spring:
+  application:
+    name: nextdeveloper-service
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://127.0.0.1:5432/nextdeveloper}
+    username: ${SPRING_DATASOURCE_USERNAME:nextdeveloper}
+    password: ${SPRING_DATASOURCE_PASSWORD:change-me-local-pilot}
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: when_authorized
+
+nextdeveloper:
+  worker:
+    execute-generated-tests: ${ND_EXECUTE_GENERATED_TESTS:false}
+  security:
+    oidc-enabled: ${NEXTDEVELOPER_OIDC_ENABLED:false}
+    issuer-uri: ${NEXTDEVELOPER_ISSUER_URI:}
+    jwk-set-uri: ${SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI:}
+    identity-server-url: ${NEXTDEVELOPER_IDENTITY_SERVER_URL:}
+    identity-realm: ${NEXTDEVELOPER_IDENTITY_REALM:}
+  audit:
+    nextlog-url: ${NEXTLOG_AUDIT_URL:}
+    nextlog-api-key: ${NEXTLOG_INGEST_API_KEY:}
+  integrations:
+    nexthuman:
+      url: ${NEXTHUMAN_API_URL:}
+    nextcontribution:
+      url: ${NEXTCONTRIBUTION_API_URL:}
+    nextai:
+      url: ${NEXTAI_API_URL:}
+  providers:
+    local-llm:
+      url: ${NEXTAI_LOCAL_LLM_URL:}
+      model: ${NEXTAI_LOCAL_LLM_MODEL:qwen3:8b}
+      api-key: ${NEXTAI_LOCAL_LLM_API_KEY:}
+    openai:
+      base-url: ${NEXTAI_OPENAI_BASE_URL:https://api.openai.com/v1/chat/completions}
+      model: ${NEXTAI_OPENAI_MODEL:gpt-4.1-mini}
+      api-key: ${NEXTAI_OPENAI_API_KEY:}
+    gemini:
+      model: ${NEXTAI_GEMINI_MODEL:gemini-2.5-flash}
+      api-key: ${NEXTAI_GEMINI_API_KEY:}
+    cli-bridge:
+      url: ${NEXTDEVELOPER_CLI_BRIDGE_URL:}
+      token: ${NEXTDEVELOPER_CLI_BRIDGE_TOKEN:}
+  pilot:
+    seed-synthetic-actors: ${ND_SEED_SYNTHETIC_ACTORS:true}
+    policy-revision: ${ND_POLICY_REVISION:policy-rev-2026-12-01}
+    tokens:
+      maintainer: ${ND_PILOT_TOKEN_MAINTAINER:pilot-maint-token-01}
+      orchestrator: ${ND_PILOT_TOKEN_ORCHESTRATOR:pilot-orch-token-01}
+      developer: ${ND_PILOT_TOKEN_DEVELOPER:pilot-dev-token-01}
+      uploader: ${ND_PILOT_TOKEN_UPLOADER:pilot-uploader-token-01}
+      ai-codex: ${ND_PILOT_TOKEN_AI_CODEX:pilot-ai-codex-token-01}
+      ai-gemini: ${ND_PILOT_TOKEN_AI_GEMINI:pilot-ai-gemini-token-01}
+      reviewer: ${ND_PILOT_TOKEN_REVIEWER:pilot-reviewer-token-01}
+      approver: ${ND_PILOT_TOKEN_APPROVER:pilot-approver-token-01}
+      other-project: ${ND_PILOT_TOKEN_OTHER_PROJECT:pilot-other-token-01}
