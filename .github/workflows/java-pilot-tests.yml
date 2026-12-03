@@ -5,6 +5,11 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      docker_delivery_smoke:
+        description: Run isolated Docker delivery and rollback smoke test
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -32,5 +37,22 @@ jobs:
         run: mvn -B verify
       - name: Python contracts and language resources
         run: python3 -m unittest discover -s tests -v
+      - name: Example product HTTP contract
+        working-directory: examples/real-product
+        run: python3 -m unittest discover -s tests -v
       - name: UI JavaScript syntax
         run: node --check ui/public/app.js
+
+  docker-delivery-smoke:
+    if: github.event_name == 'workflow_dispatch' && inputs.docker_delivery_smoke
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - name: Checkout exact workflow revision
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: Build credential-free local runner image
+        run: docker build -f runner/Dockerfile -t hcc/nextdeveloper-test-runner:local .
+      - name: Verify local build, health, deployment and rollback
+        run: python3 scripts/local-release-smoke.py

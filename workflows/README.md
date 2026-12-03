@@ -14,3 +14,11 @@
 Bounded retries and escalations must be recorded. Human reviewers can pause or reject. No automatic release after AI review.
 
 See the proposed [task and authorization contract](../core/TASK-ROLE-CONTRACT.md). Record evidence with each attempt and deliver verified attribution inputs to [NextContribution](../contribution/BLOCKCHAIN.md); a pending or confirmed blockchain receipt is neither release permission nor proof of human benefit.
+
+## Specialist report workflow
+
+A scoped task can accept separately authorized specialist reports, governed AI drafts, and independent human review without running the complete automatic pipeline. See the [workflow and API guide](../docs/MODULE-WORKSPACES.md). Earlier pipeline reports remain readable through the history endpoint after reruns.
+
+## Real product delivery
+
+Use the [revision-bound delivery workflow](../docs/END-TO-END-DELIVERY.md) for a real product repository. It adds enforced stage approvals, actual source/candidate Git objects, HUMAN/AI/HYBRID code intake, independent review, configured build/health verification, exact publication and explicit human deployment with rollback/reconciliation. It cannot silently use the synthetic pilot.

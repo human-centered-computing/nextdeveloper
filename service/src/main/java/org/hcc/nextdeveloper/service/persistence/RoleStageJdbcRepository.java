@@ -18,7 +18,18 @@ public class RoleStageJdbcRepository {
         this.jdbc = jdbc;
     }
 
+    @org.springframework.transaction.annotation.Transactional
     public void upsert(RoleStageRecord stage) {
+        jdbc.sql("""
+                INSERT INTO factory_role_stage_history
+                (snapshot_id, task_id, stage_order, role, status, artifact_content,
+                 provider_id, published_commit_sha, created_at)
+                VALUES (:id, :task, :ord, :role, :status, :content, :provider, :sha, :at)
+                """)
+                .param("id", java.util.UUID.randomUUID().toString()).param("task", stage.taskId())
+                .param("ord", stage.stageOrder()).param("role", stage.role()).param("status", stage.status())
+                .param("content", stage.artifactContent()).param("provider", stage.providerId())
+                .param("sha", stage.publishedCommitSha()).param("at", Timestamp.from(stage.updatedAt())).update();
         Integer exists = jdbc.sql("SELECT COUNT(*) FROM factory_role_stages WHERE task_id = :taskId AND stage_order = :ord")
                 .param("taskId", stage.taskId())
                 .param("ord", stage.stageOrder())

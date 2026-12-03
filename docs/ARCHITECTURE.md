@@ -12,9 +12,10 @@ contracts in integration tests; it is not a substitute for PostgreSQL recovery v
 The human scopes a task before `FactoryPipelineOrchestrator` can delegate it. A valid project
 and classification grant is required before issuing short-lived producer/verifier grants.
 Internal worker accounts cannot log in, and automated actors are recorded as AI workloads.
-The pipeline uses a temporary Git repository with a **synthetic baseline**. It does not fetch,
-patch or push the requested product repository or validate its source revision. Product Git
-checkout, revision binding and PR publication adapters remain production-track work.
+The original pilot uses a temporary Git repository with a **synthetic baseline**. Opt-in
+[real delivery](END-TO-END-DELIVERY.md) instead imports the exact product Git revision, preserves
+unchanged source, binds stage approvals to dependencies/candidate, and publishes the actual
+tested commit through the authenticated host bridge. The two modes are explicitly separated.
 
 The producer may return a bounded JSON multi-file bundle (20 files, 64 KiB each, 256 KiB total).
 Provider responses are capped at 48,000 characters without silent JSON truncation.
@@ -44,7 +45,7 @@ Arabic resources and Arabic RTL; some older operator detail strings still need l
 
 Budget estimates are per-call checks, not a verified aggregate billing cap. Pipeline runs are
 synchronous and lack durable restart/resume, pipeline-level coordination and a separate trusted executor.
-Task mutations themselves use database row locks before rehydration to prevent lost updates.
+Real delivery adds durable stage/release checkpoints and explicit interrupted-process reconciliation; it does not claim exactly-once external deployment. Task mutations themselves use database row locks before rehydration to prevent lost updates.
 Temporary grants are revoked on completion/error after grant setup; provider failures do not yet
 produce a full failed-run record. OIDC project permissions derive from realm roles and need a
 reviewed project membership mapping. The outbox is persisted; external exactly-once delivery is
@@ -144,3 +145,7 @@ read-only mounted file and sends it only as `X-NCT-Factory-Token`. It never incl
 in attribution JSON. The institution deploys this ingestion-only credential separately from ledger
 signing keys. Existing fallback receipt semantics are preserved; a fallback receipt is not remote
 acceptance or an exactly-once delivery guarantee.
+
+## Specialist report extension
+
+See [module workspaces](MODULE-WORKSPACES.md) for the additive role-scoped report and independent human-decision API, AI draft assistance, and V5 retained pipeline history. These do not replace existing release gates or imply operational integration of the independent workspaces.

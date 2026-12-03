@@ -62,6 +62,7 @@ public class TwelveRoleOrchestrationService {
     private final OutboxJdbcRepository outboxRepository;
     private final ObjectMapper objectMapper;
     private final Clock clock;
+    private final DeliveryGate delivery;
 
     public TwelveRoleOrchestrationService(
             FactoryWorkflowService workflowService,
@@ -73,7 +74,8 @@ public class TwelveRoleOrchestrationService {
             DockerVerificationClient dockerVerificationClient,
             OutboxJdbcRepository outboxRepository,
             ObjectMapper objectMapper,
-            Clock clock
+            Clock clock,
+            DeliveryGate delivery
     ) {
         this.workflowService = workflowService;
         this.pipelineOrchestrator = pipelineOrchestrator;
@@ -85,6 +87,7 @@ public class TwelveRoleOrchestrationService {
         this.outboxRepository = outboxRepository;
         this.objectMapper = objectMapper;
         this.clock = clock;
+        this.delivery = delivery;
     }
 
     public List<RoleStageRecord> listStages(String taskId) {
@@ -105,6 +108,8 @@ public class TwelveRoleOrchestrationService {
                     "Only an authenticated human operator may execute the 12-role orchestration pipeline"
             );
         }
+        if(delivery.managed(taskId)) throw new DomainRuleException(ErrorCode.INVALID_STATE_TRANSITION,
+            "Managed real delivery requires /delivery/advance and revision-bound publication");
         FactoryTask task = workflowService.inspectTask(taskId).task();
         TaskSpec spec = task.getSpec();
         workflowService.authorizePipelineOperator(triggeredBy, spec);
@@ -277,6 +282,8 @@ public class TwelveRoleOrchestrationService {
                     "Only an authenticated human operator may publish a canonical role artifact to GitHub"
             );
         }
+        if(delivery.managed(taskId)) throw new DomainRuleException(ErrorCode.INVALID_STATE_TRANSITION,
+            "Managed real delivery requires /delivery/advance and revision-bound publication");
         FactoryTask task = workflowService.inspectTask(taskId).task();
         workflowService.authorizePipelineOperator(triggeredBy, task.getSpec());
         if (task.getState() != WorkflowState.HUMAN_APPROVED && task.getState() != WorkflowState.DELIVERED) {

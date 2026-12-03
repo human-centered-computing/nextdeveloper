@@ -1,6 +1,11 @@
 # NextDeveloper
 
+[Revision-bound end-to-end delivery](docs/END-TO-END-DELIVERY.md) now adds real product checkout, 12 enforced human checkpoints, human/AI code intake, exact-commit publication and configured build/health/deploy/rollback. Enable explicitly per scoped task; the synthetic pilot remains available. Live institution rollout is a separate operator action.
+
 [English](README.md) · [Türkçe](README.tr.md) · [Deutsch](README.de.md) · [العربية](README.ar.md)
+
+
+The additive [twelve-module specialist workspace](docs/MODULE-WORKSPACES.md) provides role-scoped human/AI report submissions, independent human decisions and retained pipeline report history. Includes [12 example identities and permissions](config/module-access.example.json). Local pilot; report approval does not authorize product release.
 
 
 ## Release candidate 0.1.0-rc.1

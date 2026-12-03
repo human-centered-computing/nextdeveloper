@@ -129,6 +129,19 @@ public class SyntheticPilotSeeder implements ApplicationRunner {
                 Set.of(ActionType.PROPOSE_TASK, ActionType.START_WORK, ActionType.SUBMIT_REVISION),
                 stdClasses, null, now, expiresAt, false, "human-maintainer-1"));
 
+        // One independently scoped demonstration identity per module; no shared all-role account.
+        for (Role role : Role.values()) {
+            String key = role.name().toLowerCase(java.util.Locale.ROOT);
+            String actorId = "demo-" + key;
+            seedActor(actorId, "Demo " + role.name(), ActorType.HUMAN,
+                    token(actorId, "pilot-" + key + "-demo-only"), now);
+            Set<ActionType> actions = role.isHumanOnly()
+                    ? Set.of(ActionType.APPROVE_HUMAN_DECISION)
+                    : Set.of(ActionType.START_WORK, ActionType.EXECUTE_AI, ActionType.SUBMIT_REVISION);
+            seedGrant(new PermissionGrant("seed-module-" + key, actorId, DEFAULT_SYNTHETIC_PROJECT,
+                    role, actions, stdClasses, null, now, expiresAt, false, "human-maintainer-1"));
+        }
+
         log.info("Synthetic pilot actors and scoped grants verified (project={}).", DEFAULT_SYNTHETIC_PROJECT);
     }
 

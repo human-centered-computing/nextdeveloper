@@ -51,6 +51,15 @@ services:
       NEXTAI_OPENAI_API_KEY: "${NEXTAI_OPENAI_API_KEY:-}"
       NEXTAI_GEMINI_MODEL: "${NEXTAI_GEMINI_MODEL:-gemini-2.5-flash}"
       NEXTAI_GEMINI_API_KEY: "${NEXTAI_GEMINI_API_KEY:-}"
+      ND_REAL_DELIVERY_ENABLED: "${ND_REAL_DELIVERY_ENABLED:-false}"
+      ND_TEST_RUNNER_URL: "${ND_TEST_RUNNER_URL:-http://nextdeveloper-test-runner:8090}"
+      NEXTDEVELOPER_CLI_BRIDGE_URL: "${NEXTDEVELOPER_CLI_BRIDGE_URL:-}"
+      NEXTDEVELOPER_CLI_BRIDGE_TOKEN: "${NEXTDEVELOPER_CLI_BRIDGE_TOKEN:-}"
+      NEXTAI_API_URL: "${NEXTAI_API_URL:-}"
+      NEXTAI_CLIENT_ID: "${NEXTAI_CLIENT_ID:-}"
+      NEXTAI_TOKEN_URI: "${NEXTAI_TOKEN_URI:-}"
+      NEXTAI_CLIENT_SECRET: "${NEXTAI_CLIENT_SECRET:-}"
+      NEXTAI_CENTRAL_ONLY: "true"
       ND_SEED_SYNTHETIC_ACTORS: "${ND_SEED_SYNTHETIC_ACTORS:-true}"
       ND_POLICY_REVISION: "${ND_POLICY_REVISION:-policy-rev-2026-12-01}"
       ND_PILOT_TOKEN_MAINTAINER: "${ND_PILOT_TOKEN_MAINTAINER:-pilot-maint-token-01}"
@@ -66,9 +75,27 @@ services:
       - "127.0.0.1:${API_PORT:-8197}:8080"
     networks:
       - nextdev_internal
+      - nextdev_runner
     read_only: true
     tmpfs:
       - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
+  nextdeveloper-test-runner:
+    build:
+      context: .
+      dockerfile: runner/Dockerfile
+    restart: unless-stopped
+    networks:
+      - nextdev_runner
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m
+    mem_limit: 256m
+    pids_limit: 64
     security_opt:
       - no-new-privileges:true
     cap_drop:
@@ -92,6 +119,8 @@ services:
       - no-new-privileges:true
 
 networks:
+  nextdev_runner:
+    internal: true
   nextdev_internal:
     driver: bridge
 
