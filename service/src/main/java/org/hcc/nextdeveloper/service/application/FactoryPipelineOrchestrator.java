@@ -190,6 +190,7 @@ public class FactoryPipelineOrchestrator {
         int roundsExecuted = 0;
 
         try {
+            JobExecutionGuard.check();
             // Assign distinct AI producer with accountable human (preserving human approver independence)
             if (needsNewAssignment) {
                 TaskAssignment assignment = new TaskAssignment(
@@ -215,6 +216,7 @@ public class FactoryPipelineOrchestrator {
                 workflowService.startWork(producerWorker, taskId, "evt-pipe-start-" + runId);
             }
 
+            JobExecutionGuard.check();
             session = real
                 ? gitWorker.openProductWorkspace(spec,runId,deliveryBridge.call("source",delivery.sourceRequest(spec)))
                 : gitWorker.openIsolatedBranch(spec, runId);
@@ -225,6 +227,7 @@ public class FactoryPipelineOrchestrator {
                     ? gitHubWorkspaceClient.fetchRepositorySnapshot(spec.repositoryRef()).orElse(null)
                     : null;
             for (int round = 1; round <= maxRounds; round++) {
+                JobExecutionGuard.check();
                 roundsExecuted = round;
                 String prompt = real ? "Modify this actual pinned product repository. Preserve existing language, architecture and all unchanged files. "
                     + "Return only JSON {summary,testCommand,files:[{path,content}]}; files are replacements/additions, never a complete replacement project. "
@@ -255,6 +258,7 @@ public class FactoryPipelineOrchestrator {
                         )
                 );
 
+                JobExecutionGuard.check();
                 boolean injectDefect = simulateInitialTestFailure && round == 1;
                 try {
                     lastRound = gitWorker.applyPatchAndVerify(
@@ -268,6 +272,7 @@ public class FactoryPipelineOrchestrator {
                     throw new DomainRuleException(ErrorCode.VALIDATION_ERROR, "Invalid generated project bundle after bounded correction: " + ex.getMessage());
                 }
 
+                JobExecutionGuard.check();
                 String revisionId = "rev-" + runId + "-r" + round + "-" + lastRound.commitSha().substring(0, 7);
                 finalRevisionId = revisionId;
 
@@ -346,7 +351,8 @@ public class FactoryPipelineOrchestrator {
                 // Both automated checks PASSED -> invoke distinct independent technical review
                 if(real && lastRound.unifiedDiff().length()>14000)
                     throw new DomainRuleException(ErrorCode.CAPABILITY_UNSUPPORTED,"Full diff exceeds AI review context; select independent human review");
-                AiExecutionResult reviewOut = aiProviderRouter.executeWithProvider(
+                JobExecutionGuard.check();
+                 AiExecutionResult reviewOut = aiProviderRouter.executeWithProvider(
                         reviewerId,
                         new AiExecutionRequest(
                                 "pipe-rev-" + runId + "-r" + round,
@@ -365,7 +371,8 @@ public class FactoryPipelineOrchestrator {
                 reviewNotes = "[" + reviewOut.providerId() + "/" + reviewOut.modelVersion() + "] "
                         + reviewOut.proposedArtifactSummary() + " | " + reviewOut.limitations();
                 }
-                finalStatus = "READY_FOR_HUMAN_APPROVAL";
+                JobExecutionGuard.check();
+                 finalStatus = "READY_FOR_HUMAN_APPROVAL";
                 break;
             }
         } catch (Exception error) {

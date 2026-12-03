@@ -358,7 +358,7 @@ public class FactoryWorkflowService {
                 spec.projectId(), ActionType.APPROVE_SCOPE, spec.dataClassification(), null, now);
     }
 
-    private List<PermissionGrant> effectiveGrants(ActorPrincipal actor, String projectId, Instant now) {
+    List<PermissionGrant> effectiveGrants(ActorPrincipal actor, String projectId, Instant now) {
         if(!authService.boundProjectAllowed(actor,projectId))return List.of();
         List<PermissionGrant> combined = new java.util.ArrayList<>(grantRepository.findByActorId(actor.actorId()));
         combined.addAll(authService.resolveOidcSessionGrants(actor, projectId, now));

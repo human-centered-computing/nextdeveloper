@@ -30,7 +30,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest @AutoConfigureMockMvc @ActiveProfiles("test")
 class ProjectWorkspaceTests {
  @Autowired ProjectIntakeService intake;@Autowired FactoryWorkflowService workflow;@Autowired PipelineJobService jobs;
- @Autowired GrantJdbcRepository grants;@Autowired ActorAuthenticationService auth;@Autowired MockMvc http;@Autowired ObjectMapper json;
+ @Autowired org.springframework.jdbc.core.simple.JdbcClient db;@Autowired ModuleReportService reports;@Autowired GrantJdbcRepository grants;@Autowired ActorAuthenticationService auth;@Autowired MockMvc http;@Autowired ObjectMapper json;
  @MockBean NextProjectClient projects;@MockBean GitHubWorkspaceClient github;@MockBean AiProviderRouter providers;
  @MockBean DeliveryWorkflowService delivery;@MockBean NextHumanOversightPort oversight;
  static final String INSTITUTION="a5bbb209-9809-5982-b8a2-293ab3fd986b";
@@ -73,7 +73,8 @@ class ProjectWorkspaceTests {
   String id=json.readTree(created).get("job_id").asText();verifyNoInteractions(delivery);
   assertEquals(id,jobs.enqueue(operator(),task,key,"DELIVERY_ADVANCE","enabled-producer","human-review",2,Instant.now().plusSeconds(600)).get("job_id"));
   jobs.execute(id);assertEquals("SUCCEEDED",jobs.inspect(operator(),task,id).get("state"));
-  assertTrue(grants.findByActorId(operator().actorId()).stream().filter(g->g.grantId().equals("delegation-"+id)).findFirst().orElseThrow().revoked());
+  assertTrue(grants.findById("delegation-"+id).orElseThrow().revoked());
+  assertTrue(grants.findByActorId(operator().actorId()).stream().noneMatch(g->g.grantId().equals("delegation-"+id)));
   assertThrows(DomainRuleException.class,()->jobs.inspect(new ActorPrincipal("human-other-proj","Other",ActorType.HUMAN),task,id));
  }
  @Test void viewRoleDoesNotConferCodeExecutionOrReviewAuthority() {
@@ -97,5 +98,56 @@ class ProjectWorkspaceTests {
   assertFalse(auth.resolveOidcSessionGrants(operator(),project,Instant.now()).isEmpty());
   assertTrue(auth.resolveOidcSessionGrants(new ActorPrincipal("worker","Worker",ActorType.AI_WORKLOAD),project,Instant.now()).isEmpty());
   assertTrue(auth.resolveOidcSessionGrants(new ActorPrincipal("other-user","Other",ActorType.HUMAN),project,Instant.now()).isEmpty());
+ }
+
+ @Test void queuedJobRechecksSourceAndRejectsLegacyDirectAdvance()throws Exception {
+  String task=(String)intake.create(operator(),"Bearer fixture",project,UUID.randomUUID().toString(),request()).get("taskId");
+  workflow.approveScope(operator(),task,"scope-"+task,"Fixture scope");
+  String id=(String)jobs.enqueue(operator(),task,UUID.randomUUID().toString(),"DELIVERY_ADVANCE","enabled-producer","human-review",1,null,"Bearer fixture").get("job_id");
+  when(projects.exportProject("Bearer fixture",project)).thenReturn(export("c".repeat(64)));
+  jobs.execute(id);
+  assertEquals("FAILED",jobs.inspect(operator(),task,id).get("state"));
+  assertEquals("STALE_REVISION",jobs.inspect(operator(),task,id).get("error_code"));
+  http.perform(post("/api/v1/tasks/"+task+"/delivery/advance").header("X-ND-Actor-Id",operator().actorId()).header("X-ND-Actor-Token","pilot-maint-token-01")
+   .header("Authorization","Bearer fixture").contentType("application/json").content("{\"producerProviderId\":\"enabled-producer\",\"reviewerProviderId\":\"human-review\"}"))
+   .andExpect(status().isConflict()).andExpect(jsonPath("$.errorCode").value("STALE_REVISION"));
+  http.perform(post("/api/v1/tasks/"+task+"/module-reports/unused/decision").header("X-ND-Actor-Id",operator().actorId()).header("X-ND-Actor-Token","pilot-maint-token-01")
+   .header("Authorization","Bearer fixture").contentType("application/json").content("{\"approved\":true,\"rationale\":\"review\"}"))
+   .andExpect(status().isConflict());
+  verifyNoInteractions(delivery);
+ }
+ @Test void jobMarkerCannotRestoreRevokedProjectPermission() {
+  String task=(String)intake.create(operator(),"Bearer fixture",project,UUID.randomUUID().toString(),request()).get("taskId");
+  workflow.approveScope(operator(),task,"scope-"+task,"Fixture scope");
+  String id=(String)jobs.enqueue(operator(),task,UUID.randomUUID().toString(),"DELIVERY_ADVANCE","enabled-producer","human-review",1,null,"Bearer fixture").get("job_id");
+  assertTrue(grants.findByActorId(operator().actorId()).stream().noneMatch(g->g.grantId().startsWith("delegation-")));
+  grants.revoke("fixture-"+project);
+  assertThrows(DomainRuleException.class,()->workflow.authorizePipelineOperator(operator(),workflow.inspectTask(task).task().getSpec()));
+  jobs.execute(id);
+  assertEquals("FAILED",db.sql("SELECT state FROM factory_jobs WHERE job_id=:id").param("id",id).query(String.class).single());
+  verifyNoInteractions(delivery);
+ }
+ @Test void recoveryOnlyFencesExpiredLeases() {
+  String task=(String)intake.create(operator(),"Bearer fixture",project,UUID.randomUUID().toString(),request()).get("taskId");
+  workflow.approveScope(operator(),task,"scope-"+task,"Fixture scope");
+  String id=(String)jobs.enqueue(operator(),task,UUID.randomUUID().toString(),"DELIVERY_ADVANCE","enabled-producer","human-review",1,null,"Bearer fixture").get("job_id");
+  db.sql("UPDATE factory_jobs SET owner_id='another-live-process',state='RUNNING',lease_expires_at=:lease WHERE job_id=:id")
+    .param("id",id).param("lease",java.sql.Timestamp.from(Instant.now().plusSeconds(60))).update();
+  jobs.recoverInterrupted();
+  assertEquals("RUNNING",jobs.inspect(operator(),task,id).get("state"));
+  db.sql("UPDATE factory_jobs SET lease_expires_at=:lease WHERE job_id=:id").param("id",id).param("lease",java.sql.Timestamp.from(Instant.now().minusSeconds(1))).update();
+  jobs.recoverInterrupted();
+  assertEquals("INTERRUPTED",jobs.inspect(operator(),task,id).get("state"));
+  jobs.execute(id);assertEquals("INTERRUPTED",jobs.inspect(operator(),task,id).get("state"));
+  verifyNoInteractions(delivery);
+ }
+ @Test void retainedGrantCannotBypassInstitutionInModuleReports() {
+  String task=(String)intake.create(operator(),"Bearer fixture",project,UUID.randomUUID().toString(),request()).get("taskId");
+  workflow.approveScope(operator(),task,"scope-"+task,"Fixture scope");
+  var now=Instant.now();
+  grants.save(new PermissionGrant("report-"+project,operator().actorId(),project,Role.ANALYST,Set.of(ActionType.SUBMIT_REVISION),Set.of(DataClassification.INTERNAL),null,now,now.plusSeconds(600),false,operator().actorId()));
+  var jwt=Jwt.withTokenValue("fixture").header("alg","RS256").subject(operator().actorId()).claim("preferred_username",operator().actorId()).claim("institution_id",UUID.randomUUID().toString()).expiresAt(now.plusSeconds(600)).build();
+  SecurityContextHolder.getContext().setAuthentication(new JwtAuthenticationToken(jwt,List.of()));
+  assertThrows(DomainRuleException.class,()->reports.submit(operator(),task,Role.ANALYST,"Wrong institution report"));
  }
 }

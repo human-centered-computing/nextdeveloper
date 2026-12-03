@@ -9,7 +9,8 @@ import org.springframework.web.bind.annotation.*;
 public class DeliveryController {
     private final DeliveryWorkflowService delivery;
     private final ActorAuthenticationService auth;
-    public DeliveryController(DeliveryWorkflowService delivery,ActorAuthenticationService auth) {this.delivery=delivery;this.auth=auth;}
+    private final org.hcc.nextdeveloper.service.application.ProjectIntakeService projects;
+    public DeliveryController(DeliveryWorkflowService delivery,ActorAuthenticationService auth,org.hcc.nextdeveloper.service.application.ProjectIntakeService projects) {this.delivery=delivery;this.auth=auth;this.projects=projects;}
     @GetMapping
     public Map<String,Object> status(@PathVariable String taskId,
             @RequestHeader(value=ActorAuthenticationService.HEADER_ACTOR_ID,required=false) String actor,
@@ -19,32 +20,42 @@ public class DeliveryController {
     @PostMapping
     public Map<String,Object> initialize(@PathVariable String taskId,
             @RequestHeader(value=ActorAuthenticationService.HEADER_ACTOR_ID,required=false) String actor,
-            @RequestHeader(value=ActorAuthenticationService.HEADER_ACTOR_TOKEN,required=false) String token,@RequestBody Initialization request) {
-        return delivery.initialize(auth.authenticate(actor,token),taskId,request.profile(),request.developmentMode()==null?"AI":request.developmentMode());
+            @RequestHeader(value=ActorAuthenticationService.HEADER_ACTOR_TOKEN,required=false) String token, @RequestHeader(value="Authorization",required=false) String authorization,@RequestBody Initialization request) {
+        var principal=auth.authenticate(actor,token);
+        projects.requireFresh(authorization,taskId);
+        return delivery.initialize(principal,taskId,request.profile(),request.developmentMode()==null?"AI":request.developmentMode());
     }
     @PostMapping("/advance")
     public Map<String,Object> advance(@PathVariable String taskId,
             @RequestHeader(value=ActorAuthenticationService.HEADER_ACTOR_ID,required=false) String actor,
-            @RequestHeader(value=ActorAuthenticationService.HEADER_ACTOR_TOKEN,required=false) String token,@RequestBody Advance request) {
-        return delivery.advance(auth.authenticate(actor,token),taskId,request.producerProviderId(),request.reviewerProviderId(),request.maxRounds()==null?2:request.maxRounds());
+            @RequestHeader(value=ActorAuthenticationService.HEADER_ACTOR_TOKEN,required=false) String token, @RequestHeader(value="Authorization",required=false) String authorization,@RequestBody Advance request) {
+        var principal=auth.authenticate(actor,token);
+        projects.requireFresh(authorization,taskId);
+        return delivery.advance(principal,taskId,request.producerProviderId(),request.reviewerProviderId(),request.maxRounds()==null?2:request.maxRounds());
     }
     @PostMapping("/publish")
     public Map<String,Object> publish(@PathVariable String taskId,
             @RequestHeader(value=ActorAuthenticationService.HEADER_ACTOR_ID,required=false) String actor,
-            @RequestHeader(value=ActorAuthenticationService.HEADER_ACTOR_TOKEN,required=false) String token) {
-        return delivery.publish(auth.authenticate(actor,token),taskId);
+            @RequestHeader(value=ActorAuthenticationService.HEADER_ACTOR_TOKEN,required=false) String token, @RequestHeader(value="Authorization",required=false) String authorization) {
+        var principal=auth.authenticate(actor,token);
+        projects.requireFresh(authorization,taskId);
+        return delivery.publish(principal,taskId);
     }
     @PostMapping("/deploy")
     public Map<String,Object> deploy(@PathVariable String taskId,
             @RequestHeader(value=ActorAuthenticationService.HEADER_ACTOR_ID,required=false) String actor,
-            @RequestHeader(value=ActorAuthenticationService.HEADER_ACTOR_TOKEN,required=false) String token) {
-        return delivery.deploy(auth.authenticate(actor,token),taskId);
+            @RequestHeader(value=ActorAuthenticationService.HEADER_ACTOR_TOKEN,required=false) String token, @RequestHeader(value="Authorization",required=false) String authorization) {
+        var principal=auth.authenticate(actor,token);
+        projects.requireFresh(authorization,taskId);
+        return delivery.deploy(principal,taskId);
     }
     @PostMapping("/human-code")
     public Map<String,Object> humanCode(@PathVariable String taskId,
             @RequestHeader(value=ActorAuthenticationService.HEADER_ACTOR_ID,required=false) String actor,
-            @RequestHeader(value=ActorAuthenticationService.HEADER_ACTOR_TOKEN,required=false) String token,@RequestBody Map<String,Object> bundle) {
-        try { return delivery.submitHumanCode(auth.authenticate(actor,token),taskId,new com.fasterxml.jackson.databind.ObjectMapper().writeValueAsString(bundle)); }
+            @RequestHeader(value=ActorAuthenticationService.HEADER_ACTOR_TOKEN,required=false) String token, @RequestHeader(value="Authorization",required=false) String authorization,@RequestBody Map<String,Object> bundle) {
+        var principal=auth.authenticate(actor,token);
+        projects.requireFresh(authorization,taskId);
+        try { return delivery.submitHumanCode(principal,taskId,new com.fasterxml.jackson.databind.ObjectMapper().writeValueAsString(bundle)); }
         catch(com.fasterxml.jackson.core.JsonProcessingException e) { throw new IllegalArgumentException(e); }
     }
     @PostMapping("/reconcile")

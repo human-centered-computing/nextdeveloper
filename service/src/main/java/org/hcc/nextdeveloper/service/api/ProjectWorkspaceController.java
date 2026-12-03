@@ -37,7 +37,7 @@ public class ProjectWorkspaceController {
         var principal=auth.authenticate(actor,token);workflow.authorizeTaskRead(principal,taskId);projects.requireFresh(authorization,taskId);
         var authentication=SecurityContextHolder.getContext().getAuthentication();
         var expiry=authentication instanceof JwtAuthenticationToken jwt?jwt.getToken().getExpiresAt():null;
-        return jobs.enqueue(principal,taskId,key,request.operation(),request.producerProviderId(),request.reviewerProviderId(),request.maxRounds()==null?2:request.maxRounds(),expiry);
+        return jobs.enqueue(principal,taskId,key,request.operation(),request.producerProviderId(),request.reviewerProviderId(),request.maxRounds()==null?2:request.maxRounds(),expiry,authorization);
     }
     @GetMapping("/tasks/{taskId}/jobs")
     public List<Map<String,Object>> list(@PathVariable String taskId,

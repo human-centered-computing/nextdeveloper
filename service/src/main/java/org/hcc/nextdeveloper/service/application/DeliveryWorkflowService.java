@@ -104,6 +104,7 @@ public class DeliveryWorkflowService {
         claim(taskId,"ADVANCE");
         try {
             for(Role role:DeliveryGate.ROLES) {
+                JobExecutionGuard.check();
                 if(role==Role.DEVOPS) { gate.context(taskId,role);verify(actor,taskId); }
                 try { gate.approved(taskId,role);continue; } catch(DomainRuleException ignored) { }
                 if(role==Role.DEVELOPER) {
@@ -165,6 +166,7 @@ public class DeliveryWorkflowService {
                         content="# "+role+" — AI proposal\nProvider: "+draft.providerId()+"\nModel: "+draft.modelVersion()
                             +"\nAI request: "+draft.requestId()+"\n"+draft.proposedArtifactSummary()+"\nLimitations: "+draft.limitations();
                     }
+                    JobExecutionGuard.check();
                     String report=reports.submit(specialist,taskId,role,content);
                     return Map.of("status","WAITING_HUMAN","role",role,"reportId",report);
                 } finally { grants.revoke(grant); }

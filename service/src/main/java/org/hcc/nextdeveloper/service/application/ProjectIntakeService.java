@@ -97,7 +97,7 @@ public class ProjectIntakeService {
         var binding=binding(task);if(binding.isEmpty())return;
         var current=projects.exportProject(authorization,(String)binding.get().get("project_id"));
         validate(current,(String)binding.get().get("project_id"));
-        if(!Objects.equals(binding.get().get("source_digest"),current.get("sourceDigest")))
+        if(!Objects.equals(binding.get().get("institution_id"),current.get("institutionId")) || !Objects.equals(binding.get().get("source_revision"),current.get("sourceVersion")) || !Objects.equals(binding.get().get("source_digest"),current.get("sourceDigest")))
             throw rule(ErrorCode.STALE_REVISION,"NextProject source changed; import a new scoped task instead of reusing old approvals");
     }
     private void validate(Map<String,Object> export,String project) {

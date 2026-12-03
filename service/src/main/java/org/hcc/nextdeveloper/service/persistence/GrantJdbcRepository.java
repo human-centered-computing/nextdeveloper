@@ -78,7 +78,7 @@ public class GrantJdbcRepository {
     }
 
     public List<PermissionGrant> findByActorId(String actorId) {
-        return jdbc.sql("SELECT * FROM permission_grants WHERE actor_id = :actorId ORDER BY issued_at ASC")
+        return jdbc.sql("SELECT * FROM permission_grants WHERE actor_id = :actorId AND grant_id NOT LIKE 'delegation-%' ORDER BY issued_at ASC")
                 .param("actorId", actorId)
                 .query((rs, rowNum) -> mapRow(
                         rs.getString("grant_id"),

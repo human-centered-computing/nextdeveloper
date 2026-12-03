@@ -149,9 +149,11 @@ public class FactoryController {
             @RequestHeader(value = ActorAuthenticationService.HEADER_ACTOR_ID, required = false) String actorId,
             @RequestHeader(value = ActorAuthenticationService.HEADER_ACTOR_TOKEN, required = false) String token,
             @PathVariable String taskId,
+            @RequestHeader(value="Authorization",required=false) String authorization,
             @RequestBody AssignTaskRequest req
     ) {
         ActorPrincipal actor = authService.authenticate(actorId, token);
+        projectIntake.requireFresh(authorization,taskId);
         TaskInspectionView current = workflowService.inspectTask(taskId);
         Instant now = clock.instant();
         Instant expiresAt = req.expiresAt() != null ? req.expiresAt() : now.plus(Duration.ofHours(4));
@@ -177,9 +179,11 @@ public class FactoryController {
             @RequestHeader(value = ActorAuthenticationService.HEADER_ACTOR_ID, required = false) String actorId,
             @RequestHeader(value = ActorAuthenticationService.HEADER_ACTOR_TOKEN, required = false) String token,
             @PathVariable String taskId,
+            @RequestHeader(value="Authorization",required=false) String authorization,
             @RequestBody(required = false) StartWorkRequest req
     ) {
         ActorPrincipal actor = authService.authenticate(actorId, token);
+        projectIntake.requireFresh(authorization,taskId);
         String eventId = req != null ? nonBlankOrDefault(req.eventId(), "evt-start-" + UUID.randomUUID())
                 : "evt-start-" + UUID.randomUUID();
         return workflowService.startWork(actor, taskId, eventId);
@@ -190,9 +194,11 @@ public class FactoryController {
             @RequestHeader(value = ActorAuthenticationService.HEADER_ACTOR_ID, required = false) String actorId,
             @RequestHeader(value = ActorAuthenticationService.HEADER_ACTOR_TOKEN, required = false) String token,
             @PathVariable String taskId,
+            @RequestHeader(value="Authorization",required=false) String authorization,
             @RequestBody ExecuteAiRequest req
     ) {
         ActorPrincipal actor = authService.authenticate(actorId, token);
+        projectIntake.requireFresh(authorization,taskId);
         FactoryTask task = workflowService.inspectTask(taskId).task();
         String requestId = nonBlankOrDefault(req.requestId(), "aireq-" + UUID.randomUUID());
         int maxAttempts = req.maxAttempts() == null ? 2 : req.maxAttempts();
@@ -216,9 +222,11 @@ public class FactoryController {
             @RequestHeader(value = ActorAuthenticationService.HEADER_ACTOR_ID, required = false) String actorId,
             @RequestHeader(value = ActorAuthenticationService.HEADER_ACTOR_TOKEN, required = false) String token,
             @PathVariable String taskId,
+            @RequestHeader(value="Authorization",required=false) String authorization,
             @RequestBody SubmitRevisionRequest req
     ) {
         ActorPrincipal uploader = authService.authenticate(actorId, token);
+        projectIntake.requireFresh(authorization,taskId);
         String eventId = nonBlankOrDefault(req.eventId(), "evt-rev-" + UUID.randomUUID());
         return workflowService.submitRevision(
                 uploader, taskId, eventId, req.artifactId(), req.revisionId(),
@@ -231,9 +239,11 @@ public class FactoryController {
             @RequestHeader(value = ActorAuthenticationService.HEADER_ACTOR_ID, required = false) String actorId,
             @RequestHeader(value = ActorAuthenticationService.HEADER_ACTOR_TOKEN, required = false) String token,
             @PathVariable String taskId,
+            @RequestHeader(value="Authorization",required=false) String authorization,
             @RequestBody IndependentCheckRequest req
     ) {
         ActorPrincipal reviewer = authService.authenticate(actorId, token);
+        projectIntake.requireFresh(authorization,taskId);
         String eventId = nonBlankOrDefault(req.eventId(), "evt-chk-" + UUID.randomUUID());
         return workflowService.recordIndependentCheck(
                 reviewer, taskId, eventId, req.revisionId(), req.checkType(),
@@ -263,9 +273,11 @@ public class FactoryController {
             @RequestHeader(value = ActorAuthenticationService.HEADER_ACTOR_ID, required = false) String actorId,
             @RequestHeader(value = ActorAuthenticationService.HEADER_ACTOR_TOKEN, required = false) String token,
             @PathVariable String taskId,
+            @RequestHeader(value="Authorization",required=false) String authorization,
             @RequestBody DeliverRequest req
     ) {
         ActorPrincipal actor = authService.authenticate(actorId, token);
+        projectIntake.requireFresh(authorization,taskId);
         String eventId = nonBlankOrDefault(req.eventId(), "evt-del-" + UUID.randomUUID());
         return workflowService.deliverSimulated(actor, taskId, eventId, req.revisionId(), req.deliveryNote());
     }
@@ -275,9 +287,11 @@ public class FactoryController {
             @RequestHeader(value = ActorAuthenticationService.HEADER_ACTOR_ID, required = false) String actorId,
             @RequestHeader(value = ActorAuthenticationService.HEADER_ACTOR_TOKEN, required = false) String token,
             @PathVariable String taskId,
+            @RequestHeader(value="Authorization",required=false) String authorization,
             @RequestBody(required = false) RunPipelineRequest req
     ) {
         ActorPrincipal actor = authService.authenticate(actorId, token);
+        projectIntake.requireFresh(authorization,taskId);
         String producer = req != null ? req.producerProviderId() : "mock-codex";
         String reviewer = req != null ? req.reviewerProviderId() : "mock-gemini";
         int maxRounds = (req != null && req.maxRounds() != null) ? req.maxRounds() : 3;
@@ -318,9 +332,11 @@ public class FactoryController {
             @RequestHeader(value = ActorAuthenticationService.HEADER_ACTOR_ID, required = false) String actorId,
             @RequestHeader(value = ActorAuthenticationService.HEADER_ACTOR_TOKEN, required = false) String token,
             @PathVariable String taskId,
+            @RequestHeader(value="Authorization",required=false) String authorization,
             @RequestBody(required = false) java.util.Map<String, String> req
     ) {
         ActorPrincipal actor = authService.authenticate(actorId, token);
+        projectIntake.requireFresh(authorization,taskId);
         String runId = req != null ? req.get("runId") : null;
         String targetSubdir = req != null ? req.get("targetSubdir") : null;
         return pipelineOrchestrator.publishApprovedRunToGitHub(actor, taskId, runId, targetSubdir);
@@ -342,9 +358,11 @@ public class FactoryController {
             @RequestHeader(value = ActorAuthenticationService.HEADER_ACTOR_ID, required = false) String actorId,
             @RequestHeader(value = ActorAuthenticationService.HEADER_ACTOR_TOKEN, required = false) String token,
             @PathVariable String taskId,
+            @RequestHeader(value="Authorization",required=false) String authorization,
             @RequestBody(required = false) java.util.Map<String, Object> req
     ) {
         ActorPrincipal actor = authService.authenticate(actorId, token);
+        projectIntake.requireFresh(authorization,taskId);
         String producer = req != null && req.get("producerProviderId") != null ? String.valueOf(req.get("producerProviderId")) : "codex-cli";
         String reviewer = req != null && req.get("reviewerProviderId") != null ? String.valueOf(req.get("reviewerProviderId")) : "local-llm";
         int maxRounds = req != null && req.get("maxRounds") instanceof Number n ? n.intValue() : 2;
@@ -357,9 +375,11 @@ public class FactoryController {
             @RequestHeader(value = ActorAuthenticationService.HEADER_ACTOR_ID, required = false) String actorId,
             @RequestHeader(value = ActorAuthenticationService.HEADER_ACTOR_TOKEN, required = false) String token,
             @PathVariable String taskId,
+            @RequestHeader(value="Authorization",required=false) String authorization,
             @PathVariable int stageOrder
     ) {
         ActorPrincipal actor = authService.authenticate(actorId, token);
+        projectIntake.requireFresh(authorization,taskId);
         return twelveRoleService.publishStageToGitHub(actor, taskId, stageOrder);
     }
 
