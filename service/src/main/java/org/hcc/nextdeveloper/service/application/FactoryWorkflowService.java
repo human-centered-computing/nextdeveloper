@@ -58,6 +58,7 @@ public class FactoryWorkflowService {
     private final NextLogAuditForwarder nextLogAuditForwarder;
     private final PipelineRunJdbcRepository pipelineRunRepository;
     private final Clock clock;
+    private final DeliveryGate delivery;
 
     public FactoryWorkflowService(
             WorkflowEngine engine,
@@ -72,7 +73,8 @@ public class FactoryWorkflowService {
             NextRoadmapPort nextRoadmapPort,
             NextLogAuditForwarder nextLogAuditForwarder,
             PipelineRunJdbcRepository pipelineRunRepository,
-            Clock clock
+            Clock clock,
+            DeliveryGate delivery
     ) {
         this.engine = engine;
         this.authorizationPolicy = authorizationPolicy;
@@ -87,6 +89,7 @@ public class FactoryWorkflowService {
         this.nextLogAuditForwarder = nextLogAuditForwarder;
         this.pipelineRunRepository = pipelineRunRepository;
         this.clock = clock;
+        this.delivery = delivery;
     }
 
     @Transactional
@@ -160,7 +163,7 @@ public class FactoryWorkflowService {
         }
         List<PermissionGrant> grants = effectiveGrants(actor, task.getSpec().projectId(), now);
         authorizationPolicy.authorize(
-                actor, grants, task.getSpec().projectId(), ActionType.EXECUTE_AI,
+                actor, grants.stream().filter(g -> g.role() == request.role()).toList(), task.getSpec().projectId(), ActionType.EXECUTE_AI,
                 task.getSpec().dataClassification(), assignment.assignmentId(), now
         );
 
@@ -240,7 +243,9 @@ public class FactoryWorkflowService {
         FactoryTask task = loadTaskOrThrow(taskId);
         Instant now = clock.instant();
         List<PermissionGrant> grants = effectiveGrants(approver, task.getSpec().projectId(), now);
+        delivery.assertDecisionAllowed(taskId);
         String decisionId = "dec-" + UUID.randomUUID();
+        if (decisionType == DecisionType.APPROVE) delivery.release(taskId,revisionId);
         engine.recordHumanDecision(eventId, decisionId, approver, grants, task,
                 revisionId, decisionType, rationale, limitations, now);
         taskRepository.update(task);
@@ -260,6 +265,8 @@ public class FactoryWorkflowService {
         FactoryTask task = loadTaskOrThrow(taskId);
         Instant now = clock.instant();
         List<PermissionGrant> grants = effectiveGrants(actor, task.getSpec().projectId(), now);
+        if(delivery.managed(taskId)) throw new DomainRuleException(ErrorCode.INVALID_STATE_TRANSITION,
+                "Real delivery requires /delivery/deploy; simulated delivery is unavailable for this task");
         engine.deliverSimulated(eventId, actor, grants, task, revisionId, deliveryNote, now);
         taskRepository.update(task);
         emitLatestAuditToOutbox(task, now);

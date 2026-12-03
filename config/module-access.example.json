@@ -1,0 +1,197 @@
+{
+  "schemaVersion": 1,
+  "projectId": "proj-nextcode-synthetic",
+  "status": "local-pilot",
+  "modules": [
+    {
+      "stage": 1,
+      "role": "ORCHESTRATOR",
+      "workspaceRepository": "human-centered-computing/nextdeveloper",
+      "exampleActorId": "demo-orchestrator",
+      "actorType": "HUMAN",
+      "classifications": [
+        "PUBLIC",
+        "INTERNAL"
+      ],
+      "actions": [
+        "START_WORK",
+        "EXECUTE_AI",
+        "SUBMIT_REVISION"
+      ]
+    },
+    {
+      "stage": 2,
+      "role": "ANALYST",
+      "workspaceRepository": "human-centered-computing/nextroadmap",
+      "exampleActorId": "demo-analyst",
+      "actorType": "HUMAN",
+      "classifications": [
+        "PUBLIC",
+        "INTERNAL"
+      ],
+      "actions": [
+        "START_WORK",
+        "EXECUTE_AI",
+        "SUBMIT_REVISION"
+      ]
+    },
+    {
+      "stage": 3,
+      "role": "HUMAN_CENTERED_TRANSFORMATION_ARCHITECT",
+      "workspaceRepository": "human-centered-computing/nexthumancenteredtransformationarchitect",
+      "exampleActorId": "demo-human_centered_transformation_architect",
+      "actorType": "HUMAN",
+      "classifications": [
+        "PUBLIC",
+        "INTERNAL"
+      ],
+      "actions": [
+        "START_WORK",
+        "EXECUTE_AI",
+        "SUBMIT_REVISION"
+      ]
+    },
+    {
+      "stage": 4,
+      "role": "OPEN_SOURCE_SPECIALIST",
+      "workspaceRepository": "human-centered-computing/nextopensource",
+      "exampleActorId": "demo-open_source_specialist",
+      "actorType": "HUMAN",
+      "classifications": [
+        "PUBLIC",
+        "INTERNAL"
+      ],
+      "actions": [
+        "START_WORK",
+        "EXECUTE_AI",
+        "SUBMIT_REVISION"
+      ]
+    },
+    {
+      "stage": 5,
+      "role": "ARCHITECT",
+      "workspaceRepository": "human-centered-computing/nextarchitecture",
+      "exampleActorId": "demo-architect",
+      "actorType": "HUMAN",
+      "classifications": [
+        "PUBLIC",
+        "INTERNAL"
+      ],
+      "actions": [
+        "START_WORK",
+        "EXECUTE_AI",
+        "SUBMIT_REVISION"
+      ]
+    },
+    {
+      "stage": 6,
+      "role": "UX_UI_DESIGNER",
+      "workspaceRepository": "human-centered-computing/nextdesign",
+      "exampleActorId": "demo-ux_ui_designer",
+      "actorType": "HUMAN",
+      "classifications": [
+        "PUBLIC",
+        "INTERNAL"
+      ],
+      "actions": [
+        "START_WORK",
+        "EXECUTE_AI",
+        "SUBMIT_REVISION"
+      ]
+    },
+    {
+      "stage": 7,
+      "role": "DEVELOPER",
+      "workspaceRepository": "human-centered-computing/nextcode",
+      "exampleActorId": "demo-developer",
+      "actorType": "HUMAN",
+      "classifications": [
+        "PUBLIC",
+        "INTERNAL"
+      ],
+      "actions": [
+        "START_WORK",
+        "EXECUTE_AI",
+        "SUBMIT_REVISION"
+      ]
+    },
+    {
+      "stage": 8,
+      "role": "TEST_SPECIALIST",
+      "workspaceRepository": "human-centered-computing/nextsecurity",
+      "exampleActorId": "demo-test_specialist",
+      "actorType": "HUMAN",
+      "classifications": [
+        "PUBLIC",
+        "INTERNAL"
+      ],
+      "actions": [
+        "START_WORK",
+        "EXECUTE_AI",
+        "SUBMIT_REVISION"
+      ]
+    },
+    {
+      "stage": 9,
+      "role": "SECURITY_SPECIALIST",
+      "workspaceRepository": "human-centered-computing/nextsecurity",
+      "exampleActorId": "demo-security_specialist",
+      "actorType": "HUMAN",
+      "classifications": [
+        "PUBLIC",
+        "INTERNAL"
+      ],
+      "actions": [
+        "START_WORK",
+        "EXECUTE_AI",
+        "SUBMIT_REVISION"
+      ]
+    },
+    {
+      "stage": 10,
+      "role": "AUDITOR",
+      "workspaceRepository": "human-centered-computing/nextaudit",
+      "exampleActorId": "demo-auditor",
+      "actorType": "HUMAN",
+      "classifications": [
+        "PUBLIC",
+        "INTERNAL"
+      ],
+      "actions": [
+        "START_WORK",
+        "EXECUTE_AI",
+        "SUBMIT_REVISION"
+      ]
+    },
+    {
+      "stage": 11,
+      "role": "DEVOPS",
+      "workspaceRepository": "human-centered-computing/nextdevops",
+      "exampleActorId": "demo-devops",
+      "actorType": "HUMAN",
+      "classifications": [
+        "PUBLIC",
+        "INTERNAL"
+      ],
+      "actions": [
+        "START_WORK",
+        "EXECUTE_AI",
+        "SUBMIT_REVISION"
+      ]
+    },
+    {
+      "stage": 12,
+      "role": "HUMAN_APPROVER",
+      "workspaceRepository": "human-centered-computing/nextapproval",
+      "exampleActorId": "demo-human_approver",
+      "actorType": "HUMAN",
+      "classifications": [
+        "PUBLIC",
+        "INTERNAL"
+      ],
+      "actions": [
+        "APPROVE_HUMAN_DECISION"
+      ]
+    }
+  ]
+}

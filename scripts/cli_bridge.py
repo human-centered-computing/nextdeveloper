@@ -26,6 +26,7 @@ from pathlib import Path
 from typing import Any
 
 import docker_verifier
+import delivery_bridge
 import github_bridge
 
 MAX_PROMPT_CHARS = 16_000
@@ -264,13 +265,15 @@ def make_handler(expected_token: str, executor=execute_cli, prober=probe_provide
             self._send_json(HTTPStatus.NOT_FOUND, {"error": "not_found"})
 
         def do_POST(self) -> None:
-            if self.path not in ("/v1/execute", "/v1/github/resolve-head", "/v1/github/snapshot", "/v1/github/publish-branch", "/v1/docker/verify-product"):
+            if self.path not in ("/v1/execute", "/v1/github/resolve-head", "/v1/github/snapshot", "/v1/github/publish-branch", "/v1/docker/verify-product", "/v1/delivery/source", "/v1/delivery/publish", "/v1/delivery/release", "/v1/delivery/profile"):
                 self._send_json(HTTPStatus.NOT_FOUND, {"error": "not_found"})
                 return
             if not self._check_auth():
                 self._send_json(HTTPStatus.UNAUTHORIZED, {"error": "unauthorized"})
                 return
             max_body = 512_000 if self.path in ("/v1/github/publish-branch", "/v1/docker/verify-product") else 65_536
+            if self.path.startswith("/v1/delivery/"):
+                max_body = 12 * 1024 * 1024
             try:
                 length = int(self.headers.get("Content-Length", "0"))
                 if length <= 0 or length > max_body:
@@ -279,6 +282,23 @@ def make_handler(expected_token: str, executor=execute_cli, prober=probe_provide
                 body = json.loads(self.rfile.read(length).decode("utf-8"))
             except Exception as exc:
                 self._send_json(HTTPStatus.BAD_REQUEST, {"error": f"invalid_json: {exc}"})
+                return
+
+            if self.path.startswith("/v1/delivery/"):
+                try:
+                    if self.path.endswith("/source"):
+                        result = delivery_bridge.source(body.get("repositoryRef"), body.get("sourceRevision"))
+                    elif self.path.endswith("/profile"):
+                        result = delivery_bridge.describe(body.get("repositoryRef"), body.get("profile"))
+                    elif self.path.endswith("/publish"):
+                        result = delivery_bridge.publish(body)
+                    else:
+                        result = delivery_bridge.release(body)
+                    self._send_json(HTTPStatus.OK, result)
+                except (ValueError, PermissionError) as exc:
+                    self._send_json(HTTPStatus.UNPROCESSABLE_ENTITY, {"error": str(exc)})
+                except Exception:
+                    self._send_json(HTTPStatus.SERVICE_UNAVAILABLE, {"error": "Delivery action failed; inspect operator logs and reconcile before retry"})
                 return
 
             if self.path == "/v1/github/resolve-head":

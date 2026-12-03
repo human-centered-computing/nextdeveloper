@@ -1,3 +1,4 @@
+const MODULE_ROLES = ["ORCHESTRATOR", "ANALYST", "HUMAN_CENTERED_TRANSFORMATION_ARCHITECT", "OPEN_SOURCE_SPECIALIST", "ARCHITECT", "UX_UI_DESIGNER", "DEVELOPER", "TEST_SPECIALIST", "SECURITY_SPECIALIST", "AUDITOR", "DEVOPS", "HUMAN_APPROVER"];
 const PILOT_ACTORS = [
   { id: 'human-maintainer-1', label: 'Maintainer (human-maintainer-1)', token: 'pilot-maint-token-01' },
   { id: 'human-approver-1', label: 'Human Approver (human-approver-1)', token: 'pilot-approver-token-01' },
@@ -7,6 +8,11 @@ const PILOT_ACTORS = [
   { id: 'human-sec-reviewer-1', label: 'Independent Reviewer (human-sec-reviewer-1)', token: 'pilot-reviewer-token-01' },
   { id: 'human-other-proj', label: 'Other Project Actor (human-other-proj)', token: 'pilot-other-token-01' }
 ];
+
+PILOT_ACTORS.push(...MODULE_ROLES.map(role => ({
+  id: `demo-${role.toLowerCase()}`, label: `Demo ${role}`,
+  token: `pilot-${role.toLowerCase()}-demo-only`
+})));
 
 const BASE_PATH = window.location.pathname.startsWith('/nextdeveloper') ? '/nextdeveloper' : '';
 
@@ -816,11 +822,17 @@ async function loadTaskDetail(taskId) {
   state.selectedTaskId = taskId;
   renderTaskList();
   try {
-    const [detail, stages] = await Promise.all([
+    const [detail, stages, reports, history, delivery] = await Promise.all([
       apiFetch(`/api/v1/tasks/${encodeURIComponent(taskId)}`),
-      apiFetch(`/api/v1/tasks/${encodeURIComponent(taskId)}/role-stages`).catch(() => [])
+      apiFetch(`/api/v1/tasks/${encodeURIComponent(taskId)}/role-stages`),
+      apiFetch(`/api/v1/tasks/${encodeURIComponent(taskId)}/module-reports`),
+      apiFetch(`/api/v1/tasks/${encodeURIComponent(taskId)}/role-stages/history`),
+      apiFetch(`/api/v1/tasks/${encodeURIComponent(taskId)}/delivery`)
     ]);
     state.selectedDetail = detail;
+    state.moduleReports = reports;
+    state.delivery = delivery;
+    state.stageHistory = history;
     state.selectedRoleStages = Array.isArray(stages) ? stages : [];
     renderTaskDetail();
   } catch (err) { showToast(err.message, true); }
@@ -920,8 +932,8 @@ function renderTaskDetail() {
       </label>
       <div class="actions-grid" style="margin-bottom:0">
         <button type="button" class="btn" id="act-scope">${t('btnScope')}</button>
-        <button type="button" class="btn btn-primary" id="act-run-12role">🚀 12 Rol Sıralı Üretim + Docker/NextLife</button>
-        <button type="button" class="btn" id="act-run-pipeline">▶ ${t('btnRunPipeline')}</button>
+        <button type="button" class="btn btn-primary" id="act-run-12role"${state.delivery?.managed ? ' hidden' : ''}>🚀 12 Rol Sıralı Üretim + Docker/NextLife</button>
+        <button type="button" class="btn" id="act-run-pipeline"${state.delivery?.managed ? ' hidden' : ''}>▶ ${t('btnRunPipeline')}</button>
       </div>
     </div>
 
@@ -948,11 +960,43 @@ function renderTaskDetail() {
       </table>
     ` : ''}
 
-    <h3>${t('sectionHumanGate')}</h3>
+    <h3>${t('deliveryTitle')}</h3>
+    <p>${t('deliveryNotice')}</p>
+    <p><strong>${escapeHtml(state.delivery?.nextRole || '')}</strong> ${escapeHtml(state.delivery?.release_status || '')}</p>
+    ${state.delivery?.managed ? `<p>${t('deliveryProfile')}: ${escapeHtml(state.delivery.profile)} · ${escapeHtml(state.delivery.environment_name)} · ${escapeHtml(state.delivery.development_mode)}</p>` : `
+      <label>${t('deliveryProfile')}<input id="delivery-profile" placeholder="example-staging" /></label>
+      <label>${t('deliveryMode')}<select id="delivery-mode"><option>AI</option><option>HUMAN</option><option>HYBRID</option></select></label>
+      <button type="button" class="btn" id="delivery-init" ${state.delivery?.enabled ? '' : 'disabled'}>${t('deliveryInit')}</button>`}
+    ${state.delivery?.managed ? `<label>${t('deliveryReviewMode')}<select id="delivery-review-mode"><option value="AI">AI</option><option value="HUMAN">${t('deliveryHumanReview')}</option></select></label><div class="actions-grid">
+      <button type="button" class="btn" id="delivery-next">${t('deliveryNext')}</button>
+      <button type="button" class="btn" id="delivery-publish">${t('deliveryPublish')}</button>
+      <button type="button" class="btn" id="delivery-deploy">${t('deliveryDeploy')}</button><button type="button" class="btn" id="delivery-reconcile">${t('deliveryReconcile')}</button>
+    </div><details><summary>${t('deliveryHumanCode')}</summary><p>${t('deliveryHumanHint')}</p>
+      <label>${t('deliveryFiles')}<input id="delivery-human-files" type="file" webkitdirectory multiple /></label>
+      <label>${t('deliveryTest')}<select id="delivery-human-test"><option value="python3 -m unittest discover -s tests -v">Python</option><option value="sh tests/run_tests.sh">tests/run_tests.sh</option></select></label>
+      <details><summary>${t('deliveryAdvanced')}</summary><textarea id="delivery-human-code" rows="8" aria-label="${t('deliveryAdvanced')}"></textarea></details>
+      <button type="button" class="btn" id="delivery-human-submit">${t('deliveryHumanSubmit')}</button></details>` : ''}
+    <h3>${t('moduleWorkspace')}</h3>
+    <p class="muted">${t('moduleNotice')}</p>
+    <label>${t('moduleRole')}<select id="module-role">${MODULE_ROLES.filter(r => r !== 'HUMAN_APPROVER').map(r => `<option>${r}</option>`).join('')}</select></label>
+    <label>${t('moduleContent')}<textarea id="module-content" maxlength="65536" rows="6"></textarea></label>
+    <button type="button" class="btn" id="module-assist">${t('moduleAssist')}</button>
+    <button type="button" class="btn" id="module-submit">${t('moduleSubmit')}</button>
+    ${(state.moduleReports || []).map(r => `<details><summary>${escapeHtml(r.role)} · ${escapeHtml(r.author_id)} · ${r.approved === true ? t('moduleApproved') : r.approved === false ? t('moduleChanges') : t('moduleWaiting')}</summary>
+      <p><code>${escapeHtml(r.report_id)}</code> · ${escapeHtml(r.created_at)} · ${escapeHtml(r.source_revision)}</p>
+      <pre class="console-view">${escapeHtml(r.content)}</pre>
+      ${r.reviewer_id ? `<p>${escapeHtml(r.reviewer_id)}: ${escapeHtml(r.rationale)}</p>` : `<label>${t('moduleRationale')}<textarea class="module-rationale" rows="2"></textarea></label><button type="button" class="btn module-decision" data-report="${escapeHtml(r.report_id)}" data-approved="true">${t('moduleApprove')}</button><button type="button" class="btn module-decision" data-report="${escapeHtml(r.report_id)}" data-approved="false">${t('moduleRequestChanges')}</button>`}
+    </details>`).join('')}
+    <details><summary>${t('moduleHistory')} (${(state.stageHistory || []).length})</summary>
+      ${(state.stageHistory || []).map(r => `<details><summary>${escapeHtml(r.role)} · ${escapeHtml(r.status)} · ${escapeHtml(r.created_at)}</summary><pre class="console-view">${escapeHtml(r.artifact_content || '')}</pre></details>`).join('')}
+    </details>
+
+    <h3>${t('sectionHumanGate')}</h3><label>${t('moduleRationale')}<textarea id="final-decision-rationale" rows="3"></textarea></label>
     <div class="actions-grid">
       <button type="button" class="btn btn-success" id="act-approve">${t('btnApprove')}</button>
-      <button type="button" class="btn btn-primary" id="act-publish-gh"${(task.state === 'HUMAN_APPROVED' || task.state === 'DELIVERED') && latestRun?.generatedFilesJson ? '' : ' disabled title="Requires HUMAN_APPROVED state with verified artifacts"'}>🐙 GitHub Dal &amp; PR Gönder (nd/...)</button>
-      <button type="button" class="btn btn-primary" id="act-deliver">${t('btnDeliver')}</button>
+      <button type="button" class="btn btn-primary" id="act-publish-gh"${state.delivery?.managed ? ' hidden' : ''}${(task.state === 'HUMAN_APPROVED' || task.state === 'DELIVERED') && latestRun?.generatedFilesJson ? '' : ' disabled title="Requires HUMAN_APPROVED state with verified artifacts"'}>🐙 GitHub Dal &amp; PR Gönder (nd/...)</button>
+      <button type="button" class="btn btn-primary" id="act-deliver"${state.delivery?.managed ? ' hidden' : ''}>${t('btnDeliver')}</button>
+      <button type="button" class="btn" id="act-request-changes">${t('moduleRequestChanges')}</button>
       <button type="button" class="btn btn-warn" id="act-block">${t('btnStopBlock')}</button>
       <button type="button" class="btn btn-danger" id="act-cancel">${t('btnCancel')}</button>
     </div>
@@ -1029,6 +1073,72 @@ function renderTaskDetail() {
     apiFetch(`/api/v1/tasks/${id}/scope`, { method: 'POST', body: JSON.stringify({ rationale: 'Human scope approved via Factory UI' }) }),
     'Scope approved by human.'
   );
+  const deliveryBase = `/api/v1/tasks/${encodeURIComponent(state.selectedTaskId)}/delivery`;
+  const initDelivery = document.getElementById('delivery-init');
+  if (initDelivery) initDelivery.onclick = () => runAction(() => apiFetch(deliveryBase, {
+    method: 'POST', body: JSON.stringify({profile: document.getElementById('delivery-profile').value, developmentMode: document.getElementById('delivery-mode').value})
+  }), t('deliveryUpdated'));
+  const nextDelivery = document.getElementById('delivery-next');
+  if (nextDelivery) nextDelivery.onclick = () => runAction(() => apiFetch(deliveryBase + '/advance', {
+    method: 'POST', body: JSON.stringify({producerProviderId: document.getElementById('pipe-producer').value,
+      reviewerProviderId: document.getElementById('delivery-review-mode').value === 'HUMAN' ? 'human-review' : document.getElementById('pipe-reviewer').value, maxRounds: Number(document.getElementById('pipe-rounds').value || 2)})
+  }), t('deliveryUpdated'), t('deliveryWorking'), nextDelivery);
+  const publishDelivery = document.getElementById('delivery-publish');
+  if (publishDelivery) publishDelivery.onclick = () => runAction(() => apiFetch(deliveryBase+'/publish', {method:'POST'}),t('deliveryUpdated'));
+  const deployDelivery = document.getElementById('delivery-deploy');
+  if (deployDelivery) deployDelivery.onclick = () => runAction(() => apiFetch(deliveryBase+'/deploy', {method:'POST'}),t('deliveryUpdated'),t('deliveryWorking'),deployDelivery);
+  const reconcileDelivery = document.getElementById('delivery-reconcile');
+  if (reconcileDelivery) reconcileDelivery.onclick = () => runAction(() => apiFetch(deliveryBase+'/reconcile', {
+    method:'POST', body:JSON.stringify({rollback:false})
+  }),t('deliveryUpdated'));
+  const humanCode = document.getElementById('delivery-human-submit');
+  if (humanCode) humanCode.onclick = () => runAction(async () => {
+    const raw = document.getElementById('delivery-human-code').value.trim();
+    let bundle;
+    if (raw) bundle = JSON.parse(raw);
+    else {
+      const selected = Array.from(document.getElementById('delivery-human-files').files);
+      if (!selected.length || selected.length > 20) throw new Error(t('deliveryFilesLimit'));
+      const files = [];
+      for (const file of selected) {
+        const path = file.webkitRelativePath ? file.webkitRelativePath.split('/').slice(1).join('/') : file.name;
+        const content = new TextDecoder('utf-8', {fatal:true}).decode(await file.arrayBuffer());
+        files.push({path,content});
+      }
+      bundle = {files, testCommand:document.getElementById('delivery-human-test').value};
+    }
+    return apiFetch(deliveryBase+'/human-code', {method:'POST',body:JSON.stringify(bundle)});
+  },t('deliveryUpdated'));
+  document.getElementById('module-assist').onclick = async () => {
+    const button = document.getElementById('module-assist');
+    button.disabled = true;
+    try {
+      const result = await apiFetch(`/api/v1/tasks/${encodeURIComponent(state.selectedTaskId)}/module-reports/assist`, {
+        method: 'POST', body: JSON.stringify({role: document.getElementById('module-role').value,
+          providerId: document.getElementById('pipe-producer').value, prompt: document.getElementById('module-content').value})
+      });
+      document.getElementById('module-content').value += `\n\n${result.proposedArtifactSummary || ''}`;
+    } catch (err) { showToast(err.message, true); }
+    finally { button.disabled = false; }
+  };
+  document.getElementById('module-submit').onclick = async () => {
+    try {
+      await apiFetch(`/api/v1/tasks/${encodeURIComponent(state.selectedTaskId)}/module-reports`, {
+        method: 'POST', body: JSON.stringify({role: document.getElementById('module-role').value, content: document.getElementById('module-content').value})
+      });
+      await loadTaskDetail(state.selectedTaskId);
+    } catch (err) { showToast(err.message, true); }
+  };
+  container.querySelectorAll('.module-decision').forEach(btn => {
+    btn.onclick = async () => {
+      try {
+        await apiFetch(`/api/v1/tasks/${encodeURIComponent(state.selectedTaskId)}/module-reports/${encodeURIComponent(btn.dataset.report)}/decision`, {
+          method: 'POST', body: JSON.stringify({approved: btn.dataset.approved === 'true', rationale: btn.parentElement.querySelector('.module-rationale').value})
+        });
+        await loadTaskDetail(state.selectedTaskId);
+      } catch (err) { showToast(err.message, true); }
+    };
+  });
   const twelveRoleBtn = document.getElementById('act-run-12role');
   if (twelveRoleBtn) {
     twelveRoleBtn.onclick = () => runAction(() =>
@@ -1079,11 +1189,14 @@ function renderTaskDetail() {
     '⏳ Çalışıyor: kod üretimi, izole testler ve bağımsız inceleme...',
     pipeBtn
   );
-  document.getElementById('act-approve').onclick = () => runAction(() =>
-    apiFetch(`/api/v1/tasks/${id}/decisions`, {
+  document.getElementById('act-approve').onclick = () => runAction(() => {
+    const reason = document.getElementById('final-decision-rationale').value.trim();
+    if (!reason) throw new Error(t('deliveryReasonRequired'));
+    return apiFetch(`/api/v1/tasks/${id}/decisions`, {
       method: 'POST',
-      body: JSON.stringify({ revisionId: rev, decisionType: 'APPROVE', rationale: 'Independent diff, test and security evidence verified', limitations: 'Phase A isolated factory pilot' })
-    }),
+      body: JSON.stringify({ revisionId: rev, decisionType: 'APPROVE', rationale: reason, limitations: 'See current specialist reports and exact-revision evidence' })
+    });
+  },
     `Human approval recorded for ${rev}.`
   );
   const ghPubBtn = document.getElementById('act-publish-gh');
@@ -1126,6 +1239,13 @@ function renderTaskDetail() {
     }),
     `Simulated delivery complete for ${rev}.`
   );
+  document.getElementById('act-request-changes').onclick = () => runAction(() => {
+    const reason = document.getElementById('final-decision-rationale').value.trim();
+    if (!reason) throw new Error(t('deliveryReasonRequired'));
+    return apiFetch(`/api/v1/tasks/${encodeURIComponent(id)}/decisions`, {
+      method:'POST',body:JSON.stringify({revisionId:rev,decisionType:'REQUEST_CHANGES',rationale:reason,limitations:'New revision and renewed review required'})
+    });
+  },t('deliveryUpdated'));
   document.getElementById('act-block').onclick = () => runAction(() =>
     apiFetch(`/api/v1/tasks/${id}/decisions`, {
       method: 'POST',

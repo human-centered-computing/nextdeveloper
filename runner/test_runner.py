@@ -31,7 +31,7 @@ ALLOWLISTED_COMMANDS: dict[str, list[str]] = {
     CMD_SH_TESTS: ["sh", "tests/run_tests.sh"],
 }
 
-MAX_FILES = 20
+MAX_FILES = 200
 MAX_SINGLE_FILE_BYTES = 64 * 1024
 MAX_TOTAL_BYTES = 256 * 1024
 MAX_BODY_BYTES = 512 * 1024

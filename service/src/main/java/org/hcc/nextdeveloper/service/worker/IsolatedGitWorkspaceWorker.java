@@ -33,7 +33,7 @@ import org.springframework.stereotype.Component;
  *
  * This directory and the runner allowlist are NOT an OS security boundary. Generated code
  * executes only by explicit operator opt-in in a disposable credential-free environment.
- * Never pushes to main. The baseline is synthetic, not a checkout of the target revision.
+ * Never pushes to main. The original pilot has a synthetic baseline; real delivery imports the exact approved source Git bundle and requires the external runner.
  */
 @Component
 public class IsolatedGitWorkspaceWorker {
@@ -111,6 +111,60 @@ public class IsolatedGitWorkspaceWorker {
         }
     }
 
+    /** Import actual Git objects; no credentials, hooks or product commands are executed here. */
+    public WorkspaceSession openRealBranch(TaskSpec spec, String runId, String bundleBase64) {
+        Path dir = null;
+        try {
+            byte[] bundle = java.util.Base64.getDecoder().decode(bundleBase64);
+            if (bundle.length > 8*1024*1024) throw new IllegalArgumentException("Source Git bundle exceeded limit");
+            Files.createDirectories(WORKSPACE_ROOT);
+            dir=Files.createTempDirectory(WORKSPACE_ROOT,"real-");
+            runCmd(dir,"git","init","-q");
+            runCmd(dir,"git","config","core.hooksPath","/dev/null");
+            runCmd(dir,"git","config","core.autocrlf","false");
+            runCmd(dir,"git","config","user.name","NextDeveloper Worker");
+            runCmd(dir,"git","config","user.email","worker@nextdeveloper.local.invalid");
+            Path bundleFile=dir.resolve("source.bundle");
+            Files.write(bundleFile,bundle);
+            runCmd(dir,"git","bundle","verify",bundleFile.toString());
+            runCmd(dir,"git","fetch",bundleFile.toString(),"refs/heads/nd-source");
+            Files.delete(bundleFile);
+            if (!spec.sourceRevision().equals(runCmd(dir,"git","rev-parse","FETCH_HEAD").stdout().trim()))
+                throw new IllegalArgumentException("Source commit does not match approved task revision");
+            String branch="nd/"+sanitizeId(spec.taskId())+"-"+sanitizeId(runId);
+            // Scan before checkout: symlinks/submodules/secrets cannot enter a real workspace.
+            if (!scanCommittedSnapshot(dir,spec.sourceRevision()).status().equals("passed"))
+                throw new IllegalArgumentException("Source revision failed security scan");
+            runCmd(dir,"git","checkout","-qb",branch,spec.sourceRevision());
+            readSnapshot(dir,spec.sourceRevision()); // Fail on unsupported paths, binary content or size; never truncate.
+            return new WorkspaceSession(dir,branch,spec.sourceRevision(),true);
+        } catch (Exception e) {
+            if (dir!=null) cleanupQuietly(new WorkspaceSession(dir,"",""));
+            throw new IllegalStateException("Real source checkout failed closed",e);
+        }
+    }
+
+    public String sourceContext(WorkspaceSession session) {
+        try { return serializeArtifacts(readSnapshot(session.workspaceDir(),session.baseCommitSha())); }
+        catch (IOException e) { throw new IllegalStateException(e); }
+    }
+
+    private Map<String,String> readSnapshot(Path dir, String sha) throws IOException {
+        Map<String,String> files=new LinkedHashMap<>();
+        int total=0;
+        String tree=runCmd(dir,"git","ls-tree","-r","--name-only",sha).stdout();
+        for (String path:tree.split("\n")) {
+            if(path.isBlank()) continue;
+            if(GeneratedProjectBundle.validateRelativePath(path)==null) throw new IllegalArgumentException("Unsupported source path");
+            String value=Files.readString(dir.resolve(path),StandardCharsets.UTF_8);
+            int bytes=value.getBytes(StandardCharsets.UTF_8).length;
+            if(value.indexOf('\0')>=0 || bytes>65536 || (total+=bytes)>256*1024 || files.size()>=200)
+                throw new IllegalArgumentException("Real snapshot exceeds supported text-source bounds; no partial checkout permitted");
+            files.put(path,value);
+        }
+        return files;
+    }
+
     public RoundExecutionResult applyPatchAndVerify(
             WorkspaceSession session,
             TaskSpec spec,
@@ -128,6 +182,8 @@ public class IsolatedGitWorkspaceWorker {
                 parsedBundle = GeneratedProjectBundle.tryParse(objectMapper, producerSummary);
             }
 
+            if (session.realRepository() && (simulateDefectThisRound || parsedBundle.isEmpty()))
+                throw new IllegalArgumentException("Real repository mode requires an explicit validated change bundle");
             if (parsedBundle.isEmpty() && !Set.of("mock-codex", "mock-gemini").contains(producerProviderId)) {
                 throw new IllegalArgumentException("Live provider must return a valid project bundle; synthetic fallback is mock-only");
             }
@@ -139,7 +195,7 @@ public class IsolatedGitWorkspaceWorker {
             if (multiFile) {
                 GeneratedProjectBundle bundle = parsedBundle.get();
                 // Replace baseline synthetic scaffolding with real generated product files
-                clearWorkspaceExceptGit(dir);
+                if (!session.realRepository()) clearWorkspaceExceptGit(dir);
                 Path canonicalRoot = dir.toAbsolutePath().normalize();
                 for (GeneratedFile file : bundle.files()) {
                     Path target = canonicalRoot.resolve(file.path()).normalize();
@@ -198,6 +254,10 @@ public class IsolatedGitWorkspaceWorker {
             String commitSha = runCmd(dir, "git", "rev-parse", "HEAD").stdout().trim();
             String diff = runCmd(dir, "git", "diff", session.baseCommitSha() + ".." + commitSha).stdout();
 
+            if (session.realRepository()) {
+                // Tests receive the entire candidate, including unchanged regression tests.
+                writtenFiles = readSnapshot(dir,commitSha);
+            }
             // Scan the committed candidate before permitting any test execution.
             SecurityScanResult scan = scanCommittedSnapshot(dir, commitSha);
             // Execute multi-file generated tests ONLY in the dedicated credential-free isolated runner
@@ -209,7 +269,7 @@ public class IsolatedGitWorkspaceWorker {
                 RemoteTestRunnerClient.RunnerExecutionOutcome remote =
                         remoteTestRunnerClient.runTests(testCommandDisplay, writtenFiles);
                 testRes = new CmdOutput(remote.exitCode(), remote.stdout(), remote.stderr());
-            } else if (multiFile && !executeGeneratedTests) {
+            } else if (session.realRepository() || (multiFile && !executeGeneratedTests)) {
                 testRes = new CmdOutput(126, "",
                         "Generated tests require a disposable credential-free runner; execution disabled by default");
             } else {
@@ -225,6 +285,17 @@ public class IsolatedGitWorkspaceWorker {
             // Execute exact-commit security snapshot scan (repository_guard.py parity)
             String scanJson = objectMapper.writeValueAsString(scan);
             String generatedFilesJson = serializeArtifacts(writtenFiles);
+            if (session.realRepository()) {
+                Path bundleFile=dir.resolve(".git/candidate.bundle");
+                runCmd(dir,"git","bundle","create",bundleFile.toString(),"HEAD","^"+session.baseCommitSha());
+                byte[] bundle=Files.readAllBytes(bundleFile);
+                if (bundle.length>8*1024*1024) throw new IllegalArgumentException("Candidate bundle exceeded limit");
+                var envelope=objectMapper.readValue(generatedFilesJson,new com.fasterxml.jackson.core.type.TypeReference<Map<String,Object>>(){});
+                envelope.put("candidateBundleBase64",java.util.Base64.getEncoder().encodeToString(bundle));
+                envelope.put("baseCommitSha",session.baseCommitSha());
+                envelope.put("finalCommitSha",commitSha);
+                generatedFilesJson=objectMapper.writeValueAsString(envelope);
+            }
 
             return new RoundExecutionResult(
                     round,
@@ -434,7 +505,8 @@ public class IsolatedGitWorkspaceWorker {
     private record CmdOutput(int exitCode, String stdout, String stderr) {
     }
 
-    public record WorkspaceSession(Path workspaceDir, String branchName, String baseCommitSha) {
+    public record WorkspaceSession(Path workspaceDir, String branchName, String baseCommitSha, boolean realRepository) {
+        public WorkspaceSession(Path dir, String branch, String base) { this(dir,branch,base,false); }
     }
 
     public record SecurityScanResult(String revision, List<Map<String, String>> findings, String status) {
