@@ -1,0 +1,101 @@
+package org.hcc.nextdeveloper.service;
+import java.time.*;
+import java.util.*;
+import java.math.BigDecimal;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.hcc.nextdeveloper.core.model.*;
+import org.hcc.nextdeveloper.core.exception.DomainRuleException;
+import org.hcc.nextdeveloper.core.contracts.NextHumanOversightPort;
+import org.hcc.nextdeveloper.service.application.*;
+import org.hcc.nextdeveloper.service.persistence.*;
+import org.hcc.nextdeveloper.service.contracts.*;
+import org.hcc.nextdeveloper.service.provider.AiProviderRouter;
+import org.hcc.nextdeveloper.service.security.ActorAuthenticationService;
+import org.junit.jupiter.api.*;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
+import static org.mockito.ArgumentMatchers.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+@SpringBootTest @AutoConfigureMockMvc @ActiveProfiles("test")
+class ProjectWorkspaceTests {
+ @Autowired ProjectIntakeService intake;@Autowired FactoryWorkflowService workflow;@Autowired PipelineJobService jobs;
+ @Autowired GrantJdbcRepository grants;@Autowired ActorAuthenticationService auth;@Autowired MockMvc http;@Autowired ObjectMapper json;
+ @MockBean NextProjectClient projects;@MockBean GitHubWorkspaceClient github;@MockBean AiProviderRouter providers;
+ @MockBean DeliveryWorkflowService delivery;@MockBean NextHumanOversightPort oversight;
+ static final String INSTITUTION="a5bbb209-9809-5982-b8a2-293ab3fd986b";
+ ActorPrincipal operator(){return new ActorPrincipal("human-maintainer-1","Test operator",ActorType.HUMAN);}
+ String project;
+ Map<String,Object> export(String digest){return Map.of("schemaVersion",1,"projectId",project,"institutionId",INSTITUTION,
+  "sourceVersion","sha256:"+digest,"sourceDigest",digest,"project",Map.of("id",project,"title","A user supplied title with spaces",
+   "problem","Actual source problem, not browser text","baseline","Measured baseline","expected_benefit","Expected only"));}
+ ProjectIntakeService.Intake request(){return new ProjectIntakeService.Intake("human-centered-computing/nextcode",null,"NextCode","DemoApp","AI","An operator clarification",
+  "2 + 3 equals 5","DemoApp directory only",DataClassification.INTERNAL,BigDecimal.ONE,10);}
+ @BeforeEach void setup(){
+  project=UUID.randomUUID().toString();var now=Instant.now();
+  grants.save(new PermissionGrant("fixture-"+project,operator().actorId(),project,Role.HUMAN_APPROVER,
+   Set.of(ActionType.PROPOSE_TASK,ActionType.APPROVE_SCOPE,ActionType.STOP_OR_BLOCK),Set.of(DataClassification.INTERNAL),null,now,now.plusSeconds(600),false,operator().actorId()));
+  when(projects.exportProject("Bearer fixture",project)).thenReturn(export("a".repeat(64)));
+  when(github.resolveRepositoryHead(anyString())).thenReturn(Optional.of(new GitHubWorkspaceClient.HeadResolution("human-centered-computing/nextcode","main","b".repeat(40),"https://example.invalid")));
+ }
+ @AfterEach void clean(){SecurityContextHolder.clearContext();}
+ @Test void serverImportsExactSourceIdempotentlyAndRejectsStaleSource() {
+  String key=UUID.randomUUID().toString();var task=intake.create(operator(),"Bearer fixture",project,key,request());String id=(String)task.get("taskId");
+  var actual=workflow.inspectTask(id).task().getSpec();assertTrue(actual.naturalLanguageNeed().startsWith("Actual source problem"));
+  assertTrue(actual.naturalLanguageNeed().contains("An operator clarification"));assertEquals("b".repeat(40),actual.sourceRevision());
+  assertEquals(id,intake.create(operator(),"Bearer fixture",project,key,request()).get("taskId"));
+  assertEquals("DemoApp",intake.binding(id).orElseThrow().get("workspace_path"));
+  for(int i=0;i<4;i++)workflow.inspectTask(id);
+  verifyNoInteractions(oversight);
+  when(projects.exportProject("Bearer fixture",project)).thenReturn(export("c".repeat(64)));
+  assertThrows(DomainRuleException.class,()->intake.requireFresh("Bearer fixture",id));
+  assertThrows(DomainRuleException.class,()->intake.create(operator(),"Bearer fixture",project,key,request()));
+ }
+ @Test void jobReturnsBeforeModelWorkRetainsStatusAndRevokesDelegation()throws Exception {
+  String task=(String)intake.create(operator(),"Bearer fixture",project,UUID.randomUUID().toString(),request()).get("taskId");
+  workflow.approveScope(operator(),task,"scope-"+task,"Fixture scope");
+  when(delivery.advance(any(),eq(task),anyString(),anyString(),anyInt())).thenReturn(Map.of("status","WAITING_HUMAN","role","ORCHESTRATOR"));
+  String body=json.writeValueAsString(Map.of("operation","DELIVERY_ADVANCE","producerProviderId","enabled-producer","reviewerProviderId","human-review","maxRounds",2));
+  String key=UUID.randomUUID().toString();
+  var created=http.perform(post("/api/v1/tasks/"+task+"/jobs").header("X-ND-Actor-Id",operator().actorId()).header("X-ND-Actor-Token","pilot-maint-token-01")
+   .header("Authorization","Bearer fixture").header("Idempotency-Key",key).contentType("application/json").content(body))
+   .andExpect(status().isAccepted()).andExpect(jsonPath("$.state").value("QUEUED")).andReturn().getResponse().getContentAsString();
+  String id=json.readTree(created).get("job_id").asText();verifyNoInteractions(delivery);
+  assertEquals(id,jobs.enqueue(operator(),task,key,"DELIVERY_ADVANCE","enabled-producer","human-review",2,Instant.now().plusSeconds(600)).get("job_id"));
+  jobs.execute(id);assertEquals("SUCCEEDED",jobs.inspect(operator(),task,id).get("state"));
+  assertTrue(grants.findByActorId(operator().actorId()).stream().filter(g->g.grantId().equals("delegation-"+id)).findFirst().orElseThrow().revoked());
+  assertThrows(DomainRuleException.class,()->jobs.inspect(new ActorPrincipal("human-other-proj","Other",ActorType.HUMAN),task,id));
+ }
+ @Test void viewRoleDoesNotConferCodeExecutionOrReviewAuthority() {
+  var token=Jwt.withTokenValue("fixture").header("alg","RS256").subject("subject").claim("preferred_username",operator().actorId())
+   .claim("realm_access",Map.of("roles",List.of("nextdeveloper.view"))).expiresAt(Instant.now().plusSeconds(600)).build();
+  SecurityContextHolder.getContext().setAuthentication(new JwtAuthenticationToken(token,List.of()));
+  var session=auth.resolveOidcSessionGrants(operator(),project,Instant.now());
+  assertTrue(session.stream().anyMatch(g->g.allowedActions().contains(ActionType.READ_TASK)));
+  assertFalse(session.stream().anyMatch(g->g.allowedActions().contains(ActionType.EXECUTE_AI)||g.allowedActions().contains(ActionType.SUBMIT_REVISION)||g.allowedActions().contains(ActionType.RECORD_INDEPENDENT_CHECK)));
+ }
+ @Test void disabledRouteDoesNotStartWork() {
+  String task=(String)intake.create(operator(),"Bearer fixture",project,UUID.randomUUID().toString(),request()).get("taskId");workflow.approveScope(operator(),task,"scope-"+task,"Fixture scope");
+  when(providers.requireAvailable(eq("disabled"),any())).thenThrow(new DomainRuleException(DomainRuleException.ErrorCode.CHECK_UNAVAILABLE,"Disabled fixture"));
+  assertThrows(DomainRuleException.class,()->jobs.enqueue(operator(),task,UUID.randomUUID().toString(),"DELIVERY_ADVANCE","disabled","human-review",1,null));
+  assertEquals(WorkflowState.SCOPED,workflow.inspectTask(task).task().getState());assertTrue(jobs.list(operator(),task).isEmpty());
+ }
+ @Test void userSessionCannotGrantItsAuthorityToWorkerOrOtherUser() {
+  var token=Jwt.withTokenValue("fixture").header("alg","RS256").subject("subject").claim("preferred_username",operator().actorId())
+   .claim("realm_access",Map.of("roles",List.of("NEXTDEVELOPER_ADMIN"))).expiresAt(Instant.now().plusSeconds(600)).build();
+  SecurityContextHolder.getContext().setAuthentication(new JwtAuthenticationToken(token,List.of()));
+  assertFalse(auth.resolveOidcSessionGrants(operator(),project,Instant.now()).isEmpty());
+  assertTrue(auth.resolveOidcSessionGrants(new ActorPrincipal("worker","Worker",ActorType.AI_WORKLOAD),project,Instant.now()).isEmpty());
+  assertTrue(auth.resolveOidcSessionGrants(new ActorPrincipal("other-user","Other",ActorType.HUMAN),project,Instant.now()).isEmpty());
+ }
+}

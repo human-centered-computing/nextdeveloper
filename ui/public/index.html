@@ -142,6 +142,10 @@
                       <option value="human-centered-computing/nextcode-synthetic"></option>
                     </datalist>
                   </label>
+                  <label><span data-i18n="workspaceModule">Canonical module</span><input id="propose-module" name="canonicalModule" value="NextCode" required /></label>
+                  <label><span data-i18n="workspacePath">Application directory</span><input id="propose-workspace" name="workspacePath" placeholder="MyApplication" /></label>
+                  <label><span data-i18n="workspaceRevision">Source commit (resolved automatically if empty)</span><input name="sourceRevision" /></label>
+                  <p id="project-source-status" role="status"></p>
                   <label>
                     <span data-i18n="fieldTitle">Task Title</span>
                     <input name="title" id="propose-title" dir="auto" data-i18n-placeholder="placeholderTitle" placeholder="e.g. Accessible health & status command" required />
@@ -150,6 +154,9 @@
                     <span data-i18n="fieldNeed">Natural Language Need</span>
                     <textarea name="naturalLanguageNeed" id="propose-need" dir="auto" rows="3" required data-i18n-placeholder="placeholderNeed" placeholder="Describe what people need; the factory plans, executes, tests, and proposes a reviewed revision..."></textarea>
                   </label>
+                  <label><span data-i18n="workspaceClarification">Your clarification (separate from source)</span><textarea name="clarification" id="propose-clarification" rows="3"></textarea></label>
+                  <label><span data-i18n="workspaceAcceptance">Acceptance criteria</span><textarea name="acceptanceCriteria" rows="3" required></textarea></label>
+                  <label><span data-i18n="workspaceScope">Authorized scope</span><textarea name="approvedScope" rows="2" required></textarea></label>
                   <label>
                     <span data-i18n="fieldPurpose">Purpose</span>
                     <input name="purpose" id="propose-purpose" dir="auto" data-i18n-default="defaultPurpose" value="Deliver accountable, independently verified software increment" required />

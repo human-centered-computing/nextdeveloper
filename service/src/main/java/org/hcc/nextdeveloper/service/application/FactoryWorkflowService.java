@@ -308,18 +308,14 @@ public class FactoryWorkflowService {
     @Transactional(readOnly = true)
     public TaskInspectionView inspectTask(String taskId) {
         FactoryTask task = loadTaskOrThrow(taskId);
-        NextHumanOversightPort.ReviewResponse oversightStatus = nextHumanOversightPort.requestIndependentAssessment(
-                new NextHumanOversightPort.ReviewRequest(
-                        "inspect-" + taskId,
-                        task.getSpec().taskId(),
-                        task.getSpec().projectId(),
-                        task.getCurrentRevisionId(),
-                        task.getSpec().purpose(),
-                        task.getSpec().benefitHypothesis(),
-                        task.getSpec().securityPolicyRevision(),
-                        clock.instant()
-                )
-        );
+        // A GET must not start a model evaluation or fabricate passed review evidence.
+        NextHumanOversightPort.ReviewResponse oversightStatus = nextHumanOversightPort instanceof
+                org.hcc.nextdeveloper.service.contracts.DeferredNextHumanOversightAdapter adapter
+                ? adapter.probeServiceStatus()
+                : new NextHumanOversightPort.ReviewResponse("status-"+taskId,NextHumanOversightPort.CONTRACT_VERSION,
+                    NextHumanOversightPort.AvailabilityStatus.UNAVAILABLE_DEFERRED,false,
+                    "No revision-specific independent assessment requested by this read",
+                    "INDEPENDENT_HUMAN_REVIEW_REQUIRED",clock.instant());
         NextRoadmapPort.RoadmapAnalysisRef roadmapRef = nextRoadmapPort
                 .findCanonicalAnalysis(task.getSpec().projectId())
                 .orElse(null);
@@ -363,6 +359,7 @@ public class FactoryWorkflowService {
     }
 
     private List<PermissionGrant> effectiveGrants(ActorPrincipal actor, String projectId, Instant now) {
+        if(!authService.boundProjectAllowed(actor,projectId))return List.of();
         List<PermissionGrant> combined = new java.util.ArrayList<>(grantRepository.findByActorId(actor.actorId()));
         combined.addAll(authService.resolveOidcSessionGrants(actor, projectId, now));
         return combined;

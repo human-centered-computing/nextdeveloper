@@ -15,6 +15,9 @@ spring:
     locations: classpath:db/migration
 
 management:
+  health:
+    diskspace:
+      path: ${java.io.tmpdir}
   endpoints:
     web:
       exposure:

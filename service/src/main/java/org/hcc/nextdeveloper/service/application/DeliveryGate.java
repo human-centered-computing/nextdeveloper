@@ -18,6 +18,12 @@ public class DeliveryGate {
     private final JdbcClient jdbc;
     private final PipelineRunJdbcRepository runs;
     public DeliveryGate(JdbcClient jdbc, PipelineRunJdbcRepository runs) { this.jdbc=jdbc; this.runs=runs; }
+    public String workspacePath(String task) {
+        return jdbc.sql("SELECT workspace_path FROM factory_project_bindings WHERE task_id=:task").param("task",task).query(String.class).optional().orElse("");
+    }
+    public Map<String,Object> sourceRequest(TaskSpec spec) {
+        return Map.of("repositoryRef",spec.repositoryRef(),"sourceRevision",spec.sourceRevision(),"workspacePath",workspacePath(spec.taskId()));
+    }
     public boolean managed(String task) {
         return jdbc.sql("SELECT COUNT(*) FROM delivery_tasks WHERE task_id=:task").param("task",task).query(Integer.class).single()>0;
     }
@@ -56,7 +62,8 @@ public class DeliveryGate {
                 throw new DomainRuleException(ErrorCode.REQUIRED_CHECKS_INCOMPLETE,"Current human-approved report required: "+previous);
             context.append("|").append(latest.get("report_id"));
         }
-        return DigestUtils.sha256Hex(context.toString()+revision);
+        String profile=index==10 ? "|profile="+jdbc.sql("SELECT profile_digest FROM delivery_tasks WHERE task_id=:task").param("task",task).query(String.class).single() : "";
+        return DigestUtils.sha256Hex(context.toString()+revision+profile);
     }
     public Map<String,Object> approved(String task, Role role) {
         String expected=context(task,role);

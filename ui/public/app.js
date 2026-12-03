@@ -787,19 +787,29 @@ async function loadNextProjects() {
         `<option value="${escapeHtml(p.id)}">${escapeHtml(p.title)} [${escapeHtml(p.status || 'DRAFT')}] (${escapeHtml(String(p.id).slice(0, 8))})</option>`
       ).join('');
     if (cur) sel.value = cur;
-  } catch { /* NextProject optional in standalone mode */ }
+    document.getElementById('project-source-status').textContent = t('workspaceSelectSource');
+  } catch (error) {
+    state.nextProjects=[];
+    sel.innerHTML='';
+    document.getElementById('project-source-status').textContent=t('workspaceSourceUnavailable')+' '+error.message;
+  }
 }
 
 async function applySelectedNextProject(projectId) {
   if (!projectId) return;
   try {
-    const p = await apiFetch(`/api/v1/nextproject/projects/${encodeURIComponent(projectId)}`);
+    const imported = await apiFetch(`/api/v1/nextproject/projects/${encodeURIComponent(projectId)}/factory-export`);
+    state.projectSource=imported;
+    const p=imported.project;
+    document.getElementById('project-source-status').textContent = t('workspaceSourceVersion')+': '+imported.sourceVersion;
     const projInput = document.getElementById('propose-project-id');
     const titleInput = document.getElementById('propose-title');
     const needInput = document.getElementById('propose-need');
     const purposeInput = document.getElementById('propose-purpose');
     const benefitInput = document.getElementById('propose-benefit');
-    if (projInput) projInput.value = p.id || projectId;
+    if (projInput) {projInput.value=p.id || projectId;projInput.readOnly=true;}
+    if(titleInput)titleInput.readOnly=true;
+    if(needInput)needInput.readOnly=true;
     if (titleInput) titleInput.value = p.title || '';
     if (needInput) {
       needInput.value = p.baseline
@@ -818,23 +828,50 @@ async function applySelectedNextProject(projectId) {
   } catch (err) { showToast(err.message, true); }
 }
 
+async function startFactoryJob(operation,request) {
+  const task=state.selectedTaskId;
+  const active=(state.selectedJobs || []).find(job=>['QUEUED','RUNNING'].includes(job.state));
+  if(active) {pollFactoryJob(task,active.job_id);return active;}
+  const job=await apiFetch(`/api/v1/tasks/${encodeURIComponent(task)}/jobs`,{
+    method:'POST',headers:{'Idempotency-Key':crypto.randomUUID()},body:JSON.stringify({operation,...request})
+  });
+  state.selectedJobs=[job];pollFactoryJob(task,job.job_id);return job;
+}
+function pollFactoryJob(task,job) {
+  clearTimeout(state.jobPollTimer);
+  state.jobPollTimer=setTimeout(async()=>{
+    if(state.selectedTaskId!==task)return;
+    try {
+      const current=await apiFetch(`/api/v1/tasks/${encodeURIComponent(task)}/jobs/${encodeURIComponent(job)}`);
+      state.selectedJobs=[current];
+      if(['QUEUED','RUNNING'].includes(current.state)) {const status=document.getElementById('job-status');if(status)status.textContent=t('workspaceJob')+': '+current.state;pollFactoryJob(task,job);}
+      else {await loadTaskDetail(task);showToast(current.error_message || t('workspaceJobFinished'),current.state!=='SUCCEEDED');}
+    } catch(error){showToast(error.message,true);}
+  },1500);
+}
+
 async function loadTaskDetail(taskId) {
   state.selectedTaskId = taskId;
   renderTaskList();
   try {
-    const [detail, stages, reports, history, delivery] = await Promise.all([
+    const [detail, stages, reports, history, delivery, jobs, binding] = await Promise.all([
       apiFetch(`/api/v1/tasks/${encodeURIComponent(taskId)}`),
       apiFetch(`/api/v1/tasks/${encodeURIComponent(taskId)}/role-stages`),
       apiFetch(`/api/v1/tasks/${encodeURIComponent(taskId)}/module-reports`),
       apiFetch(`/api/v1/tasks/${encodeURIComponent(taskId)}/role-stages/history`),
-      apiFetch(`/api/v1/tasks/${encodeURIComponent(taskId)}/delivery`)
+      apiFetch(`/api/v1/tasks/${encodeURIComponent(taskId)}/delivery`),
+      apiFetch(`/api/v1/tasks/${encodeURIComponent(taskId)}/jobs`),
+      apiFetch(`/api/v1/tasks/${encodeURIComponent(taskId)}/project-binding`)
     ]);
     state.selectedDetail = detail;
     state.moduleReports = reports;
     state.delivery = delivery;
+    state.selectedJobs = jobs;state.projectBinding=binding;
     state.stageHistory = history;
     state.selectedRoleStages = Array.isArray(stages) ? stages : [];
     renderTaskDetail();
+    const active=jobs.find(job=>['QUEUED','RUNNING'].includes(job.state));
+    if(active)pollFactoryJob(taskId,active.job_id);
   } catch (err) { showToast(err.message, true); }
 }
 
@@ -862,11 +899,14 @@ function renderTaskDetail() {
   const isLocalOnlyData = spec.dataClassification === 'CONFIDENTIAL' || spec.dataClassification === 'RESTRICTED';
   const codexReady = Boolean(s.cliBridge?.providers?.['codex-cli']?.authenticated);
   const localLlmReady = Boolean(s.aiProviders?.localLlmConfigured);
-  const centralOnly = s.aiProviders?.mode === 'NEXTAI_CENTRAL_ONLY';
-  const defaultProducer = isLocalOnlyData
+  const centralOnly = state.oidcMode || s.aiProviders?.mode === 'NEXTAI_CENTRAL_ONLY';
+  let defaultProducer = isLocalOnlyData
     ? (localLlmReady || centralOnly ? 'local-llm' : 'mock-codex')
     : (codexReady ? 'codex-cli' : (localLlmReady || centralOnly ? 'local-llm' : 'mock-codex'));
-  const defaultReviewer = localLlmReady || centralOnly ? 'local-llm' : 'mock-gemini';
+  let defaultReviewer = localLlmReady || centralOnly ? 'local-llm' : 'mock-gemini';
+  const readyProviders=state.providers.filter(p=>p.enabled!==false && !p.displayName.includes('unavailable') && p.allowedClassifications.includes(spec.dataClassification));
+  if(centralOnly){if(!readyProviders.some(p=>p.providerId===defaultProducer))defaultProducer=readyProviders[0]?.providerId || '';
+    if(defaultReviewer===defaultProducer || !readyProviders.some(p=>p.providerId===defaultReviewer))defaultReviewer=readyProviders.find(p=>p.providerId!==defaultProducer)?.providerId || 'human-review';}
   let producedFilePaths = [];
   if (latestRun?.generatedFilesJson) {
     try {
@@ -892,6 +932,8 @@ function renderTaskDetail() {
       <div class="meta-box"><strong>NextHuman Oversight:</strong><br/><code>${escapeHtml(d.nextHumanOversight?.availabilityStatus)}</code> (verified=${d.nextHumanOversight?.humanCenterednessVerified})</div>
     </div>
 
+    ${(state.selectedJobs || []).length ? `<section id="job-status" class="info-card" role="status"><strong>${t('workspaceJob')}</strong> ${escapeHtml(state.selectedJobs[0].state)}<p>${escapeHtml(state.selectedJobs[0].error_message || '')}</p><code>${escapeHtml(state.selectedJobs[0].job_id)}</code></section>` : ''}
+    ${state.projectBinding?.source_digest ? `<details><summary>${t('workspaceSourceVersion')}</summary><p>${escapeHtml(state.projectBinding.source_need)}</p><p>${escapeHtml(state.projectBinding.clarification || '')}</p><code>${escapeHtml(state.projectBinding.source_digest)}</code></details>` : ''}
     <div class="pipeline-box">
       <h3>${t('pipelineTitle')}</h3>
       <p class="muted" style="margin:0 0 8px">${t('pipelineDesc')}</p>
@@ -899,7 +941,7 @@ function renderTaskDetail() {
         <label>
           <span>${t('fieldProducer')}</span>
           <select id="pipe-producer">
-            ${centralOnly ? state.providers.map(p => `<option value="${escapeHtml(p.providerId)}"${p.providerId === defaultProducer ? ' selected' : ''}${p.displayName.includes('unavailable') || (isLocalOnlyData && !p.allowedClassifications.includes(spec.dataClassification)) ? ' disabled' : ''}>${escapeHtml(p.displayName)}</option>`).join('') : `
+            ${centralOnly ? state.providers.map(p => `<option value="${escapeHtml(p.providerId)}"${p.providerId === defaultProducer ? ' selected' : ''}${p.enabled === false || p.displayName.includes('unavailable') || (isLocalOnlyData && !p.allowedClassifications.includes(spec.dataClassification)) ? ' disabled' : ''}>${escapeHtml(p.displayName)}</option>`).join('') : `
             <option value="codex-cli"${defaultProducer === 'codex-cli' ? ' selected' : ''}>codex-cli (Host Codex CLI Subscription)</option>
             <option value="gemini-cli">gemini-cli (Host Gemini CLI Subscription)</option>
             <option value="local-llm"${defaultProducer === 'local-llm' ? ' selected' : ''}>local-llm (llama.cpp / Ollama)</option>
@@ -912,7 +954,8 @@ function renderTaskDetail() {
         <label>
           <span>${t('fieldReviewer')}</span>
           <select id="pipe-reviewer">
-            ${centralOnly ? state.providers.map(p => `<option value="${escapeHtml(p.providerId)}"${p.providerId === defaultReviewer ? ' selected' : ''}${p.displayName.includes('unavailable') || (isLocalOnlyData && !p.allowedClassifications.includes(spec.dataClassification)) ? ' disabled' : ''}>${escapeHtml(p.displayName)}</option>`).join('') : `
+            ${state.delivery?.managed ? `<option value="human-review"${defaultReviewer === 'human-review' ? ' selected' : ''}>${t('deliveryHumanReview')}</option>` : ''}
+            ${centralOnly ? state.providers.map(p => `<option value="${escapeHtml(p.providerId)}"${p.providerId === defaultReviewer ? ' selected' : ''}${p.enabled === false || p.displayName.includes('unavailable') || (isLocalOnlyData && !p.allowedClassifications.includes(spec.dataClassification)) ? ' disabled' : ''}>${escapeHtml(p.displayName)}</option>`).join('') : `
             <option value="local-llm"${defaultReviewer === 'local-llm' ? ' selected' : ''}>local-llm (llama.cpp / Ollama)</option>
             <option value="gemini-cli">gemini-cli (Host Gemini CLI Subscription)</option>
             <option value="codex-cli">codex-cli (Host Codex CLI Subscription)</option>
@@ -963,11 +1006,11 @@ function renderTaskDetail() {
     <h3>${t('deliveryTitle')}</h3>
     <p>${t('deliveryNotice')}</p>
     <p><strong>${escapeHtml(state.delivery?.nextRole || '')}</strong> ${escapeHtml(state.delivery?.release_status || '')}</p>
-    ${state.delivery?.managed ? `<p>${t('deliveryProfile')}: ${escapeHtml(state.delivery.profile)} · ${escapeHtml(state.delivery.environment_name)} · ${escapeHtml(state.delivery.development_mode)}</p>` : `
+    ${state.delivery?.managed && state.delivery.profile !== 'CODE_ONLY' ? `<p>${t('deliveryProfile')}: ${escapeHtml(state.delivery.profile)} · ${escapeHtml(state.delivery.environment_name)} · ${escapeHtml(state.delivery.development_mode)}</p>` : `
       <label>${t('deliveryProfile')}<input id="delivery-profile" placeholder="example-staging" /></label>
       <label>${t('deliveryMode')}<select id="delivery-mode"><option>AI</option><option>HUMAN</option><option>HYBRID</option></select></label>
       <button type="button" class="btn" id="delivery-init" ${state.delivery?.enabled ? '' : 'disabled'}>${t('deliveryInit')}</button>`}
-    ${state.delivery?.managed ? `<label>${t('deliveryReviewMode')}<select id="delivery-review-mode"><option value="AI">AI</option><option value="HUMAN">${t('deliveryHumanReview')}</option></select></label><div class="actions-grid">
+    ${state.delivery?.managed ? `<label>${t('deliveryReviewMode')}<select id="delivery-review-mode"><option value="AI">AI</option><option value="HUMAN"${defaultReviewer === 'human-review' ? ' selected' : ''}>${t('deliveryHumanReview')}</option></select></label><div class="actions-grid">
       <button type="button" class="btn" id="delivery-next">${t('deliveryNext')}</button>
       <button type="button" class="btn" id="delivery-publish">${t('deliveryPublish')}</button>
       <button type="button" class="btn" id="delivery-deploy">${t('deliveryDeploy')}</button><button type="button" class="btn" id="delivery-reconcile">${t('deliveryReconcile')}</button>
@@ -1076,13 +1119,12 @@ function renderTaskDetail() {
   const deliveryBase = `/api/v1/tasks/${encodeURIComponent(state.selectedTaskId)}/delivery`;
   const initDelivery = document.getElementById('delivery-init');
   if (initDelivery) initDelivery.onclick = () => runAction(() => apiFetch(deliveryBase, {
-    method: 'POST', body: JSON.stringify({profile: document.getElementById('delivery-profile').value, developmentMode: document.getElementById('delivery-mode').value})
+    method: 'POST', body: JSON.stringify({profile: document.getElementById('delivery-profile').value, developmentMode: document.getElementById('delivery-mode')?.value || state.delivery?.development_mode || 'AI'})
   }), t('deliveryUpdated'));
   const nextDelivery = document.getElementById('delivery-next');
-  if (nextDelivery) nextDelivery.onclick = () => runAction(() => apiFetch(deliveryBase + '/advance', {
-    method: 'POST', body: JSON.stringify({producerProviderId: document.getElementById('pipe-producer').value,
-      reviewerProviderId: document.getElementById('delivery-review-mode').value === 'HUMAN' ? 'human-review' : document.getElementById('pipe-reviewer').value, maxRounds: Number(document.getElementById('pipe-rounds').value || 2)})
-  }), t('deliveryUpdated'), t('deliveryWorking'), nextDelivery);
+  if (nextDelivery) nextDelivery.onclick = () => runAction(() => startFactoryJob('DELIVERY_ADVANCE', {producerProviderId: document.getElementById('pipe-producer').value,
+      reviewerProviderId: document.getElementById('delivery-review-mode').value === 'HUMAN' ? 'human-review' : document.getElementById('pipe-reviewer').value, maxRounds: Number(document.getElementById('pipe-rounds').value || 2)
+  }), t('workspaceQueued'), '', nextDelivery);
   const publishDelivery = document.getElementById('delivery-publish');
   if (publishDelivery) publishDelivery.onclick = () => runAction(() => apiFetch(deliveryBase+'/publish', {method:'POST'}),t('deliveryUpdated'));
   const deployDelivery = document.getElementById('delivery-deploy');
@@ -1175,20 +1217,11 @@ function renderTaskDetail() {
     };
   });
   const pipeBtn = document.getElementById('act-run-pipeline');
-  pipeBtn.onclick = () => runAction(() =>
-    apiFetch(`/api/v1/tasks/${id}/run-pipeline`, {
-      method: 'POST',
-      body: JSON.stringify({
-        producerProviderId: document.getElementById('pipe-producer').value,
-        reviewerProviderId: document.getElementById('pipe-reviewer').value,
-        maxRounds: Number(document.getElementById('pipe-rounds').value || 2),
-        simulateInitialTestFailure: document.getElementById('pipe-sim-fail').checked
-      })
-    }),
-    'Factory pipeline completed; inspect diff, tests & download ZIP before human approval.',
-    '⏳ Çalışıyor: kod üretimi, izole testler ve bağımsız inceleme...',
-    pipeBtn
-  );
+  pipeBtn.onclick = () => runAction(() => startFactoryJob('PIPELINE', {
+    producerProviderId:document.getElementById('pipe-producer').value,
+    reviewerProviderId:document.getElementById('pipe-reviewer').value,
+    maxRounds:Number(document.getElementById('pipe-rounds').value || 2)
+  }),t('workspaceQueued'),'',pipeBtn);
   document.getElementById('act-approve').onclick = () => runAction(() => {
     const reason = document.getElementById('final-decision-rationale').value.trim();
     if (!reason) throw new Error(t('deliveryReasonRequired'));
@@ -1344,7 +1377,7 @@ const proposeRoleEl = document.getElementById('propose-role');
 if (proposeRoleEl) {
   proposeRoleEl.onchange = () => {
     const repoEl = document.getElementById('propose-repo');
-    if (repoEl && ROLE_DEFAULT_REPO[proposeRoleEl.value]) {
+    if (!state.projectSource && repoEl && ROLE_DEFAULT_REPO[proposeRoleEl.value]) {
       repoEl.value = ROLE_DEFAULT_REPO[proposeRoleEl.value];
     }
   };
@@ -1356,7 +1389,21 @@ if (proposeFormEl) {
     e.preventDefault();
     const fd = new FormData(e.target);
     try {
-      const created = await apiFetch('/api/v1/tasks', {
+      let created;
+      if(state.projectSource) {
+        const selected=state.projectSource.projectId;
+        const response=await apiFetch(`/api/v1/projects/${encodeURIComponent(selected)}/tasks`, {
+          method:'POST',headers:{'Idempotency-Key':crypto.randomUUID()},body:JSON.stringify({
+            repositoryRef:fd.get('repositoryRef'),sourceRevision:fd.get('sourceRevision') || null,
+            canonicalModule:fd.get('canonicalModule'),workspacePath:fd.get('workspacePath'),developmentMode:'AI',
+            clarification:fd.get('clarification'),acceptanceCriteria:fd.get('acceptanceCriteria'),approvedScope:fd.get('approvedScope'),
+            dataClassification:fd.get('dataClassification'),budgetLimitUsd:3,timeLimitMinutes:45
+          })
+        });
+        created={spec:{taskId:response.taskId}};
+      } else {
+        if(state.oidcMode)throw new Error(t('workspaceSelectSource'));
+        created = await apiFetch('/api/v1/tasks', {
         method: 'POST',
         body: JSON.stringify({
           projectId: fd.get('projectId'),
@@ -1378,7 +1425,8 @@ if (proposeFormEl) {
           humanApprovalRequired: true
         })
       });
-      e.target.reset();
+      }
+      e.target.reset();state.projectSource=null;
       showToast(`Created task ${created.spec.taskId}`);
       state.selectedTaskId = created.spec.taskId;
       await loadTasks();

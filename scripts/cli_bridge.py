@@ -265,7 +265,7 @@ def make_handler(expected_token: str, executor=execute_cli, prober=probe_provide
             self._send_json(HTTPStatus.NOT_FOUND, {"error": "not_found"})
 
         def do_POST(self) -> None:
-            if self.path not in ("/v1/execute", "/v1/github/resolve-head", "/v1/github/snapshot", "/v1/github/publish-branch", "/v1/docker/verify-product", "/v1/delivery/source", "/v1/delivery/publish", "/v1/delivery/release", "/v1/delivery/profile"):
+            if self.path not in ("/v1/execute", "/v1/github/resolve-head", "/v1/github/snapshot", "/v1/github/publish-branch", "/v1/docker/verify-product", "/v1/delivery/source", "/v1/delivery/publish", "/v1/delivery/release", "/v1/delivery/profile", "/v1/delivery/candidate"):
                 self._send_json(HTTPStatus.NOT_FOUND, {"error": "not_found"})
                 return
             if not self._check_auth():
@@ -287,7 +287,9 @@ def make_handler(expected_token: str, executor=execute_cli, prober=probe_provide
             if self.path.startswith("/v1/delivery/"):
                 try:
                     if self.path.endswith("/source"):
-                        result = delivery_bridge.source(body.get("repositoryRef"), body.get("sourceRevision"))
+                        result = delivery_bridge.scoped_source(body.get("repositoryRef"), body.get("sourceRevision"),body["workspacePath"]) if body.get("workspacePath") else delivery_bridge.source(body.get("repositoryRef"), body.get("sourceRevision"))
+                    elif self.path.endswith("/candidate"):
+                        result=delivery_bridge.candidate(body)
                     elif self.path.endswith("/profile"):
                         result = delivery_bridge.describe(body.get("repositoryRef"), body.get("profile"))
                     elif self.path.endswith("/publish"):

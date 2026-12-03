@@ -96,7 +96,13 @@ public class NextProjectClient {
         }
     }
 
-    public Map<String, Object> getProjectDetail(String authorizationHeader, String projectId) {
+    public Map<String,Object> exportProject(String authorization,String id) {
+        return readProject(authorization,id,"/factory-export");
+    }
+    public Map<String,Object> getProjectDetail(String authorization,String id) {
+        return readProject(authorization,id,"");
+    }
+    private Map<String, Object> readProject(String authorizationHeader, String projectId,String suffix) {
         if (!isConfigured()) {
             throw new DomainRuleException(
                     ErrorCode.CAPABILITY_UNSUPPORTED,
@@ -107,11 +113,11 @@ public class NextProjectClient {
             throw new DomainRuleException(ErrorCode.UNAUTHORIZED, "NextID Bearer JWT required to load NextProject details");
         }
         String safeId = projectId == null ? "" : projectId.trim();
-        if (!safeId.matches("^[0-9a-fA-F-]{8,64}$")) {
+        if (!safeId.matches("^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")) {
             throw new DomainRuleException(ErrorCode.VALIDATION_ERROR, "Invalid NextProject UUID: " + projectId);
         }
         try {
-            HttpRequest req = HttpRequest.newBuilder(URI.create(baseUrl + "/api/nextproject/projects/" + safeId))
+            HttpRequest req = HttpRequest.newBuilder(URI.create(baseUrl + "/api/nextproject/projects/" + safeId+suffix))
                     .timeout(Duration.ofSeconds(8))
                     .header("Authorization", authorizationHeader)
                     .GET()

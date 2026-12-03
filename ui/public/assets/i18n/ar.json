@@ -104,5 +104,17 @@
   "deliveryTest": "طريقة الاختبار",
   "deliveryAdvanced": "إدخال حزمة متقدم (اختياري)",
   "deliveryFilesLimit": "اختر مجلدًا يحتوي على ١–٢٠ ملفًا نصيًا معدلاً مع الاختبارات.",
-  "deliveryReasonRequired": "اكتب مبرر القرار أولاً."
+  "deliveryReasonRequired": "اكتب مبرر القرار أولاً.",
+  "workspaceModule": "الوحدة الأساسية",
+  "workspacePath": "مجلد التطبيق (مطلوب في NextCode)",
+  "workspaceRevision": "إصدار المصدر (تلقائي إذا كان فارغاً)",
+  "workspaceClarification": "توضيحك (يبقى المصدر محفوظاً)",
+  "workspaceAcceptance": "معايير قبول قابلة للقياس",
+  "workspaceScope": "نطاق العمل المصرح",
+  "workspaceSelectSource": "اختر مشروع NextProject مصرحاً لك به.",
+  "workspaceSourceUnavailable": "NextProject غير متاح؛ البدء معطل.",
+  "workspaceSourceVersion": "إصدار مصدر المشروع الموثق",
+  "workspaceJob": "تنفيذ في الخلفية",
+  "workspaceQueued": "تمت إضافة المهمة للطابور. يبقى التقدم بعد إغلاق الصفحة.",
+  "workspaceJobFinished": "انتهى التنفيذ؛ راجع المرحلة والأدلة."
 }

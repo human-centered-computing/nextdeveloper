@@ -55,6 +55,7 @@ public class FactoryController {
     private final ActorAuthenticationService authService;
     private final PilotProperties pilotProperties;
     private final Clock clock;
+    private final org.hcc.nextdeveloper.service.application.ProjectIntakeService projectIntake;
 
     public FactoryController(
             FactoryWorkflowService workflowService,
@@ -63,7 +64,8 @@ public class FactoryController {
             GitHubWorkspaceClient gitHubWorkspaceClient,
             ActorAuthenticationService authService,
             PilotProperties pilotProperties,
-            Clock clock
+            Clock clock,
+            org.hcc.nextdeveloper.service.application.ProjectIntakeService projectIntake
     ) {
         this.workflowService = workflowService;
         this.pipelineOrchestrator = pipelineOrchestrator;
@@ -72,6 +74,7 @@ public class FactoryController {
         this.authService = authService;
         this.pilotProperties = pilotProperties;
         this.clock = clock;
+        this.projectIntake=projectIntake;
     }
 
     @GetMapping
@@ -102,6 +105,8 @@ public class FactoryController {
             @RequestBody ProposeTaskRequest req
     ) {
         ActorPrincipal actor = authService.authenticate(actorId, token);
+        if(authService.isOidcEnabled())throw new org.hcc.nextdeveloper.core.exception.DomainRuleException(
+            org.hcc.nextdeveloper.core.exception.DomainRuleException.ErrorCode.VALIDATION_ERROR,"Select an authorized NextProject source and use project intake; manual IDs and synthetic baselines are not enabled in institution mode");
         String taskId = nonBlankOrDefault(req.taskId(), "task-" + UUID.randomUUID());
         String requestId = nonBlankOrDefault(req.requestId(), "req-" + UUID.randomUUID());
         String eventId = nonBlankOrDefault(req.eventId(), "evt-propose-" + taskId);
@@ -130,9 +135,11 @@ public class FactoryController {
             @RequestHeader(value = ActorAuthenticationService.HEADER_ACTOR_ID, required = false) String actorId,
             @RequestHeader(value = ActorAuthenticationService.HEADER_ACTOR_TOKEN, required = false) String token,
             @PathVariable String taskId,
-            @RequestBody ScopeApprovalRequest req
+            @RequestBody ScopeApprovalRequest req,
+            @RequestHeader(value="Authorization",required=false)String authorization
     ) {
         ActorPrincipal actor = authService.authenticate(actorId, token);
+        projectIntake.requireFresh(authorization,taskId);
         String eventId = nonBlankOrDefault(req.eventId(), "evt-scope-" + UUID.randomUUID());
         return workflowService.approveScope(actor, taskId, eventId, req.rationale());
     }
@@ -239,9 +246,11 @@ public class FactoryController {
             @RequestHeader(value = ActorAuthenticationService.HEADER_ACTOR_ID, required = false) String actorId,
             @RequestHeader(value = ActorAuthenticationService.HEADER_ACTOR_TOKEN, required = false) String token,
             @PathVariable String taskId,
-            @RequestBody HumanDecisionRequest req
+            @RequestBody HumanDecisionRequest req,
+            @RequestHeader(value="Authorization",required=false)String authorization
     ) {
         ActorPrincipal approver = authService.authenticate(actorId, token);
+        if(req.decisionType()==org.hcc.nextdeveloper.core.model.DecisionType.APPROVE)projectIntake.requireFresh(authorization,taskId);
         String eventId = nonBlankOrDefault(req.eventId(), "evt-dec-" + UUID.randomUUID());
         return workflowService.recordHumanDecision(
                 approver, taskId, eventId, req.revisionId(), req.decisionType(),

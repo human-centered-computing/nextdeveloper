@@ -33,7 +33,7 @@ def git(root, *args, repo_ref=""):
 
 
 def clone(root, repo):
-    git(root, "clone", "--no-checkout", "--no-tags", gh._ssh_url(repo), str(Path(root)/"repo"), repo_ref=repo)
+    git(root, "clone", "--no-checkout", "--filter=blob:none", "--no-tags", gh._ssh_url(repo), str(Path(root)/"repo"), repo_ref=repo)
     return Path(root)/"repo"
 
 
@@ -73,7 +73,16 @@ def import_candidate(tmp, body, require_current=True):
     if git(root, "rev-parse", "FETCH_HEAD") != commit:
         raise PermissionError("Candidate object mismatch")
     git(root, "merge-base", "--is-ancestor", base, commit)
-    gh._run_repository_guard(str(root), commit)
+    prefix=body.get("workspacePath","")
+    if prefix:
+        prefix=workspace_path(prefix)
+        changed=git(root,"diff","--name-only","-z",base+".."+commit,repo_ref=repo)
+        if any(path and not path.startswith(prefix+"/") for path in changed.split("\0")):
+            raise PermissionError("Candidate changed files outside the approved application")
+        scoped_files(root,commit,prefix,repo)
+        git(root,"sparse-checkout","init","--no-cone",repo_ref=repo)
+        git(root,"sparse-checkout","set","--no-cone","/"+prefix+"/",repo_ref=repo)
+    else:gh._run_repository_guard(str(root), commit)
     git(root, "-c", "core.autocrlf=false", "-c", "filter.lfs.required=false", "checkout", "--detach", commit)
     return root, repo, base, commit
 
@@ -152,7 +161,7 @@ def release(body):
             root, repo, base, commit = import_candidate(tmp, body, require_current=action == "verify")
         # Trusted driver receives an immutable request on stdin. No generated arguments or shell.
         request = {"action": action, "requestId": request_id, "repositoryRef": repo,
-                   "commitSha": commit, "workspace": str(root), "environment": profile.get("environment", "staging")}
+                   "commitSha": commit, "workspace": str(root/body["workspacePath"] if body.get("workspacePath") and action in ("verify","deploy") else root), "environment": profile.get("environment", "staging")}
         env = {"PATH": "/usr/local/bin:/usr/bin:/bin", "HOME": tmp}
         env.update({str(k): str(v) for k,v in profile.get("environmentVariables", {}).items()})
         with tempfile.TemporaryFile() as output, tempfile.TemporaryFile() as errors:
@@ -177,3 +186,87 @@ def release(body):
         if result.get("status") not in expected[action]:
             raise PermissionError("Driver receipt has no confirmed runtime status")
         return result
+
+
+def workspace_path(value):
+    value=gh.validate_rel_path(value)
+    if not re.fullmatch(r'[A-Za-z0-9_-]+(?:/[A-Za-z0-9_-]+)*',value) or len(value)>128:
+        raise ValueError('Choose a normal product directory inside the repository')
+    return value
+
+
+def scoped_files(root, revision, prefix, repo):
+    """Read only the explicitly approved application tree, never sibling products."""
+    from importlib.util import spec_from_file_location,module_from_spec
+    location=Path(__file__).resolve().parents[1]/'security/checks/repository_guard.py'
+    spec=spec_from_file_location('delivery_scope_guard',location);guard=module_from_spec(spec);spec.loader.exec_module(guard)
+    prefix=workspace_path(prefix);entries=[];total=0
+    parts=prefix.split('/')
+    for i in range(1,len(parts)+1):
+        entry=git(root,'ls-tree',revision,'--','/'.join(parts[:i]),repo_ref=repo)
+        if entry and not entry.startswith('040000 tree '):raise PermissionError('Application path is not a Git directory')
+    listing=git(root,'ls-tree','-r','-z',revision,'--',prefix+'/',repo_ref=repo)
+    for line in listing.split('\0'):
+        if not line:continue
+        metadata,path=line.split('\t',1);mode,kind,oid=metadata.split()
+        if not path.startswith(prefix+'/'):raise PermissionError('Source escaped application directory')
+        relative=gh.validate_rel_path(path[len(prefix)+1:])
+        if any(part.lower()=='.git' for part in relative.split('/')):raise PermissionError('Git metadata is not application source')
+        if mode not in ('100644','100755') or kind!='blob' or guard.blocked_path(relative):
+            raise PermissionError('Application contains a restricted file or special Git entry')
+        size=int(git(root,'cat-file','-s',oid,repo_ref=repo))
+        total+=size
+        if size>65536 or total>256*1024 or len(entries)>=200:raise ValueError('Application text snapshot exceeds bounds')
+        # Avoid text-mode replacement and preserve exact trailing newlines.
+        env=gh._git_env(repo);env.update(GIT_CONFIG_GLOBAL='/dev/null',GIT_CONFIG_NOSYSTEM='1',GIT_NO_REPLACE_OBJECTS='1')
+        proc=subprocess.run([gh._git_bin(),'-C',str(root),'cat-file','blob',oid],capture_output=True,env=env,timeout=30,check=True)
+        data=proc.stdout
+        if b'\0' in data or data.startswith(b'version https://git-lfs.github.com/spec/v1\n'):
+            raise PermissionError('Unsupported binary/LFS application file')
+        if any(pattern.search(data) or pattern.search(path.encode()) for pattern in guard.SECRET_RULES.values()):
+            raise PermissionError('Application snapshot contains a secret pattern')
+        entries.append({'path':relative,'content':data.decode('utf-8'),'executable':mode=='100755'})
+    return entries
+
+
+def scoped_source(repo_ref,revision,prefix):
+    repo=gh.validate_repo_ref(repo_ref);revision=sha(revision);prefix=workspace_path(prefix)
+    with tempfile.TemporaryDirectory(prefix='nd-scoped-source-') as tmp:
+        root=clone(tmp,repo);git(root,'merge-base','--is-ancestor',revision,'origin/HEAD',repo_ref=repo)
+        files=scoped_files(root,revision,prefix,repo)
+        return {'kind':'SCOPED_SNAPSHOT','repositoryRef':repo,'sourceRevision':revision,'workspacePath':prefix,'files':files}
+
+
+def candidate(body):
+    repo=gh.validate_repo_ref(body.get('repositoryRef',''));base=sha(body.get('baseCommitSha'))
+    prefix=workspace_path(body.get('workspacePath',''));branch=gh.validate_feature_branch(body.get('branchName',''))
+    files=body.get('files')
+    if not isinstance(files,list) or not files or len(files)>200:raise ValueError('Expected a bounded application snapshot')
+    with tempfile.TemporaryDirectory(prefix='nd-scoped-candidate-') as tmp:
+        root=clone(tmp,repo);git(root,'cat-file','-e',base+'^{commit}',repo_ref=repo)
+        original=scoped_files(root,base,prefix,repo)
+        # Sparse checkout keeps unrelated products out of the execution/build workspace.
+        git(root,'sparse-checkout','init','--no-cone',repo_ref=repo)
+        git(root,'sparse-checkout','set','--no-cone','/'+prefix+'/',repo_ref=repo)
+        git(root,'checkout','-b',branch,base,repo_ref=repo)
+        total=0;seen=set()
+        for item in files:
+            rel=gh.validate_rel_path(item.get('path',''));value=item.get('content')
+            if rel in seen or not isinstance(value,str):raise ValueError('Duplicate/invalid application file')
+            seen.add(rel);total+=len(value.encode())
+            if len(value.encode())>65536 or total>256*1024:raise ValueError('Application snapshot exceeds bounds')
+            if any(part.lower()=='.git' for part in rel.split('/')):raise PermissionError('Git metadata write rejected')
+            target=root/prefix/rel
+            if not target.resolve().is_relative_to(root.resolve()/prefix):raise PermissionError('Application write escaped scope')
+            target.parent.mkdir(parents=True,exist_ok=True);target.write_text(value)
+        # Keep original files not mentioned by this patch. Never delete sibling products.
+        git(root,'config','user.name','NextDeveloper Scoped Worker');git(root,'config','user.email','worker@nextdeveloper.local.invalid')
+        git(root,'add','--sparse','--',prefix+'/',repo_ref=repo)
+        git(root,'commit','--allow-empty','-m','Scoped NextDeveloper candidate',repo_ref=repo)
+        commit=git(root,'rev-parse','HEAD');snapshot=scoped_files(root,commit,prefix,repo)
+        diff=git(root,'diff',base+'..'+commit,'--',prefix+'/',repo_ref=repo)
+        bundle=Path(tmp)/'candidate.bundle';git(root,'bundle','create',str(bundle),'HEAD','^'+base,repo_ref=repo)
+        if bundle.stat().st_size>MAX_BUNDLE:raise ValueError('Candidate bundle exceeds limit')
+        return {'baseCommitSha':base,'finalCommitSha':commit,'workspacePath':prefix,'files':snapshot,'unifiedDiff':diff,
+                'candidateBundleBase64':base64.b64encode(bundle.read_bytes()).decode(),
+                'securityScan':{'revision':commit,'scope':prefix,'status':'passed','findings':[]}}

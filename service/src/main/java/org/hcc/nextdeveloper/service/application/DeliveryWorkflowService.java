@@ -49,7 +49,20 @@ public class DeliveryWorkflowService {
     public Map<String,Object> initialize(ActorPrincipal actor,String taskId,String profile,String mode) {
         var task=operator(actor,taskId);
         if(!enabled) throw new DomainRuleException(ErrorCode.CAPABILITY_UNSUPPORTED,"Enable configured real delivery before initialization");
-        if(gate.managed(taskId)) return status(actor,taskId);
+        if(gate.managed(taskId)) {
+            var configured=jdbc.sql("SELECT profile FROM delivery_tasks WHERE task_id=:task").param("task",taskId).query(String.class).single();
+            if(!"CODE_ONLY".equals(configured))return status(actor,taskId);
+            if(task.getState()==WorkflowState.HUMAN_APPROVED || task.getState().isTerminal())
+                throw new DomainRuleException(ErrorCode.INVALID_STATE_TRANSITION,"Cannot change an approved release environment");
+            var descriptor=bridge.call("profile",Map.of("repositoryRef",task.getSpec().repositoryRef(),"profile",profile));
+            if(!(descriptor.get("profileDigest") instanceof String digest) || !digest.matches("[0-9a-f]{64}"))
+                throw new DomainRuleException(ErrorCode.VALIDATION_ERROR,"Invalid release profile");
+            claim(taskId,"CONFIGURE");
+            try {jdbc.sql("UPDATE delivery_tasks SET profile=:profile,profile_digest=:digest,environment_name=:environment WHERE task_id=:task AND profile='CODE_ONLY'")
+                .param("profile",profile).param("digest",descriptor.get("profileDigest")).param("environment",descriptor.get("environment")).param("task",taskId).update();}
+            finally{unlock(taskId);}
+            return status(actor,taskId);
+        }
         if(task.getState()!=WorkflowState.SCOPED || profile==null || !profile.matches("[A-Za-z0-9_-]{1,100}")
                 || !task.getSpec().sourceRevision().matches("[0-9a-f]{40}"))
             throw new DomainRuleException(ErrorCode.INVALID_STATE_TRANSITION,"Initialize a scoped exact-revision task with an operator profile");
@@ -179,14 +192,15 @@ public class DeliveryWorkflowService {
         String id="nd-delivery-"+role.name().toLowerCase(Locale.ROOT);
         // Non-login identities; synthetic tokens are never issued for these accounts.
         if(jdbc.sql("SELECT COUNT(*) FROM actors WHERE actor_id=:id").param("id",id).query(Integer.class).single()==0)
-            jdbc.sql("INSERT INTO actors(actor_id,display_name,actor_type,token_hash,active,created_at) VALUES (:id,:name,'AI_WORKLOAD',:hash,FALSE,:at)")
+            try { jdbc.sql("INSERT INTO actors(actor_id,display_name,actor_type,token_hash,active,created_at) VALUES (:id,:name,'AI_WORKLOAD',:hash,FALSE,:at)")
                 .param("id",id).param("name","Delivery "+role).param("hash",ActorAuthenticationService.hashToken(UUID.randomUUID().toString()))
-                .param("at",Timestamp.from(Instant.now())).update();
+                .param("at",Timestamp.from(Instant.now())).update(); }
+            catch (org.springframework.dao.DuplicateKeyException concurrentIdentity) { /* Identity already created by another job. */ }
         return new ActorPrincipal(id,"Delivery "+role,ActorType.AI_WORKLOAD);
     }
     private String readSource(TaskSpec spec) {
-        var payload=bridge.call("source",Map.of("repositoryRef",spec.repositoryRef(),"sourceRevision",spec.sourceRevision()));
-        var session=worker.openRealBranch(spec,"inspect-"+UUID.randomUUID().toString().substring(0,8),(String)payload.get("bundleBase64"));
+        var payload=bridge.call("source",gate.sourceRequest(spec));
+        var session=worker.openProductWorkspace(spec,"inspect-"+UUID.randomUUID().toString().substring(0,8),payload);
         try { return worker.sourceContext(session); } finally { worker.cleanupQuietly(session); }
     }
     private Map<String,Object> candidateBody(String task) {

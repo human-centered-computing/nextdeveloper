@@ -90,6 +90,8 @@ public class ActorAuthenticationService {
             throw new DomainRuleException(ErrorCode.UNAUTHORIZED, "Unknown or inactive actor principal");
         }
 
+        if(row.get().tokenHash().equals(hashToken("oidc-managed-no-local-token-"+actorId)))
+            throw new DomainRuleException(ErrorCode.UNAUTHORIZED,"OIDC-managed identities cannot use pilot credentials");
         String suppliedHash = hashToken(token);
         boolean matches = MessageDigest.isEqual(
                 suppliedHash.getBytes(StandardCharsets.UTF_8),
@@ -112,14 +114,19 @@ public class ActorAuthenticationService {
             return Collections.emptyList();
         }
         Jwt jwt = jwtOpt.get();
+        String sessionActor=jwt.getClaimAsString("preferred_username");
+        if(sessionActor==null || sessionActor.isBlank())sessionActor=jwt.getSubject();
+        // A user's JWT must never confer that user's permissions on an internal worker.
+        if(!actor.actorId().equals(sessionActor) || !actor.isHuman())return Collections.emptyList();
         Set<String> realmRoles = extractRealmRoles(jwt);
         Instant exp = jwt.getExpiresAt() != null ? jwt.getExpiresAt() : now.plus(Duration.ofMinutes(15));
         if (!exp.isAfter(now)) {
             return Collections.emptyList();
         }
 
-        Set<DataClassification> stdClasses = Set.of(
-                DataClassification.PUBLIC, DataClassification.INTERNAL, DataClassification.CONFIDENTIAL);
+        if(!boundProjectAllowed(actor,projectId))return Collections.emptyList();
+        Set<DataClassification> stdClasses = Set.of(DataClassification.PUBLIC,DataClassification.INTERNAL);
+        Set<DataClassification> adminClasses=Set.of(DataClassification.PUBLIC,DataClassification.INTERNAL,DataClassification.CONFIDENTIAL);
         List<PermissionGrant> grants = new ArrayList<>();
 
         boolean isAdmin = realmRoles.contains("NEXTDEVELOPER_ADMIN") || realmRoles.contains("NEXTID_ADMIN");
@@ -131,7 +138,7 @@ public class ActorAuthenticationService {
                     Set.of(ActionType.PROPOSE_TASK, ActionType.APPROVE_SCOPE, ActionType.ISSUE_GRANT,
                             ActionType.REVOKE_GRANT, ActionType.APPROVE_HUMAN_DECISION, ActionType.DELIVER_SIMULATED,
                             ActionType.REQUEST_CHANGES, ActionType.STOP_OR_BLOCK, ActionType.CANCEL_TASK),
-                    stdClasses, null, now.minusSeconds(1), exp, false, actor.actorId()
+                    adminClasses, null, now.minusSeconds(1), exp, false, actor.actorId()
             ));
             grants.add(new PermissionGrant(
                     "oidc-admin-orch-" + actor.actorId(), actor.actorId(), projectId, Role.ORCHESTRATOR,
@@ -140,12 +147,17 @@ public class ActorAuthenticationService {
             ));
         }
 
-        if (isMember) {
+        if(isMember)grants.add(new PermissionGrant("oidc-read-"+actor.actorId(),actor.actorId(),projectId,Role.ORCHESTRATOR,
+                Set.of(ActionType.READ_TASK),stdClasses,null,now.minusSeconds(1),exp,false,actor.actorId()));
+        boolean developer=isAdmin || realmRoles.contains("nextdeveloper.create") || realmRoles.contains("nextdeveloper.develop");
+        if (developer) {
             grants.add(new PermissionGrant(
                     "oidc-member-dev-" + actor.actorId(), actor.actorId(), projectId, Role.DEVELOPER,
                     Set.of(ActionType.PROPOSE_TASK, ActionType.START_WORK, ActionType.EXECUTE_AI, ActionType.SUBMIT_REVISION),
                     stdClasses, null, now.minusSeconds(1), exp, false, actor.actorId()
             ));
+        }
+        if(isAdmin || realmRoles.contains("nextdeveloper.review")) {
             grants.add(new PermissionGrant(
                     "oidc-member-review-" + actor.actorId(), actor.actorId(), projectId, Role.SECURITY_SPECIALIST,
                     Set.of(ActionType.RECORD_INDEPENDENT_CHECK),
@@ -156,6 +168,16 @@ public class ActorAuthenticationService {
         return grants;
     }
 
+    public boolean boundProjectAllowed(ActorPrincipal actor,String projectId) {
+        var current=currentVerifiedJwt();
+        if(current.isEmpty() || !actor.isHuman())return true;
+        var jwt=current.get();String name=jwt.getClaimAsString("preferred_username");
+        if(!actor.actorId().equals(name==null?jwt.getSubject():name))return true;
+        var rows=jdbc.sql("SELECT institution_id FROM factory_project_bindings WHERE project_id=:project LIMIT 1").param("project",projectId).query(String.class).list();
+        if(rows.isEmpty())return true;
+        Object ids=jwt.getClaim("institution_ids");
+        return rows.getFirst().equals(jwt.getClaimAsString("institution_id")) || ids instanceof Collection<?> list && list.contains(rows.getFirst());
+    }
     public List<ActorPrincipal> listActiveActors() {
         return jdbc.sql("SELECT actor_id, display_name, actor_type FROM actors WHERE active = TRUE ORDER BY actor_id ASC")
                 .query((rs, num) -> new ActorPrincipal(
@@ -202,7 +224,7 @@ public class ActorAuthenticationService {
                     """)
                     .param("actorId", actorId)
                     .param("displayName", displayName)
-                    .param("tokenHash", hashToken("oidc-managed-no-local-token-" + actorId))
+                    .param("tokenHash", hashToken(java.util.UUID.randomUUID().toString()))
                     .param("createdAt", Timestamp.from(Instant.now()))
                     .update();
         }

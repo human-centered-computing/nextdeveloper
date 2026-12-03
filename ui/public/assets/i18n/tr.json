@@ -104,5 +104,17 @@
   "deliveryTest": "Test yöntemi",
   "deliveryAdvanced": "İleri düzey paket girişi (isteğe bağlı)",
   "deliveryFilesLimit": "Testler dahil 1–20 değişen metin dosyası içeren klasörü seçin.",
-  "deliveryReasonRequired": "Önce karar gerekçesini yazın."
+  "deliveryReasonRequired": "Önce karar gerekçesini yazın.",
+  "workspaceModule": "Kanonik modül",
+  "workspacePath": "Uygulama klasörü (NextCode için zorunlu)",
+  "workspaceRevision": "Kaynak commit (boşsa otomatik belirlenir)",
+  "workspaceClarification": "Ek açıklamanız (kaynak korunur)",
+  "workspaceAcceptance": "Ölçülebilir kabul koşulları",
+  "workspaceScope": "Yetkili çalışma kapsamı",
+  "workspaceSelectSource": "Yetkiniz olan bir NextProject projesi seçin.",
+  "workspaceSourceUnavailable": "NextProject kullanılamıyor; başlatma kapalı.",
+  "workspaceSourceVersion": "Doğrulanmış proje kaynak sürümü",
+  "workspaceJob": "Arka plan çalışması",
+  "workspaceQueued": "İş sıraya alındı. Sayfayı kapatsanız da ilerleme saklanır.",
+  "workspaceJobFinished": "Çalışma bitti; aşamayı ve kanıtları inceleyin."
 }
