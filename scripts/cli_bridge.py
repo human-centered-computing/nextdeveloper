@@ -27,6 +27,7 @@ from typing import Any
 
 import docker_verifier
 import delivery_bridge
+import roadmap_bridge
 import github_bridge
 
 MAX_PROMPT_CHARS = 16_000
@@ -265,7 +266,7 @@ def make_handler(expected_token: str, executor=execute_cli, prober=probe_provide
             self._send_json(HTTPStatus.NOT_FOUND, {"error": "not_found"})
 
         def do_POST(self) -> None:
-            if self.path not in ("/v1/execute", "/v1/github/resolve-head", "/v1/github/snapshot", "/v1/github/publish-branch", "/v1/docker/verify-product", "/v1/delivery/source", "/v1/delivery/publish", "/v1/delivery/release", "/v1/delivery/profile", "/v1/delivery/candidate"):
+            if self.path not in ("/v1/execute", "/v1/github/resolve-head", "/v1/github/snapshot", "/v1/github/publish-branch", "/v1/docker/verify-product", "/v1/delivery/source", "/v1/delivery/publish", "/v1/delivery/release", "/v1/delivery/profile", "/v1/delivery/candidate", "/v1/delivery/roadmap-read", "/v1/delivery/roadmap-propose"):
                 self._send_json(HTTPStatus.NOT_FOUND, {"error": "not_found"})
                 return
             if not self._check_auth():
@@ -286,7 +287,11 @@ def make_handler(expected_token: str, executor=execute_cli, prober=probe_provide
 
             if self.path.startswith("/v1/delivery/"):
                 try:
-                    if self.path.endswith("/source"):
+                    if self.path.endswith("/roadmap-read"):
+                        result = roadmap_bridge.read(body)
+                    elif self.path.endswith("/roadmap-propose"):
+                        result = roadmap_bridge.propose(body)
+                    elif self.path.endswith("/source"):
                         result = delivery_bridge.scoped_source(body.get("repositoryRef"), body.get("sourceRevision"),body["workspacePath"]) if body.get("workspacePath") else delivery_bridge.source(body.get("repositoryRef"), body.get("sourceRevision"))
                     elif self.path.endswith("/candidate"):
                         result=delivery_bridge.candidate(body)
