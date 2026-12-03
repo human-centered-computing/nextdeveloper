@@ -28,6 +28,8 @@ public class NextLogAuditForwarder {
     private final String apiKey;
     private final ObjectMapper objectMapper;
     private final HttpClient httpClient;
+    private volatile String deliveryStatus="NOT_TESTED";
+    public String deliveryStatus(){return deliveryStatus;}
 
     public NextLogAuditForwarder(
             @Value("${nextdeveloper.audit.nextlog-url:}") String auditUrl,
@@ -53,32 +55,34 @@ public class NextLogAuditForwarder {
         try {
             Map<String, Object> body = new LinkedHashMap<>();
             body.put("module", "nextdeveloper");
-            body.put("eventId", event.eventId());
-            body.put("action", event.eventType());
-            body.put("actorId", event.actorId());
-            body.put("actorType", event.actorType().name());
-            body.put("resourceType", "FactoryTask");
-            body.put("resourceId", event.taskId());
-            body.put("projectId", event.projectId());
-            body.put("revisionId", event.revisionId());
-            body.put("summary", event.summary());
-            body.put("payloadDigest", event.payloadDigest());
-            body.put("occurredAt", event.occurredAt().toString());
+            body.put("eventType",event.eventType());body.put("action",event.eventType());
+            body.put("actorUserId",event.actorId());body.put("actorUsername",event.actorId());
+            body.put("targetType","FactoryTask");body.put("targetId",event.taskId());
+            body.put("requestId",event.eventId());body.put("correlationId",event.taskId());
+            body.put("eventTime",event.occurredAt().toString());body.put("status","SUCCESS");
+            body.put("message",event.eventType()+" -> "+event.toState());
+            var metadata=new LinkedHashMap<String,Object>();
+            metadata.put("eventId",event.eventId());metadata.put("projectId",event.projectId());
+            metadata.put("revisionId",event.revisionId());metadata.put("payloadDigest",event.payloadDigest());
+            metadata.put("actorType",event.actorType().name());
+            body.put("metadataJson",objectMapper.writeValueAsString(metadata));
 
             String json = objectMapper.writeValueAsString(body);
             HttpRequest request = HttpRequest.newBuilder()
                     .uri(URI.create(auditUrl))
                     .timeout(Duration.ofSeconds(2))
                     .header("Content-Type", "application/json")
-                    .header("X-API-Key", apiKey)
+                    .header("X-NextLog-Api-Key", apiKey)
                     .POST(HttpRequest.BodyPublishers.ofString(json))
                     .build();
 
             HttpResponse<Void> response = httpClient.send(request, HttpResponse.BodyHandlers.discarding());
+            deliveryStatus=response.statusCode()<300?"DELIVERED":"HTTP_"+response.statusCode();
             if (response.statusCode() >= 400) {
                 log.warn("NextLog audit forward returned HTTP {} for event {}", response.statusCode(), event.eventId());
             }
         } catch (Exception ex) {
+            deliveryStatus="UNAVAILABLE";
             log.debug("NextLog audit forward unavailable for event {}: {}", event.eventId(), ex.getMessage());
         }
     }

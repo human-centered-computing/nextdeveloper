@@ -62,3 +62,5 @@ All specialist roles except Human approver may be performed by authorized human,
 See [architecture](docs/ARCHITECTURE.md), [roadmap](docs/ROADMAP.md), [roles](agents/README.md), [workflow](workflows/README.md), and [security](security/README.md).
 
 The organization uses [HCC policies](https://github.com/human-centered-computing/.github/blob/main/POLICIES.md), and proposed shared governance standards. The repository begins private (no existing project visibility changed); open-source release follows review. AGPL-3.0 is the default license; upstream components retain their applicable licenses.
+
+Project-backed development, background jobs and upgrade instructions: [Project workspace repair](docs/PROJECT-WORKSPACE-REPAIR.md).

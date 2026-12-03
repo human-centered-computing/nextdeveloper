@@ -54,6 +54,7 @@ public class IsolatedGitWorkspaceWorker {
     private final ObjectMapper objectMapper;
     private final boolean executeGeneratedTests;
     private final RemoteTestRunnerClient remoteTestRunnerClient;
+    private org.hcc.nextdeveloper.service.contracts.DeliveryBridgeClient deliveryBridge;
 
     public IsolatedGitWorkspaceWorker(ObjectMapper objectMapper, boolean executeGeneratedTests) {
         this(objectMapper, executeGeneratedTests, null);
@@ -70,6 +71,22 @@ public class IsolatedGitWorkspaceWorker {
         this.remoteTestRunnerClient = remoteTestRunnerClient;
     }
 
+    @Autowired
+    public void setDeliveryBridge(org.hcc.nextdeveloper.service.contracts.DeliveryBridgeClient bridge) {this.deliveryBridge=bridge;}
+
+    public WorkspaceSession openProductWorkspace(TaskSpec spec,String runId,Map<String,Object> source) {
+        if(!"SCOPED_SNAPSHOT".equals(source.get("kind")))return openRealBranch(spec,runId,(String)source.get("bundleBase64"));
+        if(!spec.sourceRevision().equals(source.get("sourceRevision")))throw new IllegalArgumentException("Scoped source revision mismatch");
+        try {
+            Files.createDirectories(WORKSPACE_ROOT);Path dir=Files.createTempDirectory(WORKSPACE_ROOT,"scope-");
+            for(var file:objectMapper.valueToTree(source.get("files"))) {
+                String path=GeneratedProjectBundle.validateRelativePath(file.path("path").asText());
+                if(path==null)throw new IllegalArgumentException("Unsafe scoped file");
+                Path target=dir.resolve(path);Files.createDirectories(target.getParent());Files.writeString(target,file.path("content").asText());
+            }
+            return new WorkspaceSession(dir,"nd/"+sanitizeId(spec.taskId())+"-"+sanitizeId(runId),spec.sourceRevision(),true,(String)source.get("workspacePath"));
+        } catch(IOException error){throw new IllegalStateException(error);}
+    }
     public boolean isRemoteTestRunnerConfigured() {
         return remoteTestRunnerClient != null && remoteTestRunnerClient.isConfigured();
     }
@@ -145,7 +162,7 @@ public class IsolatedGitWorkspaceWorker {
     }
 
     public String sourceContext(WorkspaceSession session) {
-        try { return serializeArtifacts(readSnapshot(session.workspaceDir(),session.baseCommitSha())); }
+        try { return serializeArtifacts(session.workspacePath().isEmpty()?readSnapshot(session.workspaceDir(),session.baseCommitSha()):scopedTextFiles(session.workspaceDir())); }
         catch (IOException e) { throw new IllegalStateException(e); }
     }
 
@@ -173,6 +190,7 @@ public class IsolatedGitWorkspaceWorker {
             String producerSummary,
             boolean simulateDefectThisRound
     ) {
+        if(!session.workspacePath().isEmpty())return applyScoped(session,spec,round,producerSummary);
         try {
             Path dir = session.workspaceDir();
             String safeTask = sanitizeId(spec.taskId());
@@ -314,6 +332,38 @@ public class IsolatedGitWorkspaceWorker {
         }
     }
 
+    private Map<String,String> scopedTextFiles(Path dir) throws IOException {
+        var result=new LinkedHashMap<String,String>();
+        try(var paths=Files.walk(dir)){for(Path path:paths.filter(Files::isRegularFile).sorted().toList())
+            result.put(dir.relativize(path).toString(),Files.readString(path));}
+        return result;
+    }
+    private RoundExecutionResult applyScoped(WorkspaceSession session,TaskSpec spec,int round,String output) {
+        if(deliveryBridge==null)throw new IllegalStateException("Scoped Git broker not configured");
+        var patch=GeneratedProjectBundle.tryParse(objectMapper,output).orElseThrow(()->new IllegalArgumentException("Return complete JSON changed files and tests"));
+        try {
+            for(var file:patch.files()){
+                Path target=session.workspaceDir().resolve(file.path());Files.createDirectories(target.getParent());Files.writeString(target,file.content());
+            }
+            var text=scopedTextFiles(session.workspaceDir());
+            var files=text.entrySet().stream().map(e->Map.of("path",e.getKey(),"content",e.getValue())).toList();
+            var result=deliveryBridge.call("candidate",Map.of("repositoryRef",spec.repositoryRef(),"baseCommitSha",spec.sourceRevision(),
+                "workspacePath",session.workspacePath(),"branchName",session.branchName(),"files",files));
+            String commit=(String)result.get("finalCommitSha");
+            var scan=objectMapper.valueToTree(result.get("securityScan"));
+            if(commit==null || !commit.matches("[0-9a-f]{40}") || !spec.sourceRevision().equals(result.get("baseCommitSha"))
+                || !session.workspacePath().equals(result.get("workspacePath")) || !"passed".equals(scan.path("status").asText())
+                || !commit.equals(scan.path("revision").asText()) || !scan.path("findings").isArray() || !scan.path("findings").isEmpty())
+                throw new IllegalArgumentException("Git broker returned unverified or mismatched candidate evidence");
+            var complete=new LinkedHashMap<String,String>();
+            for(var file:objectMapper.valueToTree(result.get("files")))complete.put(file.path("path").asText(),file.path("content").asText());
+            var test=remoteTestRunnerClient==null?new RemoteTestRunnerClient.RunnerExecutionOutcome(126,"","Dedicated test runner is required")
+                :remoteTestRunnerClient.runTests(patch.testCommand(),complete);
+            String bundle=objectMapper.writeValueAsString(result);
+            return new RoundExecutionResult(round,commit,(String)result.get("unifiedDiff"),patch.testCommand(),test.exitCode()==0,
+                test.stdout()+"\n"+test.stderr(),true,objectMapper.writeValueAsString(result.get("securityScan")),true,bundle);
+        } catch(IOException error){throw new IllegalStateException(error);}
+    }
     public byte[] buildZipArchive(String generatedFilesJson) {
         if (generatedFilesJson == null || generatedFilesJson.isBlank()) {
             return new byte[0];
@@ -505,7 +555,8 @@ public class IsolatedGitWorkspaceWorker {
     private record CmdOutput(int exitCode, String stdout, String stderr) {
     }
 
-    public record WorkspaceSession(Path workspaceDir, String branchName, String baseCommitSha, boolean realRepository) {
+    public record WorkspaceSession(Path workspaceDir, String branchName, String baseCommitSha, boolean realRepository,String workspacePath) {
+        public WorkspaceSession(Path dir,String branch,String base,boolean real){this(dir,branch,base,real,"");}
         public WorkspaceSession(Path dir, String branch, String base) { this(dir,branch,base,false); }
     }
 

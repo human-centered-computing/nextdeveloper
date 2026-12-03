@@ -190,6 +190,7 @@ public class FactoryPipelineOrchestrator {
         int roundsExecuted = 0;
 
         try {
+            JobExecutionGuard.check();
             // Assign distinct AI producer with accountable human (preserving human approver independence)
             if (needsNewAssignment) {
                 TaskAssignment assignment = new TaskAssignment(
@@ -215,9 +216,9 @@ public class FactoryPipelineOrchestrator {
                 workflowService.startWork(producerWorker, taskId, "evt-pipe-start-" + runId);
             }
 
+            JobExecutionGuard.check();
             session = real
-                ? gitWorker.openRealBranch(spec,runId,(String)deliveryBridge.call("source",java.util.Map.of(
-                    "repositoryRef",spec.repositoryRef(),"sourceRevision",spec.sourceRevision())).get("bundleBase64"))
+                ? gitWorker.openProductWorkspace(spec,runId,deliveryBridge.call("source",delivery.sourceRequest(spec)))
                 : gitWorker.openIsolatedBranch(spec, runId);
 
             String previousFeedback = "";
@@ -226,6 +227,7 @@ public class FactoryPipelineOrchestrator {
                     ? gitHubWorkspaceClient.fetchRepositorySnapshot(spec.repositoryRef()).orElse(null)
                     : null;
             for (int round = 1; round <= maxRounds; round++) {
+                JobExecutionGuard.check();
                 roundsExecuted = round;
                 String prompt = real ? "Modify this actual pinned product repository. Preserve existing language, architecture and all unchanged files. "
                     + "Return only JSON {summary,testCommand,files:[{path,content}]}; files are replacements/additions, never a complete replacement project. "
@@ -256,14 +258,21 @@ public class FactoryPipelineOrchestrator {
                         )
                 );
 
+                JobExecutionGuard.check();
                 boolean injectDefect = simulateInitialTestFailure && round == 1;
                 try {
                     lastRound = gitWorker.applyPatchAndVerify(
                             session, spec, round, human!=null ? "human" : producerOut.providerId(), human!=null ? human.bundle() : producerOut.proposedArtifactSummary(), injectDefect);
                 } catch (IllegalArgumentException ex) {
-                    throw new DomainRuleException(ErrorCode.VALIDATION_ERROR, "Invalid generated project bundle: " + ex.getMessage());
+                    if(round<maxRounds && human==null) {
+                        previousFeedback="The previous response was not a complete valid project JSON bundle: "+trim(ex.getMessage(),300)
+                            +". Return the complete files and a supported testCommand, without prose outside JSON.";
+                        continue;
+                    }
+                    throw new DomainRuleException(ErrorCode.VALIDATION_ERROR, "Invalid generated project bundle after bounded correction: " + ex.getMessage());
                 }
 
+                JobExecutionGuard.check();
                 String revisionId = "rev-" + runId + "-r" + round + "-" + lastRound.commitSha().substring(0, 7);
                 finalRevisionId = revisionId;
 
@@ -342,7 +351,8 @@ public class FactoryPipelineOrchestrator {
                 // Both automated checks PASSED -> invoke distinct independent technical review
                 if(real && lastRound.unifiedDiff().length()>14000)
                     throw new DomainRuleException(ErrorCode.CAPABILITY_UNSUPPORTED,"Full diff exceeds AI review context; select independent human review");
-                AiExecutionResult reviewOut = aiProviderRouter.executeWithProvider(
+                JobExecutionGuard.check();
+                 AiExecutionResult reviewOut = aiProviderRouter.executeWithProvider(
                         reviewerId,
                         new AiExecutionRequest(
                                 "pipe-rev-" + runId + "-r" + round,
@@ -361,7 +371,8 @@ public class FactoryPipelineOrchestrator {
                 reviewNotes = "[" + reviewOut.providerId() + "/" + reviewOut.modelVersion() + "] "
                         + reviewOut.proposedArtifactSummary() + " | " + reviewOut.limitations();
                 }
-                finalStatus = "READY_FOR_HUMAN_APPROVAL";
+                JobExecutionGuard.check();
+                 finalStatus = "READY_FOR_HUMAN_APPROVAL";
                 break;
             }
         } catch (Exception error) {
@@ -582,7 +593,7 @@ public class FactoryPipelineOrchestrator {
         Integer count = jdbc.sql("SELECT COUNT(*) FROM actors WHERE actor_id = :id")
                 .param("id", actorId).query(Integer.class).single();
         if (count == null || count == 0) {
-            jdbc.sql("""
+            try { jdbc.sql("""
                     INSERT INTO actors (actor_id, display_name, actor_type, token_hash, active, created_at)
                     VALUES (:id, :name, :type, :hash, FALSE, :createdAt)
                     """)
@@ -591,7 +602,7 @@ public class FactoryPipelineOrchestrator {
                     .param("type", type.name())
                     .param("hash", ActorAuthenticationService.hashToken(UUID.randomUUID().toString()))
                     .param("createdAt", Timestamp.from(now))
-                    .update();
+                    .update(); } catch (org.springframework.dao.DuplicateKeyException concurrentIdentity) { /* Another job created this non-login identity. */ }
         }
         jdbc.sql("UPDATE actors SET active = FALSE WHERE actor_id = :id").param("id", actorId).update();
         return new ActorPrincipal(actorId, displayName, type);

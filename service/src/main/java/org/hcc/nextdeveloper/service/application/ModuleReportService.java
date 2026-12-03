@@ -50,7 +50,9 @@ public class ModuleReportService {
             "module-ai-" + UUID.randomUUID(), taskId, spec.projectId(), spec.sourceRevision(), role,
             "Assist with specialist report. Output is a proposal requiring human review. Never approve or execute actions.\n" + prompt,
             Set.of(AiCapability.REASONING, AiCapability.DOCUMENTATION), spec.dataClassification(), spec.budgetLimitUsd(), 1);
+        JobExecutionGuard.check();
         var result = router.executeWithProvider(providerId, request);
+        JobExecutionGuard.check();
         tasks.saveAiExecution("aiexec-" + UUID.randomUUID(), taskId, spec.projectId(), actor.actorId(), result);
         return result;
     }
@@ -68,6 +70,7 @@ public class ModuleReportService {
         }
         String context=delivery.context(taskId,role);
         var candidate=delivery.managed(taskId) ? delivery.candidate(taskId) : null;
+        JobExecutionGuard.check();
         String id = UUID.randomUUID().toString();
         jdbc.sql("""
             INSERT INTO module_reports(report_id, task_id, role, source_revision, author_id, author_type, content, created_at, context_digest, candidate_revision)
@@ -126,8 +129,7 @@ public class ModuleReportService {
         authorize(actor,workflow.inspectTask(taskId).task().getSpec(),Role.DEVELOPER,ActionType.SUBMIT_REVISION);
     }
     private void authorize(ActorPrincipal actor, TaskSpec spec, Role role, ActionType action) {
-        var all = new ArrayList<>(grants.findByActorId(actor.actorId()));
-        all.addAll(auth.resolveOidcSessionGrants(actor, spec.projectId(), clock.instant()));
+        var all = workflow.effectiveGrants(actor,spec.projectId(),clock.instant());
         policy.authorize(actor, all.stream().filter(g -> g.role() == role && !clock.instant().isBefore(g.issuedAt())).toList(),
             spec.projectId(), action, spec.dataClassification(), null, clock.instant());
     }

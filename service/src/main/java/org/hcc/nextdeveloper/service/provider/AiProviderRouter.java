@@ -40,6 +40,13 @@ public class AiProviderRouter {
                 .toList();
     }
 
+    public AiProviderDescriptor requireAvailable(String providerId,org.hcc.nextdeveloper.core.model.DataClassification classification) {
+        var descriptor=listProviders().stream().filter(p->p.providerId().equals(providerId)).findFirst()
+            .orElseThrow(()->new DomainRuleException(ErrorCode.CAPABILITY_UNSUPPORTED,"Unknown AI route: "+providerId));
+        if(!descriptor.enabled())throw new DomainRuleException(ErrorCode.CHECK_UNAVAILABLE,"AI route is unavailable: "+providerId+". Choose an enabled route or human review.");
+        if(!descriptor.allowedClassifications().contains(classification))throw new DomainRuleException(ErrorCode.DATA_POLICY_VIOLATION,"AI route is not allowed for this classification");
+        return descriptor;
+    }
     public AiExecutionResult executeWithProvider(String providerId, AiExecutionRequest request) {
         AiProviderAdapter adapter;
         if(centralOnly){
@@ -53,6 +60,7 @@ public class AiProviderRouter {
             );
         }
         AiProviderDescriptor desc = adapter.descriptor();
+        if(!desc.enabled())throw new DomainRuleException(ErrorCode.CHECK_UNAVAILABLE,"AI route is disabled: "+providerId);
 
         // Fail closed on disallowed data classification (e.g. RESTRICTED never transmitted).
         if (!desc.allowedClassifications().contains(request.dataClassification())) {

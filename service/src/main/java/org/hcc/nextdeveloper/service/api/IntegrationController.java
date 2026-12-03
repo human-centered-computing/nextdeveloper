@@ -158,6 +158,14 @@ public class IntegrationController {
         return nextProjectClient.getProjectDetail(authorization, projectId);
     }
 
+    @GetMapping("/api/v1/nextproject/projects/{projectId}/factory-export")
+    public Map<String,Object> exportProject(
+            @RequestHeader(value=ActorAuthenticationService.HEADER_ACTOR_ID,required=false)String actor,
+            @RequestHeader(value=ActorAuthenticationService.HEADER_ACTOR_TOKEN,required=false)String token,
+            @RequestHeader(value="Authorization",required=false)String authorization,
+            @org.springframework.web.bind.annotation.PathVariable String projectId) {
+        authService.authenticate(actor,token);return nextProjectClient.exportProject(authorization,projectId);
+    }
     @GetMapping("/api/v1/providers")
     public Collection<AiProviderDescriptor> listProviders(
             @RequestHeader(value = ActorAuthenticationService.HEADER_ACTOR_ID, required = false) String actorId,
@@ -188,6 +196,7 @@ public class IntegrationController {
                         )
                 );
         Map<String, Object> status = new LinkedHashMap<>();
+        status.put("capabilities",Map.of("projectIntake",true,"backgroundJobs",true,"scopedWorkspace",true,"apiVersion","project-workspace-v1"));
         status.put("phase", "Phase A Pilot (ND-01 core + ND-02/03/04 service + NextLife OIDC/UI integration)");
         status.put("productionDeploymentAuthorized", false);
         status.put("nextIdOidc", Map.of(
@@ -196,7 +205,8 @@ public class IntegrationController {
         ));
         status.put("nextLogAudit", Map.of(
                 "configured", nextLogAuditForwarder.isConfigured(),
-                "mode", nextLogAuditForwarder.isConfigured() ? "LIVE_FORWARDING_FAIL_SAFE" : "LOCAL_OUTBOX_ONLY"
+                "mode", nextLogAuditForwarder.isConfigured() ? "LIVE_FORWARDING_FAIL_SAFE" : "LOCAL_OUTBOX_ONLY",
+                "deliveryStatus",nextLogAuditForwarder.deliveryStatus()
         ));
         status.put("nextHumanOversight", Map.of(
                 "contractVersion", NextHumanOversightPort.CONTRACT_VERSION,

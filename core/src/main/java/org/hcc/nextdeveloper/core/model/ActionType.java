@@ -4,6 +4,7 @@ package org.hcc.nextdeveloper.core.model;
  * Authorized workflow and governance actions constrained by scoped PermissionGrants.
  */
 public enum ActionType {
+    READ_TASK,
     PROPOSE_TASK,
     APPROVE_SCOPE,
     ISSUE_GRANT,
