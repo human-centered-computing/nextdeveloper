@@ -105,6 +105,8 @@ services:
     build:
       context: .
       dockerfile: ui/Dockerfile
+      args:
+        NEXTDESIGN_IMAGE: ${NEXTDESIGN_IMAGE:-hcc/nextdesign-ui:local}
     restart: unless-stopped
     depends_on:
       nextdeveloper-api:
