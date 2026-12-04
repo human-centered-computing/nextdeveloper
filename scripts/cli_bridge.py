@@ -51,6 +51,30 @@ def _run_probe(cmd: list[str], timeout: int = 8) -> tuple[int, str]:
         return 127, str(exc)
 
 
+def google_cli_binary() -> str | None:
+    """Prefer the installed subscription client; preserve the enterprise Gemini CLI fallback."""
+    agy = shutil.which("agy")
+    if agy:
+        return agy
+    bundled = Path.home() / ".gemini" / "bin" / "agy"
+    if bundled.is_file() and os.access(bundled, os.X_OK):
+        return str(bundled)
+    return shutil.which("gemini")
+
+
+def is_antigravity(binary: str) -> bool:
+    return Path(binary).name == "agy"
+
+
+def antigravity_command(binary: str, prompt: str, timeout: int) -> list[str]:
+    # Session-only restrictions: do not alter the user's interactive configuration.
+    settings = {"permissions": {"deny": [f"{action}(*)" for action in
+                ("read_file", "write_file", "read_url", "execute_url", "command", "unsandboxed", "mcp")]}}
+    return [binary, "--print", prompt, "--mode", "plan", "--disable-slash-commands",
+            "--settings", json.dumps(settings), "--output-format", "json",
+            "--print-timeout", f"{timeout}s"]
+
+
 def probe_providers() -> dict[str, Any]:
     codex_bin = shutil.which("codex")
     codex_ver = ""
@@ -63,7 +87,7 @@ def probe_providers() -> dict[str, Any]:
         codex_auth = rc_a == 0 and "logged in" in out_a.lower()
         codex_note = out_a.splitlines()[0].strip() if out_a else ("authenticated" if codex_auth else "not logged in")
 
-    gemini_bin = shutil.which("gemini")
+    gemini_bin = google_cli_binary()
     gemini_ver = ""
     gemini_auth = False
     gemini_note = "gemini binary not found in PATH"
@@ -89,6 +113,14 @@ def probe_providers() -> dict[str, Any]:
             if gemini_auth
             else "Run 'gemini' in Terminal (or /auth -> Login with Google) and complete Google sign-in to enable gemini-cli"
         )
+
+    if gemini_bin and is_antigravity(gemini_bin):
+        rc, output = _run_probe([gemini_bin, "usage", "--json"], timeout=20)
+        try:
+            gemini_auth = rc == 0 and json.loads(output).get("status") == "SUCCESS"
+        except (ValueError, AttributeError):
+            gemini_auth = False
+        gemini_note = "Antigravity subscription session available" if gemini_auth else "Antigravity sign-in required"
 
     return {
         "codex-cli": {
@@ -180,7 +212,7 @@ def execute_cli(provider_id: str, prompt: str, role: str, timeout_seconds: int) 
                 "durationMs": int((time.time() - started) * 1000),
             }
 
-        gemini_bin = shutil.which("gemini")
+        gemini_bin = google_cli_binary()
         cmd = [
             gemini_bin,
             "-p",
@@ -191,6 +223,9 @@ def execute_cli(provider_id: str, prompt: str, role: str, timeout_seconds: int) 
             "--output-format",
             "text",
         ]
+        using_antigravity = bool(gemini_bin and is_antigravity(gemini_bin))
+        if using_antigravity:
+            cmd = antigravity_command(gemini_bin, full_prompt, bounded_timeout)
         proc = subprocess.run(
             cmd,
             stdin=subprocess.DEVNULL,
@@ -201,6 +236,16 @@ def execute_cli(provider_id: str, prompt: str, role: str, timeout_seconds: int) 
             check=False,
         )
         output = (proc.stdout or "").strip()
+        if using_antigravity and proc.returncode == 0:
+            try:
+                envelope = json.loads(output)
+                if envelope.get("status") != "SUCCESS":
+                    raise RuntimeError("Antigravity generation did not succeed")
+                output = envelope.get("response", "")
+                if not isinstance(output, str):
+                    raise RuntimeError("Invalid Antigravity response")
+            except (ValueError, AttributeError) as exc:
+                raise RuntimeError("Invalid Antigravity response") from exc
         if "Opening authentication page" in output:
             raise RuntimeError("gemini-cli requires interactive Google sign-in in Terminal (/auth -> Login with Google)")
         if proc.returncode != 0 or not output:
@@ -208,7 +253,7 @@ def execute_cli(provider_id: str, prompt: str, role: str, timeout_seconds: int) 
             raise RuntimeError(f"gemini-cli exited with code {proc.returncode}: {err_tail}")
         return {
             "providerId": "gemini-cli",
-            "modelVersion": f"gemini-cli-{status['version']}",
+            "modelVersion": f"{'antigravity-cli' if using_antigravity else 'gemini-cli'}-{status['version']}",
             "output": _require_complete_output(output),
             "durationMs": int((time.time() - started) * 1000),
         }
