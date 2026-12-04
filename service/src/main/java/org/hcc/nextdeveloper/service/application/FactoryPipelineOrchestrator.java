@@ -66,6 +66,8 @@ public class FactoryPipelineOrchestrator {
     private final GitHubWorkspaceClient gitHubWorkspaceClient;
     private final OutboxJdbcRepository outboxRepository;
     private final Clock clock;
+    private final DeliveryGate delivery;
+    private final org.hcc.nextdeveloper.service.contracts.DeliveryBridgeClient deliveryBridge;
 
     public FactoryPipelineOrchestrator(
             FactoryWorkflowService workflowService,
@@ -76,7 +78,9 @@ public class FactoryPipelineOrchestrator {
             PipelineRunJdbcRepository pipelineRunRepository,
             GitHubWorkspaceClient gitHubWorkspaceClient,
             OutboxJdbcRepository outboxRepository,
-            Clock clock
+            Clock clock,
+            DeliveryGate delivery,
+            org.hcc.nextdeveloper.service.contracts.DeliveryBridgeClient deliveryBridge
     ) {
         this.workflowService = workflowService;
         this.grantRepository = grantRepository;
@@ -87,6 +91,8 @@ public class FactoryPipelineOrchestrator {
         this.gitHubWorkspaceClient = gitHubWorkspaceClient;
         this.outboxRepository = outboxRepository;
         this.clock = clock;
+        this.delivery = delivery;
+        this.deliveryBridge = deliveryBridge;
     }
 
     public PipelineRunRecord runAutonomousPipeline(
@@ -97,6 +103,15 @@ public class FactoryPipelineOrchestrator {
             int requestedMaxRounds,
             boolean simulateInitialTestFailure
     ) {
+        return runPipeline(triggeredBy,taskId,producerProviderId,reviewerProviderId,requestedMaxRounds,simulateInitialTestFailure,null);
+    }
+
+    public PipelineRunRecord runHumanPipeline(ActorPrincipal operator,String taskId,ActorPrincipal author,String bundle,String reviewer) {
+        return runPipeline(operator,taskId,"human",reviewer,1,false,new HumanProposal(author,bundle));
+    }
+    private record HumanProposal(ActorPrincipal author,String bundle) {}
+    private PipelineRunRecord runPipeline(ActorPrincipal triggeredBy,String taskId,String producerProviderId,
+            String reviewerProviderId,int requestedMaxRounds,boolean simulateInitialTestFailure,HumanProposal human) {
         if (triggeredBy == null || !triggeredBy.isHuman()) {
             throw new DomainRuleException(
                     ErrorCode.AI_DECISION_FORBIDDEN,
@@ -114,7 +129,7 @@ public class FactoryPipelineOrchestrator {
                     "Human scope approval is mandatory before running the factory pipeline (current state: PROPOSED)"
             );
         }
-        if (task.getState().isTerminal()) {
+        if (task.getState().isTerminal() || task.getState()==WorkflowState.BLOCKED || task.getState()==WorkflowState.HUMAN_APPROVED) {
             throw new DomainRuleException(ErrorCode.TASK_ALREADY_TERMINAL, "Task is already in terminal state: " + task.getState());
         }
 
@@ -128,14 +143,21 @@ public class FactoryPipelineOrchestrator {
         }
         int maxRounds = Math.max(1, Math.min(requestedMaxRounds <= 0 ? 3 : requestedMaxRounds, MAX_ALLOWED_ROUNDS));
 
+        boolean real=delivery.managed(taskId);
+        if(real && (producerId.startsWith("mock-") || reviewerId.startsWith("mock-") || simulateInitialTestFailure))
+            throw new DomainRuleException(ErrorCode.VALIDATION_ERROR,"Real delivery cannot use simulated providers or defects");
+        if(real && human==null && "HUMAN".equals(delivery.developmentMode(taskId)))
+            throw new DomainRuleException(ErrorCode.INVALID_STATE_TRANSITION,"This task requires a human code proposal");
+        delivery.claimCandidate(taskId);
         String runId = "run-" + UUID.randomUUID().toString().substring(0, 12);
 
         // Distinct non-login worker identities with narrowly scoped, 30-minute expiring grants
         ActorPrincipal orchestrator = ensureWorkerIdentity(WORKER_ORCH_ID, "Factory Orchestrator", ActorType.AI_WORKLOAD, startedAt);
-        ActorPrincipal producerWorker = ensureWorkerIdentity(WORKER_PRODUCER_ID, "Isolated AI Producer Worker", ActorType.AI_WORKLOAD, startedAt);
+        ActorPrincipal producerWorker = human==null
+            ? ensureWorkerIdentity(WORKER_PRODUCER_ID, "Isolated AI Producer Worker", ActorType.AI_WORKLOAD, startedAt) : human.author();
         ActorPrincipal independentVerifier = ensureWorkerIdentity(WORKER_VERIFIER_ID, "Automated Test & Security Verifier", ActorType.AI_WORKLOAD, startedAt);
 
-        boolean needsNewAssignment = task.getState() == WorkflowState.SCOPED
+        boolean needsNewAssignment = human!=null || task.getState() == WorkflowState.SCOPED
                 || task.getState() == WorkflowState.BLOCKED
                 || task.getState() == WorkflowState.CHANGES_REQUESTED
                 || task.getLatestAssignment().isEmpty();
@@ -174,11 +196,11 @@ public class FactoryPipelineOrchestrator {
                         effectiveAssignId,
                         taskId,
                         spec.projectId(),
-                        AssignmentMode.AI_ONLY,
+                        human==null ? AssignmentMode.AI_ONLY : AssignmentMode.HUMAN_ONLY,
                         List.of(new ParticipantSegment(
-                                producerWorker.actorId(), ActorType.AI_WORKLOAD, Role.DEVELOPER,
+                                producerWorker.actorId(), producerWorker.actorType(), Role.DEVELOPER,
                                 "Isolated Git branch implementation via " + producerId,
-                                "scoped-feature-branch-only", producerId, producerId
+                                "scoped-feature-branch-only", human!=null ? null : producerId, human!=null ? null : producerId
                         )),
                         spec.accountableHumanId(),
                         orchestrator.actorId(),
@@ -193,18 +215,30 @@ public class FactoryPipelineOrchestrator {
                 workflowService.startWork(producerWorker, taskId, "evt-pipe-start-" + runId);
             }
 
-            session = gitWorker.openIsolatedBranch(spec, runId);
+            session = real
+                ? gitWorker.openRealBranch(spec,runId,(String)deliveryBridge.call("source",java.util.Map.of(
+                    "repositoryRef",spec.repositoryRef(),"sourceRevision",spec.sourceRevision())).get("bundleBase64"))
+                : gitWorker.openIsolatedBranch(spec, runId);
 
             String previousFeedback = "";
             boolean requestMultiFileJson = !producerId.startsWith("mock-");
-            GitHubWorkspaceClient.RepoSnapshot repoSnapshot = requestMultiFileJson
+            GitHubWorkspaceClient.RepoSnapshot repoSnapshot = requestMultiFileJson && !real
                     ? gitHubWorkspaceClient.fetchRepositorySnapshot(spec.repositoryRef()).orElse(null)
                     : null;
             for (int round = 1; round <= maxRounds; round++) {
                 roundsExecuted = round;
-                String prompt = buildProducerPrompt(spec, previousFeedback, requestMultiFileJson, repoSnapshot);
+                String prompt = real ? "Modify this actual pinned product repository. Preserve existing language, architecture and all unchanged files. "
+                    + "Return only JSON {summary,testCommand,files:[{path,content}]}; files are replacements/additions, never a complete replacement project. "
+                    + "Include executable tests. Allowed testCommand: sh tests/run_tests.sh or python3 -m unittest discover -s tests -v. "
+                    + "No secrets, dependency downloads or production actions. Respect repository instructions in the source. "
+                    + "Need: "+spec.naturalLanguageNeed()+"\nScope: "+spec.approvedScope()+"\nAcceptance: "+spec.acceptanceCriteria()
+                    + "\nApproved specialist records:\n"+deliveryContext(taskId)
+                    + "\nComplete pinned UTF-8 source snapshot:\n"+gitWorker.sourceContext(session)+"\nPrevious feedback:\n"+previousFeedback
+                    : buildProducerPrompt(spec, previousFeedback, requestMultiFileJson, repoSnapshot);
 
-                AiExecutionResult producerOut = workflowService.executeAiProvider(
+                if(real && human==null && prompt.length()>15000)
+                    throw new DomainRuleException(ErrorCode.CAPABILITY_UNSUPPORTED,"Complete source and approved reports exceed the AI context window; use a smaller task or human code mode");
+                AiExecutionResult producerOut = human!=null ? null : workflowService.executeAiProvider(
                         producerWorker,
                         taskId,
                         producerId,
@@ -225,7 +259,7 @@ public class FactoryPipelineOrchestrator {
                 boolean injectDefect = simulateInitialTestFailure && round == 1;
                 try {
                     lastRound = gitWorker.applyPatchAndVerify(
-                            session, spec, round, producerOut.providerId(), producerOut.proposedArtifactSummary(), injectDefect);
+                            session, spec, round, human!=null ? "human" : producerOut.providerId(), human!=null ? human.bundle() : producerOut.proposedArtifactSummary(), injectDefect);
                 } catch (IllegalArgumentException ex) {
                     throw new DomainRuleException(ErrorCode.VALIDATION_ERROR, "Invalid generated project bundle: " + ex.getMessage());
                 }
@@ -241,9 +275,9 @@ public class FactoryPipelineOrchestrator {
                         revisionId,
                         "git-commit:" + lastRound.commitSha(),
                         List.of(new ContributionSegment(
-                                producerWorker.actorId(), ActorType.AI_WORKLOAD, Role.DEVELOPER,
+                                producerWorker.actorId(), producerWorker.actorType(), Role.DEVELOPER,
                                 "Isolated Git patch round " + round + " (requested by " + triggeredBy.actorId() + ")",
-                                producerOut.providerId(), producerOut.modelVersion(), false
+                                human!=null ? null : producerOut.providerId(), human!=null ? null : producerOut.modelVersion(), false
                         )),
                         "Isolated branch " + session.branchName() + " commit " + lastRound.commitSha().substring(0, 10)
                                 + " (round " + round + ")"
@@ -301,7 +335,13 @@ public class FactoryPipelineOrchestrator {
                     }
                 }
 
+                // A human-review route keeps human-only delivery possible without an AI endpoint.
+                if(real && "human-review".equals(reviewerId)) {
+                    reviewNotes="No AI review performed. Independent human acceptance, security and audit reports are mandatory before release.";
+                } else {
                 // Both automated checks PASSED -> invoke distinct independent technical review
+                if(real && lastRound.unifiedDiff().length()>14000)
+                    throw new DomainRuleException(ErrorCode.CAPABILITY_UNSUPPORTED,"Full diff exceeds AI review context; select independent human review");
                 AiExecutionResult reviewOut = aiProviderRouter.executeWithProvider(
                         reviewerId,
                         new AiExecutionRequest(
@@ -311,7 +351,7 @@ public class FactoryPipelineOrchestrator {
                                 lastRound.commitSha(),
                                 Role.AUDITOR,
                                 "Independently review exact commit " + lastRound.commitSha() + " diff:\n"
-                                        + trim(lastRound.unifiedDiff(), 1200),
+                                        + (real ? lastRound.unifiedDiff() : trim(lastRound.unifiedDiff(), 1200)),
                                 Set.of(AiCapability.TECHNICAL_REVIEW),
                                 spec.dataClassification(),
                                 spec.budgetLimitUsd(),
@@ -320,9 +360,23 @@ public class FactoryPipelineOrchestrator {
                 );
                 reviewNotes = "[" + reviewOut.providerId() + "/" + reviewOut.modelVersion() + "] "
                         + reviewOut.proposedArtifactSummary() + " | " + reviewOut.limitations();
+                }
                 finalStatus = "READY_FOR_HUMAN_APPROVAL";
                 break;
             }
+        } catch (Exception error) {
+            pipelineRunRepository.save(new PipelineRunRecord(runId,taskId,spec.projectId(),triggeredBy.actorId(),
+                producerId,reviewerId,real ? "REAL_REPOSITORY" : "ISOLATED_EPHEMERAL_GIT_BRANCH",
+                session==null ? "nd/failed-"+runId : session.branchName(),
+                session==null ? spec.sourceRevision() : session.baseCommitSha(),
+                lastRound==null ? null : lastRound.commitSha(),finalRevisionId,roundsExecuted,maxRounds,"FAILED",
+                "Failed pipeline","Human review required",lastRound==null ? "" : lastRound.unifiedDiff(),
+                lastRound==null ? "" : lastRound.testCommand(),lastRound==null ? "" : lastRound.testOutput(),
+                lastRound==null ? "{}" : lastRound.securityScanJson(),"No completed independent review",
+                "Execution failed closed: "+error.getClass().getSimpleName(),
+                lastRound==null ? null : lastRound.generatedFilesJson(),startedAt,clock.instant()));
+            delivery.finishCandidate(taskId);
+            throw error;
         } finally {
             // Revoke short-lived pipeline worker grants immediately upon run completion
             grantRepository.revoke("grant-orch-" + runId);
@@ -332,7 +386,7 @@ public class FactoryPipelineOrchestrator {
         }
 
         String prTitle = "feat(" + spec.projectId() + "): " + spec.title();
-        String workspaceMode = (lastRound != null && lastRound.multiFileBundle())
+        String workspaceMode = real ? "REAL_REPOSITORY" : (lastRound != null && lastRound.multiFileBundle())
                 ? "ISOLATED_MULTI_FILE_CODEGEN"
                 : "ISOLATED_EPHEMERAL_GIT_BRANCH";
         String prSummary = "Branch `" + session.branchName() + "` @ commit `"
@@ -341,7 +395,7 @@ public class FactoryPipelineOrchestrator {
         String testExecutionNote = gitWorker.isRemoteTestRunnerConfigured()
                 ? "generated tests executed in isolated credential-free, network-internal runner"
                 : "generated tests disabled unless opted in; temporary directory is not an OS sandbox";
-        String limitations = "Synthetic baseline, not the target repository checkout; " + testExecutionNote + "; "
+        String limitations = (real ? "Actual pinned source and exact candidate Git objects; " : "Synthetic baseline, not the target repository checkout; ") + testExecutionNote + "; "
                 + "short-lived worker grants revoked after run; "
                 + "no direct push to main or autonomous merge. Independent human approval remains mandatory; "
                 + "actual human benefit must be measured via NextResult.";
@@ -374,6 +428,7 @@ public class FactoryPipelineOrchestrator {
                 clock.instant()
         );
         pipelineRunRepository.save(record);
+        delivery.finishCandidate(taskId);
         return record;
     }
 
@@ -428,6 +483,11 @@ public class FactoryPipelineOrchestrator {
                     "No verified pipeline run artifacts found to publish for task " + taskId
             );
         }
+        if (!"READY_FOR_HUMAN_APPROVAL".equals(run.status()) || !java.util.Objects.equals(task.getCurrentRevisionId(),run.finalRevisionId()))
+            throw new DomainRuleException(ErrorCode.STALE_REVISION,"Publication must use the approved current revision");
+        delivery.release(taskId,run.finalRevisionId());
+        if(delivery.managed(taskId)) throw new DomainRuleException(ErrorCode.INVALID_STATE_TRANSITION,
+            "Use /delivery/publish for revision-bound real publication and release checkpoints");
         String safeTaskSegment = taskId.replaceAll("[^a-zA-Z0-9._-]", "-");
         workflowService.authorizePipelineOperator(triggeredBy, spec);
         String effectiveSubdir = (targetSubdir == null || targetSubdir.isBlank())
@@ -461,6 +521,13 @@ public class FactoryPipelineOrchestrator {
                 clock.instant()
         );
         return result;
+    }
+
+    private String deliveryContext(String taskId) {
+        StringBuilder text=new StringBuilder();
+        for(Role role:DeliveryGate.ROLES.subList(0,6))
+            text.append(role).append(": ").append(delivery.approved(taskId,role).get("content")).append("\n");
+        return text.toString();
     }
 
     private String buildProducerPrompt(

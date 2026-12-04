@@ -1,0 +1,15 @@
+{
+  "example-staging": {
+    "repositoryRef": "human-centered-computing/your-product",
+    "environment": "staging",
+    "driver": ["/usr/local/bin/python3.10", "/srv/nextdeveloper/trusted/release_docker_driver.py"],
+    "timeoutSeconds": 300,
+    "environmentVariables": {
+      "ND_RELEASE_SERVICE": "nd-example-staging",
+      "ND_RELEASE_PORT": "18290",
+      "ND_RELEASE_CONTAINER_PORT": "8080",
+      "ND_RELEASE_HEALTH_PATH": "/health",
+      "ND_RELEASE_STATE_DIR": "/srv/nextdeveloper/release-state"
+    }
+  }
+}

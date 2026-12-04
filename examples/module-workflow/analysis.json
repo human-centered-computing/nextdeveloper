@@ -1,0 +1,4 @@
+{
+  "role": "ANALYST",
+  "content": "# Analysis\n\nNeed: Analysts must submit evidence for independent review.\nAcceptance: another role cannot submit as analyst; earlier reports survive reruns.\nOptions: preserve the existing pipeline and add immutable specialist submissions.\nRisks: central AI availability; PostgreSQL restore remains to be verified.\nAI assistance: none in this synthetic example.\nLimitations: this example is not a reviewed project analysis."
+}

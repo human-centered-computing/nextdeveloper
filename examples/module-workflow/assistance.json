@@ -1,0 +1,5 @@
+{
+  "role": "ANALYST",
+  "providerId": "<enabled-central-provider-id>",
+  "prompt": "Suggest acceptance criteria for a role-scoped analysis workflow. Mark uncertainties and do not approve or execute actions."
+}
