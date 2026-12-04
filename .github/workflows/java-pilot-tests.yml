@@ -37,6 +37,12 @@ jobs:
         run: docker build --target build -t nextroadmap-java25-check .
       - name: Python contracts and language resources
         run: python3 -m unittest discover -s tests -v
+      - name: Verify isolated runner on its pinned Python runtime
+        run: |
+          docker build -f runner/Dockerfile -t nextdeveloper-runner-check .
+          docker run --rm --network none --cap-drop ALL --security-opt no-new-privileges \
+            -v "$PWD:/workspace:ro" -w /workspace --entrypoint python3 \
+            nextdeveloper-runner-check -m unittest discover -s tests -p test_runner_service.py -v
       - name: Example product HTTP contract
         working-directory: examples/real-product
         run: python3 -m unittest discover -s tests -v
