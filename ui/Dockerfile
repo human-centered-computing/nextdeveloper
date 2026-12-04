@@ -10,4 +10,3 @@ COPY --from=frontend /opt/nextdesign/theme/ /usr/share/nginx/html/assets/nextdes
 ENV NEXTDEVELOPER_API_URL=http://nextdeveloper-api:8080
 EXPOSE 80
 HEALTHCHECK --interval=10s --timeout=3s --start-period=5s --retries=5 CMD wget -qO- http://127.0.0.1/health >/dev/null || exit 1
-
