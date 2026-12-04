@@ -2,7 +2,7 @@ package org.hcc.nextdeveloper.service;
 import java.time.*;
 import java.util.*;
 import java.math.BigDecimal;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import org.hcc.nextdeveloper.core.model.*;
 import org.hcc.nextdeveloper.core.exception.DomainRuleException;
 import org.hcc.nextdeveloper.core.contracts.NextHumanOversightPort;
@@ -14,8 +14,8 @@ import org.hcc.nextdeveloper.service.security.ActorAuthenticationService;
 import org.junit.jupiter.api.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -31,8 +31,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class ProjectWorkspaceTests {
  @Autowired ProjectIntakeService intake;@Autowired FactoryWorkflowService workflow;@Autowired PipelineJobService jobs;
  @Autowired org.springframework.jdbc.core.simple.JdbcClient db;@Autowired ModuleReportService reports;@Autowired GrantJdbcRepository grants;@Autowired ActorAuthenticationService auth;@Autowired MockMvc http;@Autowired ObjectMapper json;
- @MockBean NextProjectClient projects;@MockBean GitHubWorkspaceClient github;@MockBean AiProviderRouter providers;
- @MockBean DeliveryWorkflowService delivery;@MockBean NextHumanOversightPort oversight;@MockBean DeliveryBridgeClient roadmapBridge;
+ @MockitoBean NextProjectClient projects;@MockitoBean GitHubWorkspaceClient github;@MockitoBean AiProviderRouter providers;
+ @MockitoBean DeliveryWorkflowService delivery;@MockitoBean NextHumanOversightPort oversight;@MockitoBean DeliveryBridgeClient roadmapBridge;
  @Autowired DeliveryGate roadmapGate;
  static final String INSTITUTION="a5bbb209-9809-5982-b8a2-293ab3fd986b";
  ActorPrincipal operator(){return new ActorPrincipal("human-maintainer-1","Test operator",ActorType.HUMAN);}

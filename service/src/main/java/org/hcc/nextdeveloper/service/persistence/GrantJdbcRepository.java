@@ -1,8 +1,8 @@
 package org.hcc.nextdeveloper.service.persistence;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
@@ -125,7 +125,7 @@ public class GrantJdbcRepository {
     private String toJson(Object value) {
         try {
             return objectMapper.writeValueAsString(value);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new IllegalStateException("Failed serializing grant field", e);
         }
     }
@@ -133,7 +133,7 @@ public class GrantJdbcRepository {
     private <T> T fromJson(String json, TypeReference<T> ref) {
         try {
             return objectMapper.readValue(json, ref);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new IllegalStateException("Failed deserializing grant field", e);
         }
     }

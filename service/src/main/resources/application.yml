@@ -86,3 +86,5 @@ nextdeveloper:
       reviewer: ${ND_PILOT_TOKEN_REVIEWER:pilot-reviewer-token-01}
       approver: ${ND_PILOT_TOKEN_APPROVER:pilot-approver-token-01}
       other-project: ${ND_PILOT_TOKEN_OTHER_PROJECT:pilot-other-token-01}
+
+spring.jackson.use-jackson2-defaults: true
