@@ -1,7 +1,7 @@
 package org.hcc.nextdeveloper.service.contracts;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.core.type.TypeReference;
 import java.net.URI;
 import java.net.http.*;
 import java.time.Duration;

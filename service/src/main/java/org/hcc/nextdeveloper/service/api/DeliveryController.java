@@ -55,8 +55,8 @@ public class DeliveryController {
             @RequestHeader(value=ActorAuthenticationService.HEADER_ACTOR_TOKEN,required=false) String token, @RequestHeader(value="Authorization",required=false) String authorization,@RequestBody Map<String,Object> bundle) {
         var principal=auth.authenticate(actor,token);
         projects.requireFresh(authorization,taskId);
-        try { return delivery.submitHumanCode(principal,taskId,new com.fasterxml.jackson.databind.ObjectMapper().writeValueAsString(bundle)); }
-        catch(com.fasterxml.jackson.core.JsonProcessingException e) { throw new IllegalArgumentException(e); }
+        try { return delivery.submitHumanCode(principal,taskId,new tools.jackson.databind.ObjectMapper().writeValueAsString(bundle)); }
+        catch(tools.jackson.core.JacksonException e) { throw new IllegalArgumentException(e); }
     }
     @PostMapping("/reconcile")
     public Map<String,Object> reconcile(@PathVariable String taskId,

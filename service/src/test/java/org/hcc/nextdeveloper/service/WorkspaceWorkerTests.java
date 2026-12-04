@@ -1,6 +1,6 @@
 package org.hcc.nextdeveloper.service;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import java.math.BigDecimal;
 import java.nio.file.Files;
 import java.util.Map;

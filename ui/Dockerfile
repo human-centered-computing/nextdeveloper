@@ -2,7 +2,7 @@
 # Frontend implementation is maintained in human-centered-computing/nextdesign.
 ARG NEXTDESIGN_IMAGE=hcc/nextdesign-ui:local
 FROM ${NEXTDESIGN_IMAGE} AS frontend
-FROM nginx:1.27-alpine@sha256:65645c7bb6a0661892a8b03b89d0743208a18dd2f3f17a54ef4b76fb8e2f2a10
+FROM nginx:stable-alpine@sha256:8eb04fe3b385090e9aa02961f77398ad09b6bf33ab07f6669a5bb7acce22c0d3
 COPY --from=frontend /opt/nextdesign/native/nextdeveloper/public/ /usr/share/nginx/html/
 COPY --from=frontend /opt/nextdesign/native/nextdeveloper/nginx/ /etc/nginx/templates/
 COPY --from=frontend /usr/share/nginx/html/assets/frontend-version.json /usr/share/nginx/html/assets/frontend-version.json

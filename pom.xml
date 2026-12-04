@@ -10,7 +10,7 @@
     <packaging>pom</packaging>
 
     <name>NextDeveloper</name>
-    <description>Human-centered software factory — modular Java 21 domain core (ND-01) and persistent workflow service pilot (ND-02/03/04 mock).</description>
+    <description>Human-centered software factory — modular Java 25 domain core (ND-01) and persistent workflow service pilot (ND-02/03/04 mock).</description>
 
     <licenses>
         <license>
@@ -27,9 +27,8 @@
     <properties>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
-        <maven.compiler.release>21</maven.compiler.release>
-        <junit.version>5.11.4</junit.version>
-        <spring.boot.version>3.4.5</spring.boot.version>
+        <maven.compiler.release>25</maven.compiler.release>
+        <spring.boot.version>4.2.0</spring.boot.version>
     </properties>
 
     <dependencyManagement>
@@ -55,16 +54,16 @@
                 <plugin>
                     <groupId>org.apache.maven.plugins</groupId>
                     <artifactId>maven-compiler-plugin</artifactId>
-                    <version>3.13.0</version>
+                    <version>3.16.0</version>
                     <configuration>
-                        <release>21</release>
+                        <release>${maven.compiler.release}</release>
                         <parameters>true</parameters>
                     </configuration>
                 </plugin>
                 <plugin>
                     <groupId>org.apache.maven.plugins</groupId>
                     <artifactId>maven-surefire-plugin</artifactId>
-                    <version>3.5.2</version>
+                    <version>3.6.1</version>
                 </plugin>
                 <plugin>
                     <groupId>org.springframework.boot</groupId>
@@ -75,3 +74,4 @@
         </pluginManagement>
     </build>
 </project>
+

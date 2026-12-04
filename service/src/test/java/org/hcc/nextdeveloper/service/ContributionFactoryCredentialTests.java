@@ -6,7 +6,7 @@ import org.hcc.nextdeveloper.core.model.*;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.jdbc.datasource.embedded.*;
 import org.springframework.jdbc.core.simple.JdbcClient;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.sun.net.httpserver.HttpServer;
 import java.net.InetSocketAddress;
 import java.nio.file.*;

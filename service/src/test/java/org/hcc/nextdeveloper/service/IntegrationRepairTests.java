@@ -4,7 +4,7 @@ import java.net.InetSocketAddress;
 import java.time.*;
 import java.util.*;
 import java.util.concurrent.atomic.*;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import org.hcc.nextdeveloper.service.contracts.*;
 import org.hcc.nextdeveloper.core.model.*;
 import org.junit.jupiter.api.Test;
@@ -12,7 +12,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class IntegrationRepairTests {
  @Test void auditUsesRealNextLogContract()throws Exception{
-  var received=new AtomicReference<com.fasterxml.jackson.databind.JsonNode>();var json=new ObjectMapper();
+  var received=new AtomicReference<tools.jackson.databind.JsonNode>();var json=new ObjectMapper();
   var server=HttpServer.create(new InetSocketAddress("127.0.0.1",0),0);
   server.createContext("/api/audit-events",exchange->{
    assertEquals("fixture-key",exchange.getRequestHeaders().getFirst("X-NextLog-Api-Key"));

@@ -1,7 +1,7 @@
 package org.hcc.nextdeveloper.service.application;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.core.type.TypeReference;
 import java.time.*;
 import java.sql.Timestamp;
 import java.util.*;

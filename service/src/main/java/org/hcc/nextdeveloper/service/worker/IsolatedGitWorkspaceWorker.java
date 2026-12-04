@@ -1,7 +1,7 @@
 package org.hcc.nextdeveloper.service.worker;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -308,7 +308,7 @@ public class IsolatedGitWorkspaceWorker {
                 runCmd(dir,"git","bundle","create",bundleFile.toString(),"HEAD","^"+session.baseCommitSha());
                 byte[] bundle=Files.readAllBytes(bundleFile);
                 if (bundle.length>8*1024*1024) throw new IllegalArgumentException("Candidate bundle exceeded limit");
-                var envelope=objectMapper.readValue(generatedFilesJson,new com.fasterxml.jackson.core.type.TypeReference<Map<String,Object>>(){});
+                var envelope=objectMapper.readValue(generatedFilesJson,new tools.jackson.core.type.TypeReference<Map<String,Object>>(){});
                 envelope.put("candidateBundleBase64",java.util.Base64.getEncoder().encodeToString(bundle));
                 envelope.put("baseCommitSha",session.baseCommitSha());
                 envelope.put("finalCommitSha",commitSha);

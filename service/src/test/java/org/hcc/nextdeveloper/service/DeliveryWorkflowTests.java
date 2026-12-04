@@ -4,7 +4,7 @@ import java.math.BigDecimal;
 import java.nio.file.*;
 import java.time.*;
 import java.util.*;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import org.hcc.nextdeveloper.core.contracts.*;
 import org.hcc.nextdeveloper.core.model.*;
 import org.hcc.nextdeveloper.core.exception.DomainRuleException;
@@ -16,7 +16,7 @@ import org.hcc.nextdeveloper.service.worker.RemoteTestRunnerClient;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.ActiveProfiles;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
@@ -32,9 +32,9 @@ class DeliveryWorkflowTests {
     @Autowired ModuleReportService reports;
     @Autowired ObjectMapper mapper;
     @Autowired org.springframework.jdbc.core.simple.JdbcClient jdbc;
-    @MockBean DeliveryBridgeClient bridge;
-    @MockBean AiProviderRouter router;
-    @MockBean RemoteTestRunnerClient runner;
+    @MockitoBean DeliveryBridgeClient bridge;
+    @MockitoBean AiProviderRouter router;
+    @MockitoBean RemoteTestRunnerClient runner;
     ActorPrincipal human(String id){return new ActorPrincipal(id,id,ActorType.HUMAN);}
     String git(Path root,String...args)throws Exception {
         var command=new ArrayList<>(List.of("git","-C",root.toString()));command.addAll(List.of(args));
