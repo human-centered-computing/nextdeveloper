@@ -104,5 +104,17 @@
   "deliveryTest": "Testverfahren",
   "deliveryAdvanced": "Erweiterte Paketeingabe (optional)",
   "deliveryFilesLimit": "Ordner mit 1–20 geänderten Textdateien einschließlich Tests auswählen.",
-  "deliveryReasonRequired": "Zuerst eine Entscheidungsbegründung eingeben."
+  "deliveryReasonRequired": "Zuerst eine Entscheidungsbegründung eingeben.",
+  "workspaceModule": "Kanonisches Modul",
+  "workspacePath": "Anwendungsordner (für NextCode erforderlich)",
+  "workspaceRevision": "Quell-Commit (bei leerem Feld automatisch)",
+  "workspaceClarification": "Ihre Ergänzung (Quelle bleibt erhalten)",
+  "workspaceAcceptance": "Messbare Abnahmekriterien",
+  "workspaceScope": "Autorisierter Arbeitsumfang",
+  "workspaceSelectSource": "Ein autorisiertes NextProject-Projekt auswählen.",
+  "workspaceSourceUnavailable": "NextProject nicht verfügbar; Start gesperrt.",
+  "workspaceSourceVersion": "Geprüfte Projektquellversion",
+  "workspaceJob": "Hintergrundarbeit",
+  "workspaceQueued": "Auftrag eingereiht. Fortschritt bleibt nach Schließen der Seite erhalten.",
+  "workspaceJobFinished": "Ausführung beendet; Phase und Nachweise prüfen."
 }

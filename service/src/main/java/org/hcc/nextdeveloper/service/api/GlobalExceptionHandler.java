@@ -13,6 +13,14 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
+    @ExceptionHandler({IllegalArgumentException.class,org.springframework.http.converter.HttpMessageNotReadableException.class})
+    public ResponseEntity<Map<String,Object>> invalidRequest(Exception error) {
+        return ResponseEntity.badRequest().body(Map.of("errorCode","INVALID_REQUEST","message","Check the project ID, request key and required input fields"));
+    }
+    @ExceptionHandler(org.springframework.dao.DataIntegrityViolationException.class)
+    public ResponseEntity<Map<String,Object>> concurrentRequest(Exception error) {
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("errorCode","CONFLICTING_REQUEST","message","The request conflicts with an existing record; refresh and retry with its original request key"));
+    }
     @ExceptionHandler(DomainRuleException.class)
     public ResponseEntity<Map<String, Object>> handleDomainRule(DomainRuleException ex, HttpServletRequest req) {
         HttpStatus status = switch (ex.getCode()) {

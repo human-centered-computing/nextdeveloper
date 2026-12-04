@@ -54,7 +54,13 @@ public class DeferredNextHumanOversightAdapter implements NextHumanOversightPort
         return !nextHumanUrl.isBlank();
     }
 
-    public ReviewResponse probeServiceStatus() {
+    private volatile ReviewResponse cachedStatus;
+    private volatile java.time.Instant statusExpires=java.time.Instant.EPOCH;
+    public synchronized ReviewResponse probeServiceStatus() {
+        if(cachedStatus!=null && clock.instant().isBefore(statusExpires))return cachedStatus;
+        cachedStatus=probeUncached();statusExpires=clock.instant().plusSeconds(15);return cachedStatus;
+    }
+    private ReviewResponse probeUncached() {
         if (!isConfigured()) {
             return deferredResponse(
                     new ReviewRequest("status-probe", "probe", "probe", null, "status", "status", "policy", clock.instant()),
@@ -112,9 +118,9 @@ public class DeferredNextHumanOversightAdapter implements NextHumanOversightPort
             payload.put("benefitHypothesis", request.benefitHypothesis());
             payload.put("benefitClaimStatus", "EXPECTED_ONLY");
             payload.put("securityPolicyRevision", request.securityPolicyRevision());
-            payload.put("securityGatePassed", true);
-            payload.put("accessibilityReviewed", true);
-            payload.put("privacyReviewed", true);
+            payload.put("securityGatePassed", false);
+            payload.put("accessibilityReviewed", false);
+            payload.put("privacyReviewed", false);
             payload.put("evidenceRefs", request.revisionId() != null && !request.revisionId().isBlank()
                     ? List.of("nextdeveloper:revision:" + request.revisionId())
                     : List.of());

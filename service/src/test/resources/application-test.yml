@@ -9,6 +9,8 @@ spring:
     locations: classpath:db/migration
 
 nextdeveloper:
+  jobs:
+    enabled: false
   integrations:
     nextai:
       central-only: false

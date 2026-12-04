@@ -37,15 +37,15 @@ public class NextAiGatewayProviderAdapter implements AiProviderAdapter {
   if(!isConfigured())throw failed();
   var builder=HttpRequest.newBuilder(URI.create(base+"/api/nextai/"+path)).timeout(Duration.ofSeconds(360)).header("Authorization","Bearer "+token()).header("Content-Type","application/json");
   if(body!=null)builder.POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(body)));else builder.GET();
-  var response=http.send(builder.build(),HttpResponse.BodyHandlers.ofInputStream());byte[] bytes;try(var in=response.body()){bytes=in.readNBytes(262145);}if(response.statusCode()!=200||bytes.length>262144)throw failed();return json.readTree(bytes);
+  var response=http.send(builder.build(),HttpResponse.BodyHandlers.ofInputStream());byte[] bytes;try(var in=response.body()){bytes=in.readNBytes(262145);}if(response.statusCode()!=200)throw new DomainRuleException(ErrorCode.CAPABILITY_UNSUPPORTED,"NextAI request returned HTTP "+response.statusCode()+"; verify route availability and workload permissions");if(bytes.length>262144)throw failed();return json.readTree(bytes);
  }
  public List<AiProviderDescriptor> centralProviders(){
   try{var root=call("gateway/v1/providers",null);if(!root.isArray())throw failed();var result=new ArrayList<AiProviderDescriptor>();
    for(var route:root){boolean local=route.path("local").asBoolean();boolean enabled=route.path("enabled").asBoolean();
     result.add(new AiProviderDescriptor(route.path("id").asText(),"NextAI · "+route.path("name").asText()+(enabled?"":" · unavailable"),route.path("modelId").asText(),false,
-      Set.of(AiCapability.values()),local?Set.of(DataClassification.PUBLIC,DataClassification.INTERNAL,DataClassification.CONFIDENTIAL):Set.of(DataClassification.PUBLIC,DataClassification.INTERNAL),BigDecimal.ZERO,1,"nextai://connections/"+route.path("connectionId").asText()));
+      Set.of(AiCapability.values()),local?Set.of(DataClassification.PUBLIC,DataClassification.INTERNAL,DataClassification.CONFIDENTIAL):Set.of(DataClassification.PUBLIC,DataClassification.INTERNAL),BigDecimal.ZERO,1,"nextai://connections/"+route.path("connectionId").asText(),enabled));
    }return result;
-  }catch(InterruptedException e){Thread.currentThread().interrupt();throw failed();}catch(Exception e){throw failed();}
+  }catch(DomainRuleException e){throw e;}catch(InterruptedException e){Thread.currentThread().interrupt();throw failed();}catch(Exception e){throw failed();}
  }
  public Map<String,Object> centralStatus(){try{var providers=centralProviders();return Map.of("configured",true,"status","UP","mode","NEXTAI_CENTRAL_ONLY","providers",providers);}catch(RuntimeException e){return Map.of("configured",isConfigured(),"status","UNAVAILABLE","mode","NEXTAI_CENTRAL_ONLY","providers",List.of());}}
  @Override public AiProviderDescriptor descriptor(){return new AiProviderDescriptor("nextai-gateway","NextAI central gateway",modelId.isBlank()?"nextai-route":modelId,false,Set.of(AiCapability.values()),Set.of(DataClassification.PUBLIC,DataClassification.INTERNAL),BigDecimal.ZERO,1,"nextai://workload-identity");}
@@ -60,7 +60,7 @@ public class NextAiGatewayProviderAdapter implements AiProviderAdapter {
    var root=call(path,payload);String text=root.path("text").asText();String model=root.path("modelId").asText();
    if(text.isBlank()||text.length()>48000||model.isBlank()||!root.path("requiresHumanReview").asBoolean()||!root.has("verified")||root.path("verified").asBoolean(true)||!root.path("executedActions").isArray()||!root.path("executedActions").isEmpty())throw failed();
    return new AiExecutionResult(request.requestId(),provider,model,false,1,BigDecimal.ZERO,text,"sha256:"+DigestUtils.sha256Hex("nextai-gateway",model,request.taskId(),text),"NextAI draft; connection="+root.path("connectionId").asText()+"; request="+root.path("requestId").asText()+"; requires independent verification and human review. Cost is unverified.",clock.instant());
-  }catch(InterruptedException e){Thread.currentThread().interrupt();throw failed();}catch(Exception e){throw failed();}
+  }catch(DomainRuleException e){throw e;}catch(InterruptedException e){Thread.currentThread().interrupt();throw failed();}catch(Exception e){throw failed();}
  }
  private static DomainRuleException failed(){return new DomainRuleException(ErrorCode.CAPABILITY_UNSUPPORTED,"NextAI central gateway unavailable or request denied; no direct-provider fallback");}
 }

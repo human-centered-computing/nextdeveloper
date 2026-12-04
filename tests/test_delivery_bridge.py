@@ -54,6 +54,27 @@ class DeliveryBridgeTests(unittest.TestCase):
         with self.assertRaises(ValueError):delivery.source('human-centered-computing/example-product','main')
         body['branchName']='main'
         with self.assertRaises(ValueError):delivery.publish(body)
+    def test_scoped_project_preserves_siblings_and_supports_new_application(self):
+        (self.repo/'other-product.bin').write_bytes(b'\0'*10000)
+        git(self.repo,'add','.');git(self.repo,'commit','-qm','existing sibling product');git(self.repo,'push','-q','origin','main')
+        base=git(self.repo,'rev-parse','HEAD')
+        source=delivery.scoped_source('human-centered-computing/example-product',base,'NewApplication')
+        self.assertEqual(source['files'],[])
+        candidate=delivery.candidate({'repositoryRef':'human-centered-computing/example-product','baseCommitSha':base,
+            'workspacePath':'NewApplication','branchName':'nd/scoped-candidate','files':[
+            {'path':'src/app.py','content':'def add(a,b): return a+b\n'},
+            {'path':'tests/test_app.py','content':'import unittest\n'}]})
+        candidate.update(repositoryRef='human-centered-computing/example-product',branchName='nd/scoped-candidate')
+        published=delivery.publish(candidate)
+        self.assertEqual(published['pushedCommitSha'],candidate['finalCommitSha'])
+        self.assertEqual(git(self.remote,'show',candidate['finalCommitSha']+':README.md'),'Original source')
+        self.assertEqual(git(self.remote,'rev-parse',candidate['finalCommitSha']+':other-product.bin'),git(self.remote,'rev-parse',base+':other-product.bin'))
+        self.assertFalse(any('other-product' in entry['path'] for entry in source['files']))
+    def test_application_path_cannot_traverse_or_use_symlink(self):
+        with self.assertRaises(ValueError):delivery.workspace_path('../outside')
+        (self.repo/'linked-app').symlink_to('../outside')
+        git(self.repo,'add','.');git(self.repo,'commit','-qm','symlink');git(self.repo,'push','-q','origin','main')
+        with self.assertRaises(PermissionError):delivery.scoped_source('human-centered-computing/example-product',git(self.repo,'rev-parse','HEAD'),'linked-app')
     def test_configured_driver_attests_exact_revision_and_mismatches_fail(self):
         body=self.candidate()
         driver=self.root/'driver.py'

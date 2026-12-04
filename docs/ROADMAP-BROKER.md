@@ -1,0 +1,9 @@
+# Canonical NextRoadmap proposal broker (ND-D04 — review candidate)
+
+Disabled by default. The operator must explicitly enable `nextdeveloper.roadmap.enabled=true` on the API and set a comma-separated allowlist of existing canonical module directories in the trusted host's `NEXTDEVELOPER_ROADMAP_MODULES`. Do not enable without scoped repository credentials, project authorization and review of the actual disclosure.
+
+- `GET /api/v1/tasks/{taskId}/roadmap` reads one authorized, source-current project's canonical Markdown file at the exact remote default commit, returning base and blob SHA (empty blob for an absent file). No other paths or repositories are accepted.
+- `POST /api/v1/tasks/{taskId}/roadmap/propose` requires the current approved Analyst report ID, expected base/blob and explicit `confirmPublication: true`. Only PUBLIC/INTERNAL reports may be proposed; confidential/restricted material and raw private evidence must not be submitted. The operator must review the content for permitted disclosure. Existing history is preserved in the file and Git.
+- Broker creates only a single immutable `nd/roadmap-...` proposal branch, scans the exact commit and optionally opens a draft PR. Stale source/base/blob, path mismatch, unavailable host or unauthorized operation fails closed. An unchanged or proposed record is **not** a merged, independently reviewed analysis or implementation authorization.
+- This first transport does not yet persist/verify a reviewed canonical merge receipt in the downstream HCTA gate, modify UI, or provide the independent Council case decision. These remain required before complete ND-D04/05 acceptance. The existing 12 roles and human decisions remain unchanged.
+- Tests use a temporary synthetic local bare Git repository, no institutional repository writes or credentials. Real authorized repository/SSO acceptance is separate.

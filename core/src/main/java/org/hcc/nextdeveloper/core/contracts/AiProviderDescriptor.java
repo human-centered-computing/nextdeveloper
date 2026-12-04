@@ -17,8 +17,13 @@ public record AiProviderDescriptor(
         Set<DataClassification> allowedClassifications,
         BigDecimal maxCostPerCallUsd,
         int maxRetries,
-        String secretReferenceName
+        String secretReferenceName,
+        boolean enabled
 ) {
+    public AiProviderDescriptor(String id,String name,String model,boolean mock,Set<AiCapability> capabilities,
+            Set<DataClassification> classes,BigDecimal cost,int retries,String reference) {
+        this(id,name,model,mock,capabilities,classes,cost,retries,reference,true);
+    }
     public AiProviderDescriptor {
         supportedCapabilities = Set.copyOf(supportedCapabilities);
         allowedClassifications = Set.copyOf(allowedClassifications);

@@ -104,5 +104,17 @@
   "deliveryTest": "Test suite",
   "deliveryAdvanced": "Advanced bundle input (optional)",
   "deliveryFilesLimit": "Select a folder containing 1–20 changed text files, including tests.",
-  "deliveryReasonRequired": "Enter a decision rationale first."
+  "deliveryReasonRequired": "Enter a decision rationale first.",
+  "workspaceModule": "Canonical module",
+  "workspacePath": "Application directory (required for NextCode)",
+  "workspaceRevision": "Source commit (resolved automatically if empty)",
+  "workspaceClarification": "Your clarification (source is preserved)",
+  "workspaceAcceptance": "Measurable acceptance criteria",
+  "workspaceScope": "Authorized scope",
+  "workspaceSelectSource": "Select an authorized NextProject project.",
+  "workspaceSourceUnavailable": "NextProject is unavailable; starting is disabled.",
+  "workspaceSourceVersion": "Verified project source version",
+  "workspaceJob": "Background execution",
+  "workspaceQueued": "Work queued. Progress is retained when this page is closed.",
+  "workspaceJobFinished": "Execution finished; inspect the current stage and evidence."
 }
