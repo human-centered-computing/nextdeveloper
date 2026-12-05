@@ -1,0 +1,9 @@
+# Versioned module API documentation portal
+
+The common NextLife shell serves `/nextdeveloper/<module-id>` and `/nextdeveloper/docs`. The native factory application remains at `/nextdeveloper/`; its task/project/API and authentication callback paths are preserved. The institution gateway routes only the explicit docs namespace and next-prefixed module documentation paths to the shared frontend. Reads require the existing NextID NextDeveloper view permission; actual API operations independently enforce their own roles and institution scope.
+
+`python3 scripts/export-module-docs.py --root <workspace> --output <nextdesign>/public/assets/developer-docs` builds bounded snapshots from committed Git objects, not working-tree content. It selects README, IMPLEMENTATION and top-level docs Markdown/OpenAPI plus matching roadmap analysis files; no .runtime, env, database, credential or arbitrary source traversal is permitted. Each document records repository, exact commit, path, language, category, local raw download and pinned GitHub source link. Rebuild and review snapshots after source documentation changes; they are snapshots rather than a live reflection of deployed services. Missing source/API contracts are labelled explicitly.
+
+The UI displays source text through escaped Angular bindings; it does not trust repository HTML, run code, issue model calls or auto-attach tokens to examples. Source-language fallback is explicit. Future interactive API consoles require separate authorization, environment selection and data protection design.
+
+NextAI onboarding and OpenAPI are authored in the NextAI repository. The portal indexes them without duplicating provider credentials or becoming a second AI execution service. See the [usage contract](https://github.com/human-centered-computing/nextai/blob/main/docs/API-USAGE.md).

@@ -62,3 +62,7 @@ NextDeveloper bağımsız bir Human-Centered Computing projesidir. Yazılım tes
 [Mimari](docs/ARCHITECTURE.md) · [Yol haritası](docs/ROADMAP.md) · [Roller](agents/README.md) · [İş akışı](workflows/README.md) · [Güvenlik](security/README.md).
 
 Kuruluş [HCC politikalarını](https://github.com/human-centered-computing/.github/blob/main/POLICIES.md) ve ortak yönetişim standartlarını kullanır. Depo özeldir; açık kaynak yayın incelemeye bağlıdır. Varsayılan lisans AGPL-3.0'dır; üst kaynak bileşenleri kendi geçerli lisanslarını korur. İngilizce README esas alınır; Türkçe README eşdeğer tutulur.
+
+## API doküman portalı ve gizlilik politikası
+
+Modül API ve rehber sürümleri `/nextdeveloper/<modül-kimliği>` altında, örneğin `/nextdeveloper/nextai` adresindedir; `/nextdeveloper/docs` kurum modüllerini listeler. NextRoadmap her modülün dokümanına bağlanır. Portal commit sürümünü, kaynak dil yedeğini, yerel indirmeyi ve yayımlanmamış API bilgisini açıkça gösterir. Örnekleri çalıştırmaz, API yetkisi vermez. NextAI kurum dışı maskelemesi zorunludur; kurum içi maskeleme yönetim ayarıdır. Durdurma, dış erişim ve sınırlar eski yardım uçlarında da uygulanır. [API kullanımı](https://github.com/human-centered-computing/nextai/blob/main/docs/API-USAGE.tr.md).

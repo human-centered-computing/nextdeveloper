@@ -64,3 +64,7 @@ See [architecture](docs/ARCHITECTURE.md), [roadmap](docs/ROADMAP.md), [roles](ag
 The organization uses [HCC policies](https://github.com/human-centered-computing/.github/blob/main/POLICIES.md), and proposed shared governance standards. The repository begins private (no existing project visibility changed); open-source release follows review. AGPL-3.0 is the default license; upstream components retain their applicable licenses.
 
 Project-backed development, background jobs and upgrade instructions: [Project workspace repair](docs/PROJECT-WORKSPACE-REPAIR.md).
+
+## API documentation portal and privacy policy
+
+Module API and guide snapshots are available at `/nextdeveloper/<module-id>`, for example `/nextdeveloper/nextai`; `/nextdeveloper/docs` lists all institution modules. NextRoadmap links each module to its documents. The portal shows committed source revisions, original-language fallback, local downloads and an explicit notice when no API contract is published. It does not execute examples or grant API permissions. NextAI external masking is mandatory; institution-local masking is a management setting. Pause, external access and size controls also govern legacy assistance. See [API usage](https://github.com/human-centered-computing/nextai/blob/main/docs/API-USAGE.md).

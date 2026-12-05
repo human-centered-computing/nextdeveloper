@@ -63,3 +63,7 @@ Alle Fachrollen außer Human approver können autorisierte Menschen, KI oder hyb
 [Architektur](docs/ARCHITECTURE.md) · [Roadmap](docs/ROADMAP.md) · [Rollen](agents/README.md) · [Workflow](workflows/README.md) · [Sicherheit](security/README.md).
 
 [HCC-Richtlinien](https://github.com/human-centered-computing/.github/blob/main/POLICIES.md) und gemeinsame Governance-Standards gelten. Das Repository ist zunächst privat; Open-Source-Freigabe nach Prüfung. Standardlizenz AGPL-3.0; Upstream-Komponenten behalten ihre jeweiligen Lizenzen.
+
+## API-Dokumentationsportal und Datenschutz
+
+Versionierte API-Dokumente und Leitfäden stehen unter `/nextdeveloper/<modul-id>`, etwa `/nextdeveloper/nextai`; `/nextdeveloper/docs` listet die Institutionsmodule. NextRoadmap verlinkt jedes Modul. Das Portal zeigt Quellrevision, Sprachfallback, lokale Downloads und fehlende API-Verträge ausdrücklich an. Es führt keine Beispiele aus und erteilt keine API-Rechte. Externe NextAI-Maskierung ist verpflichtend; interne Maskierung ist eine Verwaltungseinstellung. Pause, externe Freigabe und Grenzen gelten auch für ältere Assistenzendpunkte. [API-Nutzung, Englisch](https://github.com/human-centered-computing/nextai/blob/main/docs/API-USAGE.md).

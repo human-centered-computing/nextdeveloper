@@ -62,3 +62,7 @@ NextDeveloper مشروع HCC مستقل ينسق تسليم البرمجيات؛
 [البنية](docs/ARCHITECTURE.md) · [خريطة الطريق](docs/ROADMAP.md) · [الأدوار](agents/README.md) · [سير العمل](workflows/README.md) · [الأمن](security/README.md).
 
 تسري [سياسات HCC](https://github.com/human-centered-computing/.github/blob/main/POLICIES.md) ومعايير الحوكمة المقترحة. المستودع خاص أولياً؛ الإصدار المفتوح بعد المراجعة. AGPL-3.0 افتراضي؛ تحتفظ المكونات الأصلية بتراخيصها.
+
+## بوابة وثائق API وسياسة الخصوصية
+
+تتوفر عقود API والأدلة ذات الإصدارات عبر `/nextdeveloper/<module-id>` مثل `/nextdeveloper/nextai`، وتعرض `/nextdeveloper/docs` وحدات المؤسسة. يربط NextRoadmap كل وحدة بوثائقها. تُعرض مراجعة المصدر واللغة الأصلية والتنزيل المحلي وغياب عقد API بوضوح. لا تُنفذ الأمثلة ولا تُمنح صلاحيات API. إخفاء NextAI الخارجي إلزامي، والإخفاء الداخلي إعداد إداري. تسري قيود الإيقاف والوصول الخارجي والحجم أيضًا على المساعدة القديمة. [دليل API بالإنجليزية](https://github.com/human-centered-computing/nextai/blob/main/docs/API-USAGE.md).
