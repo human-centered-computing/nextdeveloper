@@ -39,6 +39,14 @@ def export(root,output):
   value={'schemaVersion':1,'id':slug,'name':module,'status':row['status'],'repository':repoName if sourceRevision else None,'sourceRevision':sourceRevision,'documents':documents}
   (output/(slug+'.json')).write_text(json.dumps(value,ensure_ascii=False)+'\n')
   modules.append({k:value[k] for k in ['id','name','status','repository','sourceRevision']}|{'documentCount':len(documents),'apiPublished':any(d['kind']=='api' for d in documents)})
+ for slug,name,path in [('standards','Software standards','SOFTWARE-STANDARDS.md'),('technology-upgrade','Technology upgrade roadmap','NextLife-Framework/TECHNOLOGY-UPGRADE-PLAN.md')]:
+  source=root/'nextroadmap'
+  if not (source/'.git').exists():continue
+  revision=git(source,'rev-parse','HEAD');content=subprocess.check_output(['git','-C',str(source),'show','HEAD:'+path]).decode('utf-8')
+  identifier=hashlib.sha256(('nextroadmap/'+path).encode()).hexdigest()[:16];folder=output/slug;folder.mkdir(exist_ok=True);(folder/(identifier+'.md')).write_text(content)
+  document={'id':identifier,'title':name,'path':path,'repository':'nextroadmap','revision':revision,'language':'en','kind':'guide','sourceUrl':f'https://github.com/human-centered-computing/nextroadmap/blob/{revision}/{path}','rawUrl':f'/assets/developer-docs/{slug}/{identifier}.md','content':content}
+  value={'schemaVersion':1,'id':slug,'name':name,'status':'published-guidance','repository':'nextroadmap','sourceRevision':revision,'documents':[document]}
+  (output/(slug+'.json')).write_text(json.dumps(value,ensure_ascii=False)+'\n');modules.append({k:value[k] for k in ['id','name','status','repository','sourceRevision']}|{'documentCount':1,'apiPublished':False})
  (output/'index.json').write_text(json.dumps({'schemaVersion':1,'modules':modules},ensure_ascii=False,indent=2)+'\n')
  print(f'Exported documentation for {len(modules)} modules; committed Git sources only.')
 if __name__=='__main__':
