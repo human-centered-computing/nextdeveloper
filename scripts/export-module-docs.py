@@ -3,6 +3,12 @@
 import argparse,hashlib,json,re,subprocess
 from pathlib import Path
 
+PRIVATE_KEY_BOUNDARY = re.compile(r'-{5}BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY(?: BLOCK)?-{5}')
+
+def reject_private_key(content, repository, path):
+ if PRIVATE_KEY_BOUNDARY.search(content):
+  raise ValueError('Private key in documentation: '+repository+'/'+path)
+
 def git(repo,*args):return subprocess.check_output(['git','-C',str(repo),*args],text=True).strip()
 def export(root,output):
  catalog=json.loads((root/'nextconfig/harran.edu.tr/NextLife/module-catalog.json').read_text())
@@ -29,7 +35,7 @@ def export(root,output):
    for path in selected:
     content=subprocess.check_output(['git','-C',str(source),'show','HEAD:'+path]).decode('utf-8')
     if len(content)>180000:continue
-    if '-----BEGIN PRIVATE KEY-----' in content:raise ValueError('Private key in documentation: '+name+'/'+path)
+    reject_private_key(content,name,path)
     language=next((lang for lang in ['tr','de','ar'] if path.endswith('.'+lang+'.md')),'en')
     kind='api' if 'openapi' in path.lower() or 'API-USAGE' in path else 'analysis' if prefix else 'guide'
     slugdoc=hashlib.sha256((name+'/'+path).encode()).hexdigest()[:16]
@@ -43,6 +49,7 @@ def export(root,output):
   source=root/'nextroadmap'
   if not (source/'.git').exists():continue
   revision=git(source,'rev-parse','HEAD');content=subprocess.check_output(['git','-C',str(source),'show','HEAD:'+path]).decode('utf-8')
+  reject_private_key(content,'nextroadmap',path)
   identifier=hashlib.sha256(('nextroadmap/'+path).encode()).hexdigest()[:16];folder=output/slug;folder.mkdir(exist_ok=True);(folder/(identifier+'.md')).write_text(content)
   document={'id':identifier,'title':name,'path':path,'repository':'nextroadmap','revision':revision,'language':'en','kind':'guide','sourceUrl':f'https://github.com/human-centered-computing/nextroadmap/blob/{revision}/{path}','rawUrl':f'/assets/developer-docs/{slug}/{identifier}.md','content':content}
   value={'schemaVersion':1,'id':slug,'name':name,'status':'published-guidance','repository':'nextroadmap','sourceRevision':revision,'documents':[document]}
