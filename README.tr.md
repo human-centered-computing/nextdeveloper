@@ -1,12 +1,10 @@
+[English](README.md) · [Türkçe](README.tr.md) · [Deutsch](README.de.md) · [العربية](README.ar.md) · [Kurmancî](README.ku.md) · [Español](README.es.md) · [简体中文](README.zh-CN.md) · [日本語](README.ja.md)
+
 # NextDeveloper
 
 [Revizyona bağlı uçtan uca geliştirme](docs/END-TO-END-DELIVERY.tr.md): gerçek ürün deposu, 12 zorunlu insan onay kapısı, insan/AI kodu, test edilen sürümün depoya gönderimi ve yapılandırılmış derleme/sağlık/yayın/geri dönüş akışı eklendi. Kapsamı onaylanan görev için açıkça etkinleştirilir; canlı kurum yayını ayrı operatör işlemidir.
 
-[English](README.md) · [Türkçe](README.tr.md) · [Deutsch](README.de.md) · [العربية](README.ar.md)
-
-
 Eklenen [12 modüllü uzman çalışma alanı](docs/MODULE-WORKSPACES.md), rol bazlı insan/AI rapor sunumu, bağımsız insan kararı ve kalıcı aşama raporu geçmişi sağlar. [12 örnek kullanıcı ve yetki](config/module-access.example.json) dahildir. Yerel pilot; rapor onayı ürün yayın izni değildir. Ayrıntılı kılavuz İngilizcedir.
-
 
 ## 0.1.0-rc.1 sürüm adayı
 
