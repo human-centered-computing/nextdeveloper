@@ -1,12 +1,12 @@
+[English](README.md) · [Türkçe](README.tr.md) · [Deutsch](README.de.md) · [العربية](README.ar.md) · [Kurmancî](README.ku.md) · [Español](README.es.md) · [简体中文](README.zh-CN.md) · [日本語](README.ja.md)
+
 # NextDeveloper
 
 [Revisionsgebundene Auslieferung](docs/END-TO-END-DELIVERY.md) ergänzt echte Produkt-Repositories, zwölf verpflichtende menschliche Prüfpunkte, menschlichen/KI-Code sowie Veröffentlichung, Build, Healthcheck, Bereitstellung und Rollback über ein konfiguriertes Profil. Explizite Aktivierung je freigegebener Aufgabe; keine implizite Live-Bereitstellung. Anleitung auf Englisch.
 
 > Übersetzungsstatus: KI-unterstützter Entwurf, menschliche Sprachprüfung ausstehend.
 
-
 Der ergänzte [Arbeitsbereich für zwölf Module](docs/MODULE-WORKSPACES.md) bietet rollenbezogene Berichte von Menschen/KI, unabhängige menschliche Entscheidungen und gespeicherte Pipeline-Berichte. [Zwölf Beispielidentitäten](config/module-access.example.json) sind enthalten. Lokaler Pilot; Berichtsgenehmigung ist keine Produktfreigabe. Anleitung auf Englisch.
-
 
 ## Release-Kandidat 0.1.0-rc.1
 
@@ -23,8 +23,6 @@ Automatische Prüfungen und KI-Notizen ersetzen keine unabhängige menschliche F
 Build: `mvn -B verify`; Python: `python3 -m unittest discover -s tests -v`.
 Lokaler Pilot: `docker compose up -d --build`, danach `./scripts/docker-smoke-test.sh`.
 Privater Vorschau-Kandidat, keine Produktionsbereitstellung.
-
-[English](README.md) · [Türkçe](README.tr.md) · [Deutsch](README.de.md) · [العربية](README.ar.md)
 
 **Menschenzentrierte Softwarefabrik – Zusammenarbeit von Mensch und KI, unabhängige Verifikation und Open-Source-Lieferung.**
 
