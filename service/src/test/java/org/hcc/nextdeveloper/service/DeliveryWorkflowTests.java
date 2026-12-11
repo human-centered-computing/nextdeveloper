@@ -93,6 +93,13 @@ class DeliveryWorkflowTests {
         assertEquals(report,duplicate.get("reportId"));
         reports.decide(human("human-approver-1"),id,report,true,"Reviewed exact report and dependencies");
     }
+    @Test void institutionNextCodeSaveRejectsUnboundProductBeforeBridgeCall()throws Exception {
+        String id=setup();
+        assertThrows(DomainRuleException.class,()->delivery.saveNextCode(human("human-maintainer-1"),id));
+        assertThrows(DomainRuleException.class,()->delivery.saveNextCode(human("human-other-proj"),id));
+        verify(bridge,never()).call(eq("save-nextcode"),anyMap());
+        verify(bridge,never()).call(eq("publish"),anyMap());
+    }
     @Test void allStagesResumePublishAndDeployOnlyExactApprovedCandidate()throws Exception {
         String id=setup();
         assertThrows(DomainRuleException.class,()->pipeline.runAutonomousPipeline(human("human-maintainer-1"),id,"producer","reviewer",1,false));

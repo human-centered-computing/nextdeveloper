@@ -41,6 +41,14 @@ public class DeliveryController {
         projects.requireFresh(authorization,taskId);
         return delivery.publish(principal,taskId);
     }
+    @PostMapping("/save-nextcode")
+    public Map<String,Object> saveNextCode(@PathVariable String taskId,
+            @RequestHeader(value=ActorAuthenticationService.HEADER_ACTOR_ID,required=false) String actor,
+            @RequestHeader(value=ActorAuthenticationService.HEADER_ACTOR_TOKEN,required=false) String token, @RequestHeader(value="Authorization",required=false) String authorization) {
+        var principal=auth.authenticate(actor,token);
+        projects.requireFresh(authorization,taskId);
+        return delivery.saveNextCode(principal,taskId);
+    }
     @PostMapping("/deploy")
     public Map<String,Object> deploy(@PathVariable String taskId,
             @RequestHeader(value=ActorAuthenticationService.HEADER_ACTOR_ID,required=false) String actor,

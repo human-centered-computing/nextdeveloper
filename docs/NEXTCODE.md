@@ -68,6 +68,38 @@ not GitHub publication evidence. Synchronization back to GitHub remains explicit
 repositories are still GitHub-backed and can block their own stages during an outage.
 The bridge must be restarted with these settings; adding files alone does not reconfigure a live process.
 
+### Explicit handoff from institution-local development
+
+For release-bound NextCode delivery, the host bridge now rejects a missing institution-local
+route instead of falling back to GitHub. It also rejects GitHub hostnames used as a local alias.
+The existing `publish` operation in the governed delivery API saves the exact approved candidate
+as an isolated branch in NextCode, not an external publication. The bridge verifies the local
+remote ref before issuing `nextCodeHandoff`: the application path, base and exact final commit,
+local branch and SHA-256 material identity. The status is `AWAITING_GITHUB_APPROVAL`, and no GitHub
+comparison URL or PR is created by this local save.
+
+The product UI uses `POST /api/v1/tasks/{taskId}/delivery/save-nextcode`, a local-only route.
+It requires an authenticated and authorized human, a fresh NextProject source when bound,
+a NextCode application binding, and an independently approved exact candidate. The UI shows
+the action only when the backend advertises the capability. An old backend cannot silently
+fall back to the generic publication action.
+
+The handoff is evidence of a saved revision, not a GitHub approval, deployment approval or a
+signature. Human contributors and AI assistance remain distinct in private NextDeveloper
+revision evidence; the handoff does not automatically publish contributor identities or claim
+Git author identity is credit. GitHub release for a NextCode-managed candidate remains a
+separate explicit decision; a governed external publish operation and NextContribution
+synchronization are not implemented by this handoff.
+
+### Synthetic browser preview on a workstation
+
+Run `python3.10 examples/local-nextcode-handoff-preview.py` and open
+`http://127.0.0.1:18732/` on that workstation. Open the synthetic project, then create its
+NextCode branch. The preview uses the governed delivery code and a temporary bare Git repository;
+it verifies the branch and displays its commit and handoff identity. The temporary fixture is
+discarded on exit. It does not start or connect to NextProject, the institutional NextCode
+instance, model providers, or GitHub, and is not a production deployment.
+
 ## Server deployment and persistence
 
 Use the same Compose file on the institution server, with reviewed environment overrides for the

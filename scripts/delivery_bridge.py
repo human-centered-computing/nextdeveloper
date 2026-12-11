@@ -10,10 +10,12 @@ import re
 import subprocess
 import tempfile
 from pathlib import Path
+from urllib.parse import urlsplit
 import github_bridge as gh
 
 MAX_BUNDLE = 8 * 1024 * 1024
 SHA = re.compile(r"^[0-9a-f]{40}$")
+NEXTCODE = "human-centered-computing/nextcode"
 
 
 def sha(value):
@@ -32,13 +34,34 @@ def git(root, *args, repo_ref=""):
     return proc.stdout.decode("utf-8").strip()
 
 
+def delivery_repo(value):
+    repo = gh.validate_repo_ref(value)
+    return NEXTCODE if repo.lower() == NEXTCODE else repo
+
+
+def delivery_origin(repo):
+    if repo == NEXTCODE:
+        local = os.environ.get("NEXTDEVELOPER_NEXTCODE_LOCAL_URL", "").strip()
+        if not local:
+            raise PermissionError("Institution NextCode is not configured; no GitHub fallback")
+        parsed = urlsplit(local)
+        host = (parsed.hostname or "").rstrip(".").lower()
+        if (not host or host == "github.com" or host.endswith(".github.com")
+                or host == "githubusercontent.com" or host.endswith(".githubusercontent.com")):
+            raise PermissionError("Institution NextCode route must not target GitHub")
+        if (parsed.scheme != "ssh" or parsed.username != "git" or parsed.password is not None
+                or parsed.query or parsed.fragment or parsed.path != "/"+NEXTCODE+".git"):
+            raise ValueError("Institution NextCode requires its explicit SSH repository URL")
+    return gh._ssh_url(repo)
+
+
 def clone(root, repo):
-    git(root, "clone", "--no-checkout", "--filter=blob:none", "--no-tags", gh._ssh_url(repo), str(Path(root)/"repo"), repo_ref=repo)
+    git(root, "clone", "--no-checkout", "--filter=blob:none", "--no-tags", delivery_origin(repo), str(Path(root)/"repo"), repo_ref=repo)
     return Path(root)/"repo"
 
 
 def source(repo_ref, revision):
-    repo = gh.validate_repo_ref(repo_ref)
+    repo = delivery_repo(repo_ref)
     revision = sha(revision)
     with tempfile.TemporaryDirectory(prefix="nd-source-") as tmp:
         root = clone(tmp, repo)
@@ -56,7 +79,7 @@ def source(repo_ref, revision):
 
 
 def import_candidate(tmp, body, require_current=True):
-    repo = gh.validate_repo_ref(body.get("repositoryRef", ""))
+    repo = delivery_repo(body.get("repositoryRef", ""))
     base, commit = sha(body.get("baseCommitSha")), sha(body.get("finalCommitSha"))
     root = clone(tmp, repo)
     if require_current and git(root, "rev-parse", "origin/HEAD") != base:
@@ -87,8 +110,23 @@ def import_candidate(tmp, body, require_current=True):
     return root, repo, base, commit
 
 
+def publication_handoff(repo, base, commit, branch, prefix):
+    # This identifies release material, not publication approval or author credit.
+    material = {"schema": "nextdeveloper-nextcode-handoff-v1",
+                "repositoryRef": repo, "workspacePath": workspace_path(prefix),
+                "baseCommitSha": base, "finalCommitSha": commit, "localBranch": branch}
+    digest = hashlib.sha256(json.dumps(material, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+    return {**material, "materialDigest": digest, "status": "AWAITING_GITHUB_APPROVAL"}
+
+
 def publish(body):
     branch = gh.validate_feature_branch(body.get("branchName", ""))
+    requested_repo = delivery_repo(body.get("repositoryRef", ""))
+    local = requested_repo == NEXTCODE
+    if local:
+        # Check the declared institution route and application scope before any clone, push, or PR.
+        delivery_origin(requested_repo)
+        workspace_path(body.get("workspacePath", ""))
     with tempfile.TemporaryDirectory(prefix="nd-publish-") as tmp:
         root, repo, base, commit = import_candidate(tmp, body)
         # Immutable retry is allowed; never replace another proposal branch.
@@ -96,8 +134,13 @@ def publish(body):
         if existing and existing.split()[0] != commit:
             raise PermissionError("Proposal branch already points to a different commit")
         git(root, "push", "origin", commit+":refs/heads/"+branch, repo_ref=repo)
+        handoff = None
+        if local:
+            ref = "refs/heads/" + branch
+            if git(root, "ls-remote", "--exit-code", "origin", ref, repo_ref=repo).split() != [commit, ref]:
+                raise PermissionError("Local NextCode did not verify the exact saved branch; reconcile before retry")
+            handoff = publication_handoff(repo, base, commit, branch, body["workspacePath"])
         pr_url = ""
-        local=repo=="human-centered-computing/nextcode" and bool(os.environ.get("NEXTDEVELOPER_NEXTCODE_LOCAL_URL"))
         if not local and gh.check_gh_cli_authenticated():
             result = subprocess.run(["gh", "pr", "create", "--draft", "--repo", repo, "--head", branch,
                                      "--title", str(body.get("title", "NextDeveloper reviewed proposal"))[:180],
@@ -105,10 +148,19 @@ def publish(body):
                                     env=gh._git_env(repo), capture_output=True, text=True, timeout=30)
             if result.returncode == 0:
                 pr_url = result.stdout.strip()
-        return {"repositoryRef": repo, "storageBackend":"LOCAL_NEXTCODE" if local else "GITHUB", "githubSyncPending":local,
+        receipt = {"repositoryRef": repo, "storageBackend":"LOCAL_NEXTCODE" if local else "GITHUB", "githubSyncPending":local,
                 "baseCommitSha": base, "pushedCommitSha": commit,
                 "branchName": branch, "pullRequestUrl": pr_url,
                 "comparePrUrl": "" if local else gh._https_url(repo)+"/compare/"+base+"..."+branch}
+        if local:
+            receipt["nextCodeHandoff"] = handoff
+        return receipt
+
+
+def save_nextcode(body):
+    if delivery_repo(body.get("repositoryRef", "")) != NEXTCODE:
+        raise PermissionError("This route only saves to institution NextCode")
+    return publish(body)
 
 
 def _profile(repo_ref, profile_name):
@@ -230,7 +282,7 @@ def scoped_files(root, revision, prefix, repo):
 
 
 def scoped_source(repo_ref,revision,prefix):
-    repo=gh.validate_repo_ref(repo_ref);revision=sha(revision);prefix=workspace_path(prefix)
+    repo=delivery_repo(repo_ref);revision=sha(revision);prefix=workspace_path(prefix)
     with tempfile.TemporaryDirectory(prefix='nd-scoped-source-') as tmp:
         root=clone(tmp,repo);git(root,'merge-base','--is-ancestor',revision,'origin/HEAD',repo_ref=repo)
         files=scoped_files(root,revision,prefix,repo)
@@ -238,7 +290,7 @@ def scoped_source(repo_ref,revision,prefix):
 
 
 def candidate(body):
-    repo=gh.validate_repo_ref(body.get('repositoryRef',''));base=sha(body.get('baseCommitSha'))
+    repo=delivery_repo(body.get('repositoryRef',''));base=sha(body.get('baseCommitSha'))
     prefix=workspace_path(body.get('workspacePath',''));branch=gh.validate_feature_branch(body.get('branchName',''))
     files=body.get('files')
     if not isinstance(files,list) or not files or len(files)>200:raise ValueError('Expected a bounded application snapshot')

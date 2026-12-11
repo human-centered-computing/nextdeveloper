@@ -70,6 +70,60 @@ class DeliveryBridgeTests(unittest.TestCase):
         self.assertEqual(git(self.remote,'show',candidate['finalCommitSha']+':README.md'),'Original source')
         self.assertEqual(git(self.remote,'rev-parse',candidate['finalCommitSha']+':other-product.bin'),git(self.remote,'rev-parse',base+':other-product.bin'))
         self.assertFalse(any('other-product' in entry['path'] for entry in source['files']))
+    def test_nextcode_never_falls_back_to_public_github(self):
+        for configured in ('', 'ssh://git@github.com/human-centered-computing/nextcode.git',
+                           'ssh://git@ssh.github.com/human-centered-computing/nextcode.git'):
+            with self.subTest(configured=configured), patch.dict(os.environ, {
+                'NEXTDEVELOPER_NEXTCODE_LOCAL_URL': configured
+            }), patch.object(delivery, 'git') as invoked:
+                with self.assertRaises(PermissionError):
+                    delivery.scoped_source('Human-Centered-Computing/NextCode',
+                                           self.base, 'SyntheticProject')
+                with self.assertRaises(PermissionError):
+                    delivery.publish({'repositoryRef':'human-centered-computing/nextcode',
+                                      'branchName':'nd/project-local',
+                                      'workspacePath':'SyntheticProject'})
+                invoked.assert_not_called()
+
+    def test_local_save_endpoint_rejects_any_other_repository_before_writes(self):
+        with patch.object(delivery, 'publish') as called:
+            with self.assertRaises(PermissionError):
+                delivery.save_nextcode({'repositoryRef':'human-centered-computing/example-product'})
+            called.assert_not_called()
+
+    def test_nextproject_slice_is_saved_locally_and_only_prepares_github_handoff(self):
+        project = 'SyntheticProject'
+        branch = 'nd/project-local'
+        repo = 'human-centered-computing/nextcode'
+        origin = 'ssh://git@127.0.0.1:2224/human-centered-computing/nextcode.git'
+        with patch.dict(os.environ, {'NEXTDEVELOPER_NEXTCODE_LOCAL_URL':origin,
+              'NEXTDEVELOPER_NEXTCODE_SSH_KEY':'synthetic-key',
+              'NEXTDEVELOPER_NEXTCODE_KNOWN_HOSTS':'synthetic-hosts'}):
+            original = delivery.scoped_source(repo, self.base, project)
+            self.assertEqual(original['files'], [])
+            body = delivery.candidate({'repositoryRef':repo, 'baseCommitSha':original['sourceRevision'],
+                'workspacePath':original['workspacePath'], 'branchName':branch,
+                'files':[{'path':'src/app.py','content':'def health(): return True\n'},
+                         {'path':'tests/test_app.py','content':'import unittest\n'}]})
+            body.update(repositoryRef=repo, branchName=branch)
+            with patch.object(delivery.gh, 'check_gh_cli_authenticated',
+                              side_effect=AssertionError('No GitHub PR action for local NextCode')):
+                receipt = delivery.save_nextcode(body)
+                self.assertEqual(delivery.save_nextcode(body)['nextCodeHandoff'], receipt['nextCodeHandoff'])
+            handoff = receipt['nextCodeHandoff']
+            self.assertEqual(receipt['storageBackend'], 'LOCAL_NEXTCODE')
+            self.assertTrue(receipt['githubSyncPending'])
+            self.assertEqual(receipt['pullRequestUrl'], '')
+            self.assertEqual(receipt['comparePrUrl'], '')
+            self.assertEqual(handoff['status'], 'AWAITING_GITHUB_APPROVAL')
+            self.assertEqual(handoff['workspacePath'], project)
+            self.assertEqual(handoff['finalCommitSha'], body['finalCommitSha'])
+            self.assertRegex(handoff['materialDigest'], r'^[0-9a-f]{64}$')
+            self.assertNotIn('actorId', handoff)
+            self.assertNotIn('files', handoff)
+            self.assertEqual(git(self.remote, 'rev-parse', 'refs/heads/'+branch), body['finalCommitSha'])
+            self.assertEqual(git(self.remote, 'rev-parse', 'main'), self.base)
+
     def test_application_path_cannot_traverse_or_use_symlink(self):
         with self.assertRaises(ValueError):delivery.workspace_path('../outside')
         (self.repo/'linked-app').symlink_to('../outside')

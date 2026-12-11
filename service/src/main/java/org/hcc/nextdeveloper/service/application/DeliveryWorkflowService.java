@@ -83,6 +83,9 @@ public class DeliveryWorkflowService {
         var state=jdbc.sql("SELECT * FROM delivery_tasks WHERE task_id=:task").param("task",taskId).query().singleRow();
         var result=new LinkedHashMap<String,Object>(state);
         result.put("managed",true); result.put("enabled",enabled);
+        var task=workflow.inspectTask(taskId).task();
+        result.put("nextCodeLocalSave", NextCodeTarget.REPOSITORY.equalsIgnoreCase(task.getSpec().repositoryRef())
+            && !gate.workspacePath(taskId).isBlank());
         for(Role role:DeliveryGate.ROLES) {
             try { gate.approved(taskId,role); }
             catch(DomainRuleException e) { result.put("nextRole",role.name());return result; }
@@ -228,13 +231,33 @@ public class DeliveryWorkflowService {
         return result;
     }
     public Map<String,Object> publish(ActorPrincipal actor,String task) {
-        var current=operator(actor,task);requireApproved(current);gate.release(task,current.getCurrentRevisionId());
+        return saveApprovedCandidate(actor,task,false);
+    }
+    public Map<String,Object> saveNextCode(ActorPrincipal actor,String task) {
+        return saveApprovedCandidate(actor,task,true);
+    }
+    private Map<String,Object> saveApprovedCandidate(ActorPrincipal actor,String task,boolean nextCodeOnly) {
+        var current=operator(actor,task);
+        var workspace=gate.workspacePath(task);
+        if(nextCodeOnly && (!NextCodeTarget.REPOSITORY.equalsIgnoreCase(current.getSpec().repositoryRef()) || workspace.isBlank()))
+            throw new DomainRuleException(ErrorCode.VALIDATION_ERROR,"Select a project bound to an institution NextCode application");
+        requireApproved(current);gate.release(task,current.getCurrentRevisionId());
         claim(task,"PUBLISH");
         try {
             current=operator(actor,task);requireApproved(current);gate.release(task,current.getCurrentRevisionId());
-            var result=bridge.call("publish",candidateBody(task));
+            var body=candidateBody(task);
+            if(nextCodeOnly && !Objects.equals(workspace,body.get("workspacePath")))
+                throw new DomainRuleException(ErrorCode.STALE_REVISION,"Candidate does not match the project application scope");
+            var result=bridge.call(nextCodeOnly ? "save-nextcode" : "publish",body);
             if(!gate.candidate(task).finalCommitSha().equals(result.get("pushedCommitSha")))
                 throw new DomainRuleException(ErrorCode.STALE_REVISION,"Published commit does not match approved candidate");
+            if(nextCodeOnly && (!"LOCAL_NEXTCODE".equals(result.get("storageBackend")) ||
+                    !Boolean.TRUE.equals(result.get("githubSyncPending")) ||
+                    !(result.get("nextCodeHandoff") instanceof Map<?,?> receipt) ||
+                    !"AWAITING_GITHUB_APPROVAL".equals(receipt.get("status")) ||
+                    !Objects.equals(workspace,receipt.get("workspacePath")) ||
+                    !Objects.equals(body.get("finalCommitSha"),receipt.get("finalCommitSha"))))
+                throw new DomainRuleException(ErrorCode.CHECK_UNAVAILABLE,"Institution NextCode did not attest the approved local save");
             jdbc.sql("UPDATE delivery_tasks SET publication_json=:result WHERE task_id=:task").param("task",task).param("result",json(result)).update();
             return result;
         } finally { unlock(task); }
