@@ -2,6 +2,8 @@
 
 # NextDeveloper — Fábrica de software centrada en las personas
 
+![Dos personas desarrollan y revisan un prototipo de madera y cobre, del boceto a la prueba.](assets/module-cover.jpg)
+
 > Resumen en español. Para las especificaciones completas, la tabla de roles detallada y las actualizaciones, consulta el [README canónico en inglés](README.md).
 
 NextDeveloper coordina la entrega de software mediante colaboración entre personas e IA, verificación independiente y entrega de código abierto. No controla los repositorios ni los sistemas operativos de otros productos: cada producto conserva su repositorio, mantenedor, ciclo y licencia.
