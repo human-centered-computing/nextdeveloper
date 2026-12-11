@@ -157,6 +157,12 @@ def publish(body):
         return receipt
 
 
+def save_nextcode(body):
+    if delivery_repo(body.get("repositoryRef", "")) != NEXTCODE:
+        raise PermissionError("This route only saves to institution NextCode")
+    return publish(body)
+
+
 def _profile(repo_ref, profile_name):
     repo = gh.validate_repo_ref(repo_ref)
     config_file = os.environ.get("NEXTDEVELOPER_RELEASE_PROFILES", "")

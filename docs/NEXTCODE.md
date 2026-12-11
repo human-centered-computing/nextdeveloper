@@ -78,6 +78,12 @@ remote ref before issuing `nextCodeHandoff`: the application path, base and exac
 local branch and SHA-256 material identity. The status is `AWAITING_GITHUB_APPROVAL`, and no GitHub
 comparison URL or PR is created by this local save.
 
+The product UI uses `POST /api/v1/tasks/{taskId}/delivery/save-nextcode`, a local-only route.
+It requires an authenticated and authorized human, a fresh NextProject source when bound,
+a NextCode application binding, and an independently approved exact candidate. The UI shows
+the action only when the backend advertises the capability. An old backend cannot silently
+fall back to the generic publication action.
+
 The handoff is evidence of a saved revision, not a GitHub approval, deployment approval or a
 signature. Human contributors and AI assistance remain distinct in private NextDeveloper
 revision evidence; the handoff does not automatically publish contributor identities or claim

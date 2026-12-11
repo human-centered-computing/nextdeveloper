@@ -85,6 +85,12 @@ class DeliveryBridgeTests(unittest.TestCase):
                                       'workspacePath':'SyntheticProject'})
                 invoked.assert_not_called()
 
+    def test_local_save_endpoint_rejects_any_other_repository_before_writes(self):
+        with patch.object(delivery, 'publish') as called:
+            with self.assertRaises(PermissionError):
+                delivery.save_nextcode({'repositoryRef':'human-centered-computing/example-product'})
+            called.assert_not_called()
+
     def test_nextproject_slice_is_saved_locally_and_only_prepares_github_handoff(self):
         project = 'SyntheticProject'
         branch = 'nd/project-local'
@@ -102,8 +108,8 @@ class DeliveryBridgeTests(unittest.TestCase):
             body.update(repositoryRef=repo, branchName=branch)
             with patch.object(delivery.gh, 'check_gh_cli_authenticated',
                               side_effect=AssertionError('No GitHub PR action for local NextCode')):
-                receipt = delivery.publish(body)
-                self.assertEqual(delivery.publish(body)['nextCodeHandoff'], receipt['nextCodeHandoff'])
+                receipt = delivery.save_nextcode(body)
+                self.assertEqual(delivery.save_nextcode(body)['nextCodeHandoff'], receipt['nextCodeHandoff'])
             handoff = receipt['nextCodeHandoff']
             self.assertEqual(receipt['storageBackend'], 'LOCAL_NEXTCODE')
             self.assertTrue(receipt['githubSyncPending'])
