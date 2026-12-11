@@ -84,13 +84,24 @@ public class DeliveryWorkflowService {
         var result=new LinkedHashMap<String,Object>(state);
         result.put("managed",true); result.put("enabled",enabled);
         var task=workflow.inspectTask(taskId).task();
-        result.put("nextCodeLocalSave", NextCodeTarget.REPOSITORY.equalsIgnoreCase(task.getSpec().repositoryRef())
-            && !gate.workspacePath(taskId).isBlank());
+        boolean localNextCode = NextCodeTarget.REPOSITORY.equalsIgnoreCase(task.getSpec().repositoryRef())
+            && !gate.workspacePath(taskId).isBlank();
+        result.put("nextCodeLocalSave",localNextCode);
+        result.put("canSaveNextCode",enabled && localNextCode && canOperateDelivery(actor,task));
         for(Role role:DeliveryGate.ROLES) {
             try { gate.approved(taskId,role); }
             catch(DomainRuleException e) { result.put("nextRole",role.name());return result; }
         }
         result.put("nextRole","HUMAN_APPROVER");return result;
+    }
+    private boolean canOperateDelivery(ActorPrincipal actor,FactoryTask task) {
+        if(!actor.isHuman()) return false;
+        try {
+            workflow.authorizePipelineOperator(actor,task.getSpec());
+            return true;
+        } catch(DomainRuleException denied) {
+            return false;
+        }
     }
     private void claim(String task,String operation) {
         if(!gate.managed(task)) throw new DomainRuleException(ErrorCode.INVALID_STATE_TRANSITION,"Initialize real delivery first");
