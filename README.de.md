@@ -2,6 +2,8 @@
 
 # NextDeveloper
 
+![Zwei Personen entwickeln und prüfen einen Prototyp aus Holz und Kupfer, vom Entwurf bis zum Test.](assets/module-cover.jpg)
+
 [Revisionsgebundene Auslieferung](docs/END-TO-END-DELIVERY.md) ergänzt echte Produkt-Repositories, zwölf verpflichtende menschliche Prüfpunkte, menschlichen/KI-Code sowie Veröffentlichung, Build, Healthcheck, Bereitstellung und Rollback über ein konfiguriertes Profil. Explizite Aktivierung je freigegebener Aufgabe; keine implizite Live-Bereitstellung. Anleitung auf Englisch.
 
 > Übersetzungsstatus: KI-unterstützter Entwurf, menschliche Sprachprüfung ausstehend.

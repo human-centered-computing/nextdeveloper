@@ -2,6 +2,8 @@
 
 # NextDeveloper — Fabrîqeya nermalava mirov-navendî
 
+![Du kes prototîpeke ji dar û sifir, ji xêzikê heta ceribandinê, çêdikin û dinirxînin.](assets/module-cover.jpg)
+
 > Kurteya kurmancî ye. Ji bo taybetmendiyên tam, tabloya rolan û nûvekirinan [README-ya bingehîn a îngilîzî](README.md) bibîne.
 
 NextDeveloper radestkirina nermalavê bi hevkariya mirov û AI, piştrastkirina serbixwe û radestkirina çavkaniya vekirî koordîne dike. Xwediyê depo an hawîrdora hilberên din nîne; her hilber depo, parêzer, rêza weşanê û lîsansa xwe diparêze.
