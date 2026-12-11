@@ -68,6 +68,23 @@ not GitHub publication evidence. Synchronization back to GitHub remains explicit
 repositories are still GitHub-backed and can block their own stages during an outage.
 The bridge must be restarted with these settings; adding files alone does not reconfigure a live process.
 
+### Explicit handoff from institution-local development
+
+For release-bound NextCode delivery, the host bridge now rejects a missing institution-local
+route instead of falling back to GitHub. It also rejects GitHub hostnames used as a local alias.
+The existing `publish` operation in the governed delivery API saves the exact approved candidate
+as an isolated branch in NextCode, not an external publication. The bridge verifies the local
+remote ref before issuing `nextCodeHandoff`: the application path, base and exact final commit,
+local branch and SHA-256 material identity. The status is `AWAITING_GITHUB_APPROVAL`, and no GitHub
+comparison URL or PR is created by this local save.
+
+The handoff is evidence of a saved revision, not a GitHub approval, deployment approval or a
+signature. Human contributors and AI assistance remain distinct in private NextDeveloper
+revision evidence; the handoff does not automatically publish contributor identities or claim
+Git author identity is credit. GitHub release for a NextCode-managed candidate remains a
+separate explicit decision; a governed external publish operation and NextContribution
+synchronization are not implemented by this handoff.
+
 ## Server deployment and persistence
 
 Use the same Compose file on the institution server, with reviewed environment overrides for the
