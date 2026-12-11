@@ -85,6 +85,15 @@ Git author identity is credit. GitHub release for a NextCode-managed candidate r
 separate explicit decision; a governed external publish operation and NextContribution
 synchronization are not implemented by this handoff.
 
+### Synthetic browser preview on a workstation
+
+Run `python3.10 examples/local-nextcode-handoff-preview.py` and open
+`http://127.0.0.1:18732/` on that workstation. Open the synthetic project, then create its
+NextCode branch. The preview uses the governed delivery code and a temporary bare Git repository;
+it verifies the branch and displays its commit and handoff identity. The temporary fixture is
+discarded on exit. It does not start or connect to NextProject, the institutional NextCode
+instance, model providers, or GitHub, and is not a production deployment.
+
 ## Server deployment and persistence
 
 Use the same Compose file on the institution server, with reviewed environment overrides for the
