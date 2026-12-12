@@ -1,0 +1,187 @@
+name: Strict NextDeveloper HTTP verification (no publish or deploy)
+on:
+  push:
+    branches: [verify/nextdeveloper-strict-audience]
+    paths: [.github/workflows/verify-strict-nextdeveloper.yml]
+permissions:
+  contents: read
+jobs:
+  build-and-smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      EXPECTED_SOURCE: 293b204c8d9b96bcbfd5f79ede11a70d3ecdc0fe
+      PG_IMAGE: docker.io/library/postgres@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73
+      JWKS_IMAGE: docker.io/library/nginx@sha256:8eb04fe3b385090e9aa02961f77398ad09b6bf33ab07f6669a5bb7acce22c0d3
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          fetch-depth: 4
+      - name: Build exact public source, including Java tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          git merge-base --is-ancestor "$EXPECTED_SOURCE" HEAD
+          test "$(git diff --name-only "$EXPECTED_SOURCE" HEAD)" = ".github/workflows/verify-strict-nextdeveloper.yml"
+          test "$(git diff --name-only "$EXPECTED_SOURCE" HEAD -- Dockerfile .dockerignore pom.xml core service LICENSE)" = ""
+          context=$(mktemp -d)
+          trap 'rm -r -- "$context"' EXIT
+          git archive "$EXPECTED_SOURCE" Dockerfile .dockerignore pom.xml core service LICENSE | tar -x -C "$context"
+          grep -Fxq '                    GNU AFFERO GENERAL PUBLIC LICENSE' "$context/LICENSE"
+          docker build --pull --platform linux/amd64 --label "org.opencontainers.image.revision=$EXPECTED_SOURCE" \
+            --tag nextdeveloper-compiled:locked "$context"
+          docs="$context/dist/docs"
+          mkdir -p "$docs/java-notices"
+          cp "$context/LICENSE" "$docs/"
+          git archive --format=tar "$EXPECTED_SOURCE" | gzip -n > "$docs/nextdeveloper-corresponding-source.tar.gz"
+          (cd "$docs" && sha256sum nextdeveloper-corresponding-source.tar.gz > nextdeveloper-corresponding-source.sha256)
+          cid=$(docker create --network none nextdeveloper-compiled:locked)
+          trap 'docker rm -f "$cid" >/dev/null 2>&1 || true; rm -r -- "$context"' EXIT
+          docker cp "$cid:/app/nextdeveloper-service.jar" "$context/app.jar"
+          docker run --rm --network none --entrypoint dpkg-query nextdeveloper-compiled:locked -W > "$docs/ubuntu-package-versions.txt"
+          docker run --rm --network none --entrypoint java nextdeveloper-compiled:locked -version > "$docs/java-version.txt" 2>&1
+          DOCS="$docs" JAR="$context/app.jar" python3 - <<'PY'
+          import io, os, pathlib, re, zipfile
+          base = pathlib.Path(os.environ["DOCS"]) / "java-notices"
+          with zipfile.ZipFile(os.environ["JAR"]) as app:
+              libraries = sorted(n for n in app.namelist() if re.fullmatch(r"BOOT-INF/lib/[-_.+a-zA-Z0-9]+[.]jar", n))
+              (base / "libraries.txt").write_text("\n".join(libraries) + "\n")
+              for lib in libraries:
+                  folder = base / pathlib.PurePosixPath(lib).name
+                  with zipfile.ZipFile(io.BytesIO(app.read(lib))) as jar:
+                      for index, name in enumerate(sorted(jar.namelist())):
+                          head = pathlib.PurePosixPath(name).name
+                          if name.endswith("/") or not re.match(r"^(LICENSE|NOTICE|COPYING|DEPENDENCIES|CREDITS|COPYRIGHT)([.\-_].*)?$", head, re.I):
+                              continue
+                          folder.mkdir(exist_ok=True)
+                          safe = re.sub(r"[^-_.a-zA-Z0-9]", "_", head)
+                          (folder / f"{index:05d}-{safe}").write_bytes(jar.read(name))
+          PY
+          cat > "$docs/SOURCE.txt" <<EOF
+          NextDeveloper application revision: $EXPECTED_SOURCE
+          Corresponding source: https://github.com/human-centered-computing/nextdeveloper/tree/$EXPECTED_SOURCE
+          The corresponding locked public product tree (including its build recipe and license) is also archived beside this file. No institutional configuration is included.
+          The application license is preserved separately. Individual dependency licenses remain in the shipped JAR and are copied where present in java-notices/.
+          Eclipse Temurin upstream sources and notices: https://github.com/adoptium/temurin25-binaries
+          Ubuntu sources and distribution notices: https://launchpad.net/ubuntu/+source ; installed package versions in ubuntu-package-versions.txt; distribution notices in /usr/share/doc.
+          The base image and apt demand are as identified in the locked product Dockerfile. This ephemeral candidate adds the notice/source directory and strict safe defaults to the exact product build.
+          EOF
+          cat > "$context/dist/Dockerfile" <<EOF
+          FROM nextdeveloper-compiled:locked
+          COPY docs/ /usr/share/doc/nextdeveloper/
+          ENV NEXTDEVELOPER_OIDC_ENABLED=true NEXTDEVELOPER_ENFORCE_AUDIENCE=true NEXTDEVELOPER_EXPECTED_AUDIENCE=nextdeveloper-api ND_SEED_SYNTHETIC_ACTORS=false ND_REAL_DELIVERY_ENABLED=false ND_EXECUTE_GENERATED_TESTS=false NEXTAI_CENTRAL_ONLY=true
+          LABEL org.opencontainers.image.licenses="AGPL-3.0-only" org.opencontainers.image.url="https://github.com/human-centered-computing/nextdeveloper/tree/$EXPECTED_SOURCE"
+          EOF
+          docker build --platform linux/amd64 --tag nextdeveloper-locked:verify "$context/dist"
+          docker run --rm --network none --entrypoint /bin/sh nextdeveloper-locked:verify -ec \
+            'cd /usr/share/doc/nextdeveloper && sha256sum -c nextdeveloper-corresponding-source.sha256 && test -s LICENSE && test -s java-notices/libraries.txt && test -s ubuntu-package-versions.txt'
+          test "$(docker image inspect nextdeveloper-locked:verify --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}')" = "$EXPECTED_SOURCE"
+      - name: Verify health and benign project intake with isolated synthetic fixtures
+        shell: bash
+        run: |
+          set -euo pipefail
+          fixture=$(mktemp -d)
+          trap 'docker rm -f dev-verify invalid-dev jwt-fixture pg-verify >/dev/null 2>&1 || true; docker network rm verify-nextdeveloper >/dev/null 2>&1 || true; rm -r -- "$fixture"' EXIT
+          mkdir -p "$fixture/public"
+          chmod 755 "$fixture" "$fixture/public"
+          openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out "$fixture/synthetic.pem" >/dev/null 2>&1
+          export ISSUER_URI=http://jwt-fixture/realms/synthetic
+          export INSTITUTION_ID=3c87850b-f6d9-423d-9421-e7fe49830f21
+          export PROJECT_ID=7c85c04b-bd44-4af6-abd5-99019a739ea1
+          FIXTURE="$fixture" python3 - <<'PY'
+          import base64, json, os, pathlib, subprocess, time
+          work = pathlib.Path(os.environ["FIXTURE"])
+          key = work / "synthetic.pem"
+          issuer = os.environ["ISSUER_URI"]
+          scope = os.environ["INSTITUTION_ID"]
+          project = os.environ["PROJECT_ID"]
+          def b64(data):
+              return base64.urlsafe_b64encode(data).rstrip(b"=")
+          modulus = bytes.fromhex(subprocess.check_output(["openssl","rsa","-in",str(key),"-noout","-modulus"],text=True).strip().split("=",1)[1])
+          (work/"public"/"jwks.json").write_text(json.dumps({"keys":[{"kty":"RSA","use":"sig","alg":"RS256","kid":"synthetic","n":b64(modulus).decode(),"e":"AQAB"}]}))
+          for name, host, tenant, role in [
+              ("editor",issuer,scope,"NEXTDEVELOPER_ADMIN"),
+              ("bad-issuer","https://wrong.invalid",scope,"NEXTDEVELOPER_ADMIN"),
+              ("viewer",issuer,scope,"nextdeveloper.view"),
+              ("other",issuer,"0761ac72-b736-4aa2-8d1f-50279f8a2ad4","nextdeveloper.view"),
+              ("bad-audience",issuer,scope,"nextdeveloper.view"),
+              ("no-audience",issuer,scope,"nextdeveloper.view"),
+          ]:
+              claims = {"iss":host,"aud":"nextdeveloper-api","sub":"synthetic-"+name,
+                  "iat":int(time.time()),"exp":int(time.time())+600,"institution_id":tenant,
+                  "realm_access":{"roles":[role]}}
+              if name=="bad-audience": claims["aud"]="different-api"
+              if name=="no-audience": del claims["aud"]
+              header = {"alg":"RS256","kid":"synthetic"}
+              data=b".".join(b64(json.dumps(x,separators=(",",":")).encode()) for x in (header,claims))
+              signature=subprocess.check_output(["openssl","dgst","-sha256","-sign",str(key)],input=data)
+              (work/name).write_bytes(data+b"."+b64(signature))
+          endpoint=work/"public"/"api"/"nextproject"/"projects"/project/"factory-export"
+          endpoint.parent.mkdir(parents=True)
+          (work/"public"/"actuator").mkdir()
+          (work/"public"/"actuator"/"health").write_text('{"status":"UP"}')
+          endpoint.write_text(json.dumps({"schemaVersion":1,"projectId":project,"institutionId":scope,
+              "sourceVersion":"fixture-v1","sourceDigest":"b"*64,
+              "project":{"id":project,"title":"Synthetic documentation cleanup","problem":"Clarify a local example sentence.",
+              "baseline":"One ambiguous sentence.","expected_benefit":"Clearer wording for readers."}}))
+          (work/"intake.json").write_text(json.dumps({"repositoryRef":"human-centered-computing/synthetic-doc-only",
+              "sourceRevision":"b"*40,"canonicalModule":"NextExample","workspacePath":"docs","developmentMode":"HUMAN",
+              "acceptanceCriteria":"Document one sample sentence.","approvedScope":"Exactly one synthetic documentation task.",
+              "dataClassification":"INTERNAL","budgetLimitUsd":1,"timeLimitMinutes":15}))
+          PY
+          docker network create --internal verify-nextdeveloper
+          docker run -d --network verify-nextdeveloper --name jwt-fixture \
+            --mount "type=bind,source=$fixture/public,target=/usr/share/nginx/html,readonly" "$JWKS_IMAGE"
+          db_pass=$(openssl rand -hex 24)
+          echo "::add-mask::$db_pass"
+          docker run -d --network verify-nextdeveloper --name pg-verify \
+            -e POSTGRES_DB=nextdeveloper -e POSTGRES_USER=nextdeveloper -e "POSTGRES_PASSWORD=$db_pass" "$PG_IMAGE"
+          for attempt in $(seq 1 40); do
+            if docker exec pg-verify pg_isready -h 127.0.0.1 -U nextdeveloper -d nextdeveloper; then break; fi
+            sleep 2
+          done
+          docker exec pg-verify pg_isready -h 127.0.0.1 -U nextdeveloper -d nextdeveloper
+          docker run -d --network verify-nextdeveloper --name dev-verify \
+            --read-only --tmpfs /tmp --security-opt no-new-privileges --cap-drop ALL \
+            -e "NEXTDEVELOPER_ISSUER_URI=$ISSUER_URI" -e NEXTPROJECT_API_URL=http://jwt-fixture \
+            -e SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI=http://jwt-fixture/jwks.json \
+            -e SPRING_DATASOURCE_USERNAME=nextdeveloper -e SPRING_DATASOURCE_URL=jdbc:postgresql://pg-verify:5432/nextdeveloper \
+            -e "SPRING_DATASOURCE_PASSWORD=$db_pass" nextdeveloper-locked:verify
+          for attempt in $(seq 1 60); do
+            if docker exec dev-verify curl -fsS --max-time 2 http://127.0.0.1:8080/actuator/health > "$fixture/health.json"; then break; fi
+            sleep 2
+          done
+          jq -e '.status=="UP"' "$fixture/health.json" >/dev/null
+          curl_in() { docker exec dev-verify curl --silent --show-error --max-time 10 "$@"; }
+          auth() { curl_in -H "Authorization: Bearer $(cat "$fixture/$1")" "${@:2}"; }
+          base=http://127.0.0.1:8080/api/v1
+          test "$(curl_in -o /dev/null -w '%{http_code}' "$base/tasks")" = 401
+          test "$(auth bad-issuer -o /dev/null -w '%{http_code}' "$base/tasks")" = 401
+          test "$(auth bad-audience -o /dev/null -w '%{http_code}' "$base/tasks")" = 401
+          test "$(auth no-audience -o /dev/null -w '%{http_code}' "$base/tasks")" = 401
+          auth viewer -f "$base/tasks" | jq -e 'type=="array" and length==0' >/dev/null
+          project="$base/projects/$PROJECT_ID/tasks"
+          req=$(cat "$fixture/intake.json")
+          key=46063c89-a170-4094-97bf-ba24a64c9b61
+          code="$(auth viewer -o /dev/null -w '%{http_code}' -H "Idempotency-Key: $key" -H 'Content-Type: application/json' --data "$req" "$project")"
+          test "$code" = 403
+          first="$(auth editor -f -H "Idempotency-Key: $key" -H 'Content-Type: application/json' --data "$req" "$project")"
+          task="$(jq -er 'select(.replayed==false)|.taskId' <<<"$first")"
+          auth editor -f -H "Idempotency-Key: $key" -H 'Content-Type: application/json' --data "$req" "$project" |
+            jq -e --arg id "$task" '.replayed==true and .taskId==$id' >/dev/null
+          auth viewer -f "$base/tasks/$task/project-binding" | jq -e --arg id "$PROJECT_ID" '.project_id==$id' >/dev/null
+          test "$(auth other -o /dev/null -w '%{http_code}' "$base/tasks/$task/project-binding")" = 403
+          test "$(docker exec pg-verify psql -U nextdeveloper -d nextdeveloper -Atc 'SELECT count(*) FROM factory_jobs')" = 0
+          set +e
+          timeout 40s docker run --rm --network verify-nextdeveloper --name invalid-dev \
+            -e "NEXTDEVELOPER_ISSUER_URI=$ISSUER_URI" -e NEXTDEVELOPER_EXPECTED_AUDIENCE=incorrect \
+            -e SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI=http://jwt-fixture/jwks.json \
+            -e SPRING_DATASOURCE_USERNAME=nextdeveloper -e SPRING_DATASOURCE_URL=jdbc:postgresql://pg-verify:5432/nextdeveloper \
+            -e "SPRING_DATASOURCE_PASSWORD=$db_pass" nextdeveloper-locked:verify > "$fixture/invalid.log" 2>&1
+          invalid_exit=$?
+          set -e
+          test "$invalid_exit" -ne 0 && test "$invalid_exit" -ne 124
+          grep -Fq 'NextDeveloper strict audience must be nextdeveloper-api.' "$fixture/invalid.log"
+          echo "Health, signed issuer and audience checks and fail-closed startup passed; local benign metadata intake persisted and was idempotent; viewer write and foreign tenant rejected; no jobs or provider activity."
+          printf 'Exact source: https://github.com/human-centered-computing/nextdeveloper/tree/%s\nThis is an API-only build, no UI, registry publication, runner, live provider, or deployment.\n' "$EXPECTED_SOURCE" >> "$GITHUB_STEP_SUMMARY"
