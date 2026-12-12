@@ -34,6 +34,8 @@ nextdeveloper:
     test-runner-url: ${ND_TEST_RUNNER_URL:}
   security:
     oidc-enabled: ${NEXTDEVELOPER_OIDC_ENABLED:false}
+    enforce-audience: ${NEXTDEVELOPER_ENFORCE_AUDIENCE:false}
+    expected-audience: ${NEXTDEVELOPER_EXPECTED_AUDIENCE:nextdeveloper-api}
     issuer-uri: ${NEXTDEVELOPER_ISSUER_URI:}
     jwk-set-uri: ${SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI:}
     identity-server-url: ${NEXTDEVELOPER_IDENTITY_SERVER_URL:}

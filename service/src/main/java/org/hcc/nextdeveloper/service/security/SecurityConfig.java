@@ -28,6 +28,12 @@ public class SecurityConfig {
     @Value("${nextdeveloper.security.oidc-enabled:false}")
     private boolean oidcEnabled;
 
+    @Value("${nextdeveloper.security.enforce-audience:false}")
+    private boolean enforceAudience;
+
+    @Value("${nextdeveloper.security.expected-audience:nextdeveloper-api}")
+    private String expectedAudience;
+
     @Value("${nextdeveloper.security.issuer-uri:}")
     private String issuerUri;
 
@@ -39,6 +45,10 @@ public class SecurityConfig {
         http
                 .csrf(AbstractHttpConfigurer::disable)
                 .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS));
+
+        if (enforceAudience) {
+            StrictJwtPolicy.validateConfiguration(oidcEnabled, issuerUri, jwkSetUri, expectedAudience);
+        }
 
         if (oidcEnabled) {
             http
@@ -65,7 +75,9 @@ public class SecurityConfig {
                 ? jwkSetUri
                 : issuerUri.replaceAll("/+$", "") + "/protocol/openid-connect/certs";
         NimbusJwtDecoder decoder = NimbusJwtDecoder.withJwkSetUri(effectiveJwkUri).build();
-        if (issuerUri != null && !issuerUri.isBlank()) {
+        if (enforceAudience) {
+            decoder.setJwtValidator(StrictJwtPolicy.validator(issuerUri, expectedAudience));
+        } else if (issuerUri != null && !issuerUri.isBlank()) {
             OAuth2TokenValidator<Jwt> validator = new DelegatingOAuth2TokenValidator<>(
                     new JwtTimestampValidator(),
                     new JwtIssuerValidator(issuerUri)
