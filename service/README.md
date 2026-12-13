@@ -23,3 +23,11 @@ docker compose down -v
 - AI execution adapters are deterministic mocks; no commercial or local LLM is invoked.
 - `DELIVERED` is a simulated workflow state only; no product repository writes or production deployments occur.
 - `NextHuman` Phase B oversight is deferred (`UNAVAILABLE_DEFERRED`); independent human review and deterministic checks remain mandatory.
+
+### NextID resource configuration
+
+In OIDC mode, configure an explicit trusted issuer. Tokens used with protected
+NextDeveloper routes must include `nextdeveloper-api` as an access-token
+audience. The NextID client must add the audience explicitly before this revision
+is installed. Existing operation, project and human-review checks still apply.
+The standalone synthetic pilot is unchanged.
