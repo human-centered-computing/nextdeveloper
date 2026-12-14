@@ -33,7 +33,7 @@ class ProjectWorkspaceTests {
  @Autowired org.springframework.jdbc.core.simple.JdbcClient db;@Autowired ModuleReportService reports;@Autowired GrantJdbcRepository grants;@Autowired ActorAuthenticationService auth;@Autowired MockMvc http;@Autowired ObjectMapper json;
  @MockitoBean NextProjectClient projects;@MockitoBean GitHubWorkspaceClient github;@MockitoBean AiProviderRouter providers;
  @MockitoBean DeliveryWorkflowService delivery;@MockitoBean NextHumanOversightPort oversight;@MockitoBean DeliveryBridgeClient roadmapBridge;
- @Autowired DeliveryGate roadmapGate;
+ @Autowired DeliveryGate roadmapGate;@Autowired TwelveRoleOrchestrationService twelveRoles;
  static final String INSTITUTION="a5bbb209-9809-5982-b8a2-293ab3fd986b";
  ActorPrincipal operator(){return new ActorPrincipal("human-maintainer-1","Test operator",ActorType.HUMAN);}
  String project;
@@ -172,8 +172,29 @@ class ProjectWorkspaceTests {
     .param("id",id).param("task",task).param("role",role.name()).param("source","b".repeat(40)).param("at",at).param("context",roadmapGate.context(task,role)).update();
    db.sql("INSERT INTO module_report_decisions(report_id,reviewer_id,approved,rationale,created_at) VALUES (:id,'synthetic-independent-reviewer',TRUE,'Synthetic approved fixture',:at)").param("id",id).param("at",at).update();
   }
+  // Preview is role-scoped and local. It has no broker side effect, even after review.
+  var preview=json.readTree(http.perform(get(url+"/proposal-preview").header("X-ND-Actor-Id",operator().actorId())
+   .header("X-ND-Actor-Token","pilot-maint-token-01").header("Authorization","Bearer fixture"))
+   .andExpect(status().isOk()).andExpect(header().string("Cache-Control","no-store"))
+   .andExpect(jsonPath("$.mode").value("PROPOSAL_ONLY"))
+   .andExpect(jsonPath("$.repository").value("human-centered-computing/nextroadmap"))
+   .andReturn().getResponse().getContentAsString());
+  verify(roadmapBridge,never()).call(eq("roadmap-propose"),anyMap());
+  payload.put("reviewedDigest","0".repeat(64));
+  http.perform(post(url+"/propose").header("X-ND-Actor-Id",operator().actorId()).header("X-ND-Actor-Token","pilot-maint-token-01")
+   .header("Authorization","Bearer fixture").contentType("application/json").content(json.writeValueAsString(payload)))
+   .andExpect(status().isConflict());
+  verify(roadmapBridge,never()).call(eq("roadmap-propose"),anyMap());
+  payload.put("reviewedDigest",preview.get("contentSha256").asText());
   when(roadmapBridge.call(eq("roadmap-propose"),anyMap())).thenReturn(Map.of("status","PROPOSAL_BRANCH_ONLY"));
   http.perform(post(url+"/propose").header("X-ND-Actor-Id",operator().actorId()).header("X-ND-Actor-Token","pilot-maint-token-01").header("Authorization","Bearer fixture").contentType("application/json").content(json.writeValueAsString(payload))).andExpect(status().isOk()).andExpect(jsonPath("$.status").value("PROPOSAL_BRANCH_ONLY"));
-  verify(roadmapBridge).call(eq("roadmap-propose"),argThat(m->project.equals(m.get("projectId"))&&report.equals(m.get("reportId"))&&String.valueOf(m.get("content")).contains("Synthetic review evidence")));
+  verify(roadmapBridge).call(eq("roadmap-propose"),argThat(m->project.equals(m.get("projectId"))&&report.equals(m.get("reportId"))
+   &&preview.get("markdown").asText().equals(m.get("content"))));
+ }
+
+ @Test void ordinaryRoleStagePublicationCannotExportAnalysis(){
+  var error=assertThrows(DomainRuleException.class,()->twelveRoles.publishStageToGitHub(operator(),"analysis-task-fixture",2));
+  assertTrue(error.getMessage().contains("Analysis remains in the database"));
+  verifyNoInteractions(github,roadmapBridge);
  }
 }

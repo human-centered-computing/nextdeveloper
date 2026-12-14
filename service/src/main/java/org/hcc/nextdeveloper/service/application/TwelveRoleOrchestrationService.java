@@ -282,6 +282,8 @@ public class TwelveRoleOrchestrationService {
                     "Only an authenticated human operator may publish a canonical role artifact to GitHub"
             );
         }
+        if(stageOrder==2) throw new DomainRuleException(ErrorCode.INVALID_STATE_TRANSITION,
+            "Analysis remains in the database; use the explicit reviewed Markdown export");
         if(delivery.managed(taskId)) throw new DomainRuleException(ErrorCode.INVALID_STATE_TRANSITION,
             "Managed real delivery requires /delivery/advance and revision-bound publication");
         FactoryTask task = workflowService.inspectTask(taskId).task();
@@ -297,6 +299,10 @@ public class TwelveRoleOrchestrationService {
                         ErrorCode.VALIDATION_ERROR,
                         "Stage " + stageOrder + " not found for task " + taskId
                 ));
+
+        if(Role.ANALYST.name().equalsIgnoreCase(stage.role()))
+            throw new DomainRuleException(ErrorCode.INVALID_STATE_TRANSITION,
+                "Analysis remains in the database; use the explicit reviewed Markdown export");
 
         String safeProj = sanitizeFolder(stage.projectId());
         String branchName = "nd/" + safeProj + "-s" + stageOrder + "-" + stage.role().toLowerCase().replace("_", "-");
