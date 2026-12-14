@@ -2,9 +2,13 @@ package org.hcc.nextdeveloper.service.api;
 import java.util.*;
 import org.hcc.nextdeveloper.service.application.*;
 import org.hcc.nextdeveloper.service.security.ActorAuthenticationService;
+import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 
 @RestController
@@ -21,6 +25,21 @@ public class ProjectWorkspaceController {
         @RequestHeader("Idempotency-Key")String key,@RequestBody ProjectIntakeService.Intake request) {
         return projects.create(auth.authenticate(actor,token),authorization,projectId,key,request);
     }
+    @GetMapping("/projects/{projectId}/analysis-brief")
+    public ResponseEntity<ProjectIntakeService.AnalysisBrief> prepareAnalysis(@PathVariable String projectId,
+        @AuthenticationPrincipal Jwt jwt) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(projects.prepareAnalysis(projectId,jwt));
+    }
+
+    @PostMapping("/projects/{projectId}/analysis-requests")
+    public ResponseEntity<ProjectIntakeService.AnalysisRequestReceipt> requestAnalysis(@PathVariable String projectId,
+        @AuthenticationPrincipal Jwt jwt,@RequestHeader("Idempotency-Key") String key,
+        @RequestBody ProjectIntakeService.AnalysisSelection expected) {
+        var receipt=projects.requestAnalysis(projectId,key,expected,jwt);
+        return ResponseEntity.status(receipt.replayed()?HttpStatus.OK:HttpStatus.CREATED)
+            .cacheControl(CacheControl.noStore()).body(receipt);
+    }
+
     @GetMapping("/tasks/{taskId}/project-binding")
     public Map<String,Object> binding(@PathVariable String taskId,
         @RequestHeader(value=ActorAuthenticationService.HEADER_ACTOR_ID,required=false)String actor,
