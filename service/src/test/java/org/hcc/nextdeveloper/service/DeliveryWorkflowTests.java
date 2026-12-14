@@ -42,7 +42,8 @@ class DeliveryWorkflowTests {
         String output=new String(process.getInputStream().readAllBytes());
         assertEquals(0,process.waitFor(),output);return output.trim();
     }
-    String setup()throws Exception {
+    String setup()throws Exception { return setup("human-centered-computing/example-product"); }
+    String setup(String repository)throws Exception {
         Path source=Files.createTempDirectory("nd-real-fixture-");
         git(source,"init","-q","-b","main");git(source,"config","user.name","Test");git(source,"config","user.email","test@example.invalid");
         Files.writeString(source.resolve("README.md"),"Original product documentation\n");
@@ -60,7 +61,7 @@ class DeliveryWorkflowTests {
             return Map.of("passed",true,"commitSha",b.get("finalCommitSha"),"requestId",b.get("requestId"),
                 "action",b.get("action"),"status","deploy".equals(b.get("action"))?"DEPLOYED":"VERIFIED");
         });
-        when(bridge.call(eq("publish"),anyMap())).thenAnswer(inv->{Map<String,Object>b=inv.getArgument(1);return Map.of("pushedCommitSha",b.get("finalCommitSha"));});
+        when(bridge.call(eq("publish"),anyMap())).thenAnswer(inv->githubReceipt(inv.getArgument(1)));
         when(runner.isConfigured()).thenReturn(true);
         when(runner.runTests(anyString(),anyMap())).thenAnswer(inv->{
             Map<String,String> files=inv.getArgument(1);
@@ -77,13 +78,20 @@ class DeliveryWorkflowTests {
             return new AiExecutionResult(request.requestId(),inv.getArgument(0),"test-model",false,1,BigDecimal.ZERO,output,"test-digest","Stub only",Instant.now());
         });
         String id="delivery-"+UUID.randomUUID();
-        var spec=new TaskSpec(id,"req-"+id,"proj-nextcode-synthetic","human-centered-computing/example-product",sha,
+        var spec=new TaskSpec(id,"req-"+id,"proj-nextcode-synthetic",repository,sha,
             "Actual product change","Add a feature while preserving README","Governed delivery","Unverified","Preserve README; tests pass","v1",
             DataClassification.INTERNAL,"Feature and tests only",BigDecimal.TEN,20,"human-maintainer-1",Role.DEVELOPER,"policy",
             Set.of(CheckType.AUTOMATED_TESTS,CheckType.SECURITY_CHECK),true);
         workflow.proposeTask(human("orch-human-1"),"prop-"+id,spec);
         workflow.approveScope(human("human-maintainer-1"),id,"scope-"+id,"Exact source and feature scope");
         delivery.initialize(human("human-maintainer-1"),id,"test-profile");return id;
+    }
+    private static Map<String,Object> githubReceipt(Map<String,Object> candidate) {
+        String repository=(String)candidate.get("repositoryRef");
+        if(repository.endsWith(".git"))repository=repository.substring(0,repository.length()-4);
+        return Map.of("storageBackend","GITHUB","githubSyncPending",false,
+            "repositoryRef",repository,"baseCommitSha",candidate.get("baseCommitSha"),
+            "pushedCommitSha",candidate.get("finalCommitSha"),"branchName",candidate.get("branchName"));
     }
     void approveStage(String id)throws Exception {
         var stage=delivery.advance(human("human-maintainer-1"),id,"producer","reviewer",1);
@@ -115,6 +123,48 @@ class DeliveryWorkflowTests {
         delivery.deploy(human("human-maintainer-1"),id);
         verify(bridge,times(1)).call(eq("release"),argThat(b->"deploy".equals(b.get("action"))));
         assertEquals(11,reports.reports(human("demo-analyst"),id).size());
+    }
+    @Test void localPendingInvalidAndMismatchedPublicationProofNeverReachesRelease()throws Exception {
+        String id=setup("human-centered-computing/example-product.git");
+        for(int i=0;i<11;i++)approveStage(id);
+        var run=gate.candidate(id);
+        workflow.recordHumanDecision(human("human-approver-1"),id,"approve-"+id,run.finalRevisionId(),
+            DecisionType.APPROVE,"Reviewed exact synthetic candidate","");
+        var operator=human("human-maintainer-1");
+        when(bridge.call(eq("publish"),anyMap())).thenReturn(null);
+        assertThrows(DomainRuleException.class,()->delivery.publish(operator,id));
+        when(bridge.call(eq("publish"),anyMap())).thenAnswer(inv->Map.of("pushedCommitSha",run.finalCommitSha()));
+        assertThrows(DomainRuleException.class,()->delivery.publish(operator,id));
+        assertNull(jdbc.sql("SELECT publication_json FROM delivery_tasks WHERE task_id=:task")
+            .param("task",id).query().singleRow().get("publication_json"));
+        assertThrows(DomainRuleException.class,()->delivery.deploy(operator,id));
+        when(bridge.call(eq("publish"),anyMap())).thenAnswer(inv->githubReceipt(inv.getArgument(1)));
+        var exact=delivery.publish(operator,id);
+        assertEquals("human-centered-computing/example-product",exact.get("repositoryRef"));
+        var local=new LinkedHashMap<>(exact);
+        local.put("storageBackend","LOCAL_NEXTCODE");
+        local.put("githubSyncPending",true);
+        local.put("nextCodeHandoff",Map.of("status","AWAITING_GITHUB_APPROVAL"));
+        var pending=new LinkedHashMap<>(exact);pending.put("githubSyncPending",true);
+        var stale=new LinkedHashMap<>(exact);stale.put("pushedCommitSha","a".repeat(40));
+        var otherBase=new LinkedHashMap<>(exact);otherBase.put("baseCommitSha","a".repeat(40));
+        var wrongBranch=new LinkedHashMap<>(exact);wrongBranch.put("branchName","feature/other");
+        var wrongRepo=new LinkedHashMap<>(exact);wrongRepo.put("repositoryRef","human-centered-computing/other");
+        for (String invalid:List.of(mapper.writeValueAsString(local),mapper.writeValueAsString(pending),
+                mapper.writeValueAsString(stale),mapper.writeValueAsString(otherBase),mapper.writeValueAsString(wrongBranch),
+                mapper.writeValueAsString(wrongRepo),"not-a-receipt","null","{}")) {
+            jdbc.sql("UPDATE delivery_tasks SET publication_json=:proof WHERE task_id=:task")
+                .param("proof",invalid).param("task",id).update();
+            var rejected=assertThrows(DomainRuleException.class,()->delivery.deploy(operator,id));
+            assertEquals(DomainRuleException.ErrorCode.REQUIRED_CHECKS_INCOMPLETE,rejected.getCode());
+        }
+        verify(bridge,never()).call(eq("release"),argThat(b->"deploy".equals(b.get("action"))));
+        var state=delivery.status(operator,id);
+        assertEquals("NOT_STARTED",state.get("release_status"));
+        // Source and final approval were unchanged; recover with a valid receipt for this exact branch.
+        delivery.publish(operator,id);
+        assertEquals("DEPLOYED",delivery.deploy(operator,id).get("status"));
+        verify(bridge,times(1)).call(eq("release"),argThat(b->"deploy".equals(b.get("action"))));
     }
     @Test void humanCodeUsesRealSourceAndPreservesHumanAttribution()throws Exception {
         String id=setup();
