@@ -62,6 +62,57 @@ class ProjectWorkspaceTests {
   assertThrows(DomainRuleException.class,()->intake.requireFresh("Bearer fixture",id));
   assertThrows(DomainRuleException.class,()->intake.create(operator(),"Bearer fixture",project,key,request()));
  }
+ Map<String,Object> exportWithDevelopment(String digest,Object development){
+  var result=new HashMap<>(export(digest));
+  @SuppressWarnings("unchecked")
+  var projectFields=new HashMap<>((Map<String,Object>)result.get("project"));
+  projectFields.put("development",development);
+  result.put("project",projectFields);
+  return result;
+ }
+ @Test void intakeBindsCanonicalModuleSelectedInNextProject() {
+  when(projects.exportProject("Bearer fixture",project)).thenReturn(exportWithDevelopment("a".repeat(64),
+   Map.of("path","NEXTDEVELOPER","moduleName","NextCode")));
+  String key=UUID.randomUUID().toString();
+  String id=(String)intake.create(operator(),"Bearer fixture",project,key,request()).get("taskId");
+  assertEquals("NextCode",intake.binding(id).orElseThrow().get("canonical_module"));
+  assertDoesNotThrow(()->intake.requireFresh("Bearer fixture",id));
+  assertEquals(id,intake.create(operator(),"Bearer fixture",project,key,request()).get("taskId"));
+  verify(github,times(1)).resolveRepositoryHead("human-centered-computing/nextcode");
+ }
+ @Test void intakeRejectsMismatchedModuleBeforeGitOrWrites() {
+  when(projects.exportProject("Bearer fixture",project)).thenReturn(exportWithDevelopment("a".repeat(64),
+   Map.of("path","NEXTDEVELOPER","moduleName","NextOther")));
+  var rejected=assertThrows(DomainRuleException.class,()->intake.create(operator(),"Bearer fixture",project,UUID.randomUUID().toString(),request()));
+  assertEquals(DomainRuleException.ErrorCode.VALIDATION_ERROR,rejected.getCode());
+  assertTrue(rejected.getMessage().contains("must match"));
+  verifyNoInteractions(github,delivery,roadmapBridge);
+  assertEquals(0,db.sql("SELECT COUNT(*) FROM factory_project_bindings WHERE project_id=:project").param("project",project).query(Integer.class).single());
+  assertEquals(0,db.sql("SELECT COUNT(*) FROM factory_tasks WHERE project_id=:project").param("project",project).query(Integer.class).single());
+ }
+ @Test void malformedExplicitDevelopmentSelectionNeverFallsBackToLegacy() {
+  for(Object value:Arrays.asList(null,"NEXTDEVELOPER",Map.of(),Map.of("moduleName","NextCode"),
+    Map.of("path","NEXTCODE","moduleName","NextCode"),Map.of("path","nextdeveloper","moduleName","NextCode"),
+    Map.of("path","NEXTDEVELOPER","moduleName",123),Map.of("path","NEXTDEVELOPER","moduleName","Next Code"),
+    Map.of("path","NEXTDEVELOPER","moduleName","NextCode","unexpected",true))) {
+   when(projects.exportProject("Bearer fixture",project)).thenReturn(exportWithDevelopment("a".repeat(64),value));
+   var rejected=assertThrows(DomainRuleException.class,()->intake.create(operator(),"Bearer fixture",project,UUID.randomUUID().toString(),request()));
+   assertEquals(DomainRuleException.ErrorCode.VALIDATION_ERROR,rejected.getCode());
+  }
+  verifyNoInteractions(github,delivery,roadmapBridge);
+  assertEquals(0,db.sql("SELECT COUNT(*) FROM factory_project_bindings WHERE project_id=:project").param("project",project).query(Integer.class).single());
+ }
+ @Test void freshCheckRejectsSelectionMismatchEvenIfExportDigestIsUnchanged() {
+  when(projects.exportProject("Bearer fixture",project)).thenReturn(exportWithDevelopment("a".repeat(64),
+   Map.of("path","NEXTDEVELOPER","moduleName","NextCode")));
+  String task=(String)intake.create(operator(),"Bearer fixture",project,UUID.randomUUID().toString(),request()).get("taskId");
+  when(projects.exportProject("Bearer fixture",project)).thenReturn(exportWithDevelopment("a".repeat(64),
+   Map.of("path","NEXTDEVELOPER","moduleName","NextOther")));
+  assertThrows(DomainRuleException.class,()->intake.requireFresh("Bearer fixture",task));
+  verify(github,times(1)).resolveRepositoryHead("human-centered-computing/nextcode");
+  verifyNoInteractions(delivery,roadmapBridge);
+ }
+
  @Test void jobReturnsBeforeModelWorkRetainsStatusAndRevokesDelegation()throws Exception {
   String task=(String)intake.create(operator(),"Bearer fixture",project,UUID.randomUUID().toString(),request()).get("taskId");
   workflow.approveScope(operator(),task,"scope-"+task,"Fixture scope");

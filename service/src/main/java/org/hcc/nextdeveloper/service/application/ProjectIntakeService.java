@@ -38,6 +38,9 @@ public class ProjectIntakeService {
         UUID.fromString(projectId);UUID.fromString(requestKey);
         var source=projects.exportProject(authorization,projectId);
         validate(source,projectId);
+        if(request.canonicalModule()==null || !request.canonicalModule().matches("Next[A-Za-z0-9]{1,72}"))
+            throw rule(ErrorCode.VALIDATION_ERROR,"Select the canonical Next module; titles are not paths");
+        validateDevelopment(source,request.canonicalModule());
         String institution=(String)source.get("institutionId");
         String sourceDigest=(String)source.get("sourceDigest");
         String fingerprint=DigestUtils.sha256Hex(projectId,sourceDigest,write(request));
@@ -49,8 +52,6 @@ public class ProjectIntakeService {
         }
         if(request.repositoryRef()==null || !request.repositoryRef().matches("human-centered-computing/[A-Za-z0-9._-]+"))
             throw rule(ErrorCode.VALIDATION_ERROR,"Choose an authorized product repository");
-        if(request.canonicalModule()==null || !request.canonicalModule().matches("Next[A-Za-z0-9]{1,72}"))
-            throw rule(ErrorCode.VALIDATION_ERROR,"Select the canonical Next module; titles are not paths");
         String workspace=request.workspacePath()==null?"":request.workspacePath().trim();
         if(!workspace.isEmpty() && !workspace.matches("[A-Za-z0-9_-]+(?:/[A-Za-z0-9_-]+)*"))throw rule(ErrorCode.VALIDATION_ERROR,"Choose a normal application directory");
         if("human-centered-computing/nextcode".equals(request.repositoryRef()) && workspace.isEmpty())
@@ -99,6 +100,21 @@ public class ProjectIntakeService {
         validate(current,(String)binding.get().get("project_id"));
         if(!Objects.equals(binding.get().get("institution_id"),current.get("institutionId")) || !Objects.equals(binding.get().get("source_revision"),current.get("sourceVersion")) || !Objects.equals(binding.get().get("source_digest"),current.get("sourceDigest")))
             throw rule(ErrorCode.STALE_REVISION,"NextProject source changed; import a new scoped task instead of reusing old approvals");
+        validateDevelopment(current,(String)binding.get().get("canonical_module"));
+    }
+
+    /** Only absent metadata is legacy. Never let browser input override a selected source module. */
+    private void validateDevelopment(Map<String,Object> export,String canonicalModule) {
+        var project=(Map<?,?>)export.get("project");
+        if(!project.containsKey("development"))return;
+        if(!(project.get("development") instanceof Map<?,?> development)
+                || !development.keySet().equals(Set.of("path","moduleName"))
+                || !"NEXTDEVELOPER".equals(development.get("path"))
+                || !(development.get("moduleName") instanceof String selected)
+                || !selected.matches("Next[A-Za-z0-9]{1,72}"))
+            throw rule(ErrorCode.VALIDATION_ERROR,"Invalid NextProject development selection");
+        if(!selected.equals(canonicalModule))
+            throw rule(ErrorCode.VALIDATION_ERROR,"Canonical module must match the NextProject development selection");
     }
     private void validate(Map<String,Object> export,String project) {
         if(!Objects.equals(export.get("projectId"),project) || !(export.get("project") instanceof Map<?,?> data)
