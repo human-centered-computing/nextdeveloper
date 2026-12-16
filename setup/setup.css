@@ -1,0 +1,34 @@
+:root{color-scheme:light dark;--bg:#111a25;--panel:#192533;--ink:#f5f4ef;--muted:#cad3db;--edge:#465567;--gold:#ffcc82;--link:#9be5e2;--button:#153033}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:linear-gradient(155deg,#253245 0,var(--bg) 30rem);color:var(--ink);font:1rem/1.6 system-ui,-apple-system,sans-serif}
+main{max-width:72rem;margin:auto;padding:clamp(1rem,4vw,3.5rem)}
+.hero{margin-bottom:1.5rem}
+.top,.split{display:flex;gap:1.25rem;justify-content:space-between;flex-wrap:wrap}
+.brand{color:var(--gold);font-size:.86rem;font-weight:800;letter-spacing:.1em}
+.brand span{color:var(--muted);margin-inline-start:.6rem}
+h1,h2,h3{line-height:1.2;margin:0 0 .65rem}
+h1{font-size:clamp(2rem,5vw,3.8rem);max-width:21ch}
+h2{font-size:clamp(1.25rem,3vw,1.65rem)}
+h3{font-size:1rem}
+p,ol,ul{margin:.6rem 0 1rem}
+.steps{padding:0;list-style:none;display:grid;gap:1rem}
+.card,.notice{padding:clamp(1rem,3vw,1.65rem);border:1px solid var(--edge);background:var(--panel);border-radius:.75rem}
+.notice{border-inline-start:4px solid var(--gold)}
+.split>*{flex:1 1 15rem}
+.form-label{display:block;font-weight:700;margin-top:.75rem}
+select,button,.button{display:inline-block;font:inherit;border-radius:.4rem;min-height:2.5rem}
+select,button{border:1px solid var(--edge);padding:.35rem .7rem;background:#17232d;color:var(--ink)}
+button:not(:disabled),.button{cursor:pointer;background:var(--button);color:var(--link)}
+button:disabled{opacity:.65}
+.button{padding:.4rem .8rem;text-decoration:none;border:1px solid #7d9e9e;margin-inline-end:.6rem}
+a{color:var(--link);text-underline-offset:.2em}
+:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+.confirmation{display:flex;gap:.6rem;align-items:baseline;max-width:60ch;margin:.7rem 0 1rem}
+pre{overflow:auto;white-space:pre;padding:1rem;border-radius:.4rem;background:#0e1720;border:1px solid var(--edge)}
+.status,.language,footer{color:var(--muted)}
+.verify{padding-inline-start:1.5rem}
+.verify li{margin-bottom:.5rem}
+#modules{border:1px solid var(--edge);border-radius:.4rem;margin:.85rem 0;padding:.75rem}
+.target-option{display:inline-flex;align-items:center;min-height:2.5rem;padding-inline:.7rem}
+.target-option input{margin-inline-end:.4rem}

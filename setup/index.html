@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>NextDeveloper · Desktop Setup</title>
+<link rel="stylesheet" href="setup.css">
+<script defer src="setup.js"></script>
+</head>
+<body>
+<main>
+<header class="hero">
+<div class="top">
+<p class="brand">NEXTDEVELOPER <span>DESKTOP</span></p>
+<label class="language"><span data-i18n="language">Language</span><select id="lang" aria-label="Language"><option value="en">English</option><option value="tr">Türkçe</option></select></label>
+</div>
+<h1 data-i18n="title">Set up your development workspace</h1>
+<p data-i18n="intro">Choose one or more modules. Review the default environment and their extra dependencies before running the approved installer on your computer.</p>
+<p class="notice" data-i18n="boundary">This GitHub Pages guide cannot run Docker, sign you in, install packages or read your computer. Run the approved command yourself in Terminal. Never paste passwords or private wizard links here.</p>
+</header>
+<noscript><p>This wizard needs JavaScript for its module preview and command copy. Use the <a href="https://human-centered-computing.github.io/NextSetup/">official NextSetup installer</a> to continue.</p></noscript>
+<ol class="steps" aria-label="Setup steps">
+<li><section class="card" aria-labelledby="choose-title">
+<h2 id="choose-title" data-i18n="chooseTitle">1. Choose the modules to develop</h2>
+<p data-i18n="chooseHelp">The default modules are installed by the approved NextSetup profile. They cannot be deselected.</p>
+<fieldset id="modules"><legend class="form-label" data-i18n="target">Target modules</legend><p id="catalog-status" role="status">Loading…</p></fieldset>
+<div class="split">
+<div><h3 data-i18n="base">Default environment · fixed</h3><ul id="defaults"><li>NextLife</li><li>NextDesign</li><li>NextID</li><li>PostgreSQL</li></ul></div>
+<div><h3 data-i18n="required">Development workspace · required</h3><ul id="required"><li>NextDeveloper</li></ul></div>
+<div><h3 data-i18n="extra">Additional dependencies · transitive</h3><ul id="dependencies"></ul></div>
+</div>
+<p id="recipe" class="status" role="status"></p>
+</section></li>
+<li><section class="card" aria-labelledby="prepare-title">
+<h2 id="prepare-title" data-i18n="prepareTitle">2. Check your desktop</h2>
+<div class="split">
+<div><label class="form-label" for="platform" data-i18n="platform">Operating system</label>
+<select id="platform"><option value="mac">macOS</option><option value="windows">Windows / WSL2</option><option value="linux">Linux</option></select>
+<p id="platform-help" role="status"></p></div>
+<div><ul>
+<li><a href="https://docs.docker.com/desktop/setup/install/mac-install/">Docker Desktop · macOS</a></li>
+<li><a href="https://docs.docker.com/desktop/setup/install/windows-install/">Docker Desktop · Windows</a></li>
+<li><a href="https://docs.docker.com/engine/install/">Docker Engine · Linux</a></li>
+</ul></div>
+</div>
+<pre id="preflight" tabindex="0"><code>docker info
+docker compose version
+python3 --version</code></pre>
+</section></li>
+<li><section class="card" aria-labelledby="install-title">
+<h2 id="install-title" data-i18n="installTitle">3. Install in Terminal</h2>
+<p data-i18n="installHelp">Read the plan first. Use the guided installer on this desktop, choose an authorized profile, and approve installation in its private local wizard. An existing profile should not be reinstalled to fix a missing module.</p>
+<h3 data-i18n="desktopFiles">Desktop planner files</h3>
+<p data-i18n="downloadsHelp">Download both files into the same folder, open Terminal in that folder, and copy the selected-module plan command. The plan does not start Docker.</p>
+<p><a href="./nextdeveloper-setup.py" download>nextdeveloper-setup.py</a> · <a href="./catalog.json" download>catalog.json</a></p>
+<pre id="plan-command" tabindex="0" hidden></pre>
+<button id="copy-plan" type="button" data-i18n="copyPlan" disabled>Copy plan command</button>
+<p id="plan-copy-status" role="status"></p>
+<p><a href="https://human-centered-computing.github.io/NextSetup/" data-i18n="official">Open the official NextSetup installer</a> · <a href="https://github.com/human-centered-computing/NextSetup/releases/tag/hc-nextsetup-v0.2.6" data-i18n="release">Pinned desktop release</a></p>
+<label class="confirmation"><input type="checkbox" id="approved"><span data-i18n="confirm">I will review the selected local profile and run this command myself.</span></label>
+<h3 id="command-title" data-i18n="coreCommand">Desktop planner · start approved core/profile</h3>
+<p id="install-status" class="status" role="status"></p>
+<pre id="command" tabindex="0" hidden></pre>
+<button id="copy" type="button" data-i18n="copy" disabled>Copy command</button>
+<p id="copy-status" class="status" aria-live="polite"></p>
+<details id="official-alternative" hidden>
+<summary data-i18n="alternate">Alternative: official pinned Mac command</summary>
+<pre id="official-command" tabindex="0"></pre>
+</details>
+<p data-i18n="localWizard">Open the full “Private local wizard” URL printed in Terminal on the same computer. Keep Terminal open. Do not share that URL.</p>
+</section></li>
+<li><section class="card" aria-labelledby="start-title">
+<h2 id="start-title" data-i18n="startTitle">4. Verify and start development</h2>
+<ol class="verify">
+<li data-i18n="verifyRoute">Open NextDeveloper using the link below and sign in through the configured NextID realm with an account already authorized for the selected institution.</li>
+<li data-i18n="verifyDeps">Verify the selected module and dependencies in the local environment. A page opening or a green container alone does not prove that NextProject, NextAI or NextShield operations work.</li>
+<li data-i18n="workflow">Select an authorized project, or create a project if your role allows it. Start Analysis in NextDeveloper. Review the exact locally tested revision before any GitHub publication.</li>
+</ol>
+<p><a class="button" href="http://nextlife.localhost/nextdeveloper" data-i18n="open">Open NextDeveloper on this desktop</a> <a href="http://nextlife.localhost/nextdeveloper/alt-calisma" data-i18n="workspace">Open the local Workspace</a></p>
+<p data-i18n="empty">If no project appears or a module is unavailable, check its authorized profile. This page creates no real project, account or role and never enables publication.</p>
+</section></li>
+</ol>
+<footer><a href="https://github.com/human-centered-computing/nextdeveloper" data-i18n="source">NextDeveloper source</a> · <a href="https://github.com/human-centered-computing/nextroadmap/tree/main/NextDeveloper" data-i18n="roadmap">NextDeveloper analysis</a></footer>
+</main>
+</body>
+</html>

@@ -1,0 +1,69 @@
+{
+  "defaults": [
+    "nextlife",
+    "nextdesign",
+    "nextid",
+    "postgresql"
+  ],
+  "labels": {
+    "nextlife": "NextLife",
+    "nextdesign": "NextDesign",
+    "nextid": "NextID",
+    "postgresql": "PostgreSQL",
+    "nextdeveloper": "NextDeveloper",
+    "nextproject": "NextProject",
+    "nextai": "NextAI",
+    "nextshield": "NextShield",
+    "nextsupport": "NextSupport",
+    "nextnotify": "NextNotify"
+  },
+  "targets": [
+    "nextdeveloper",
+    "nextproject",
+    "nextai",
+    "nextshield",
+    "nextsupport",
+    "nextnotify"
+  ],
+  "requirements": {
+    "nextdeveloper": [
+      "nextproject",
+      "nextai",
+      "nextshield"
+    ],
+    "nextproject": [
+      "nextid"
+    ],
+    "nextai": [
+      "nextid",
+      "nextshield"
+    ],
+    "nextshield": [
+      "nextid"
+    ],
+    "nextlife": [
+      "nextdesign",
+      "nextid"
+    ],
+    "nextdesign": [],
+    "nextid": [
+      "postgresql"
+    ],
+    "postgresql": [],
+    "nextsupport": [
+      "nextid",
+      "nextai"
+    ],
+    "nextnotify": [
+      "nextid"
+    ]
+  },
+  "guided": {
+    "version": "0.2.6",
+    "repo": "https://github.com/human-centered-computing/NextSetup",
+    "sha256": "6e3b338070f4a4db55fce353d14f55e0e608c29bc07459969a853c011fddd43d"
+  },
+  "workspaceRequired": [
+    "nextdeveloper"
+  ]
+}
