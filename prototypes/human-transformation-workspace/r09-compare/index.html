@@ -1,0 +1,34 @@
+<!doctype html><html lang="tr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>NextDeveloper · Karşılaştırma</title>
+<style>
+:root{color-scheme:dark;--bg:#101923;--panel:#1b2a35;--line:#415866;--mint:#9cddcc;--gold:#efd093;color:#edf5f6;background:var(--bg);font:16px/1.55 system-ui}*{box-sizing:border-box}body{max-width:950px;margin:auto;padding:clamp(16px,4vw,48px)}h1,h2,h3,p{margin:.4rem 0}.tag{color:var(--mint);font-size:.78rem;font-weight:700;letter-spacing:.1em}nav{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0}nav a,button{padding:7px 12px;border:1px solid var(--line);border-radius:7px;background:#253c49;color:inherit;font:inherit;text-decoration:none}nav a[aria-current=page]{border-color:var(--mint);color:var(--mint)}button{cursor:pointer}button:disabled{opacity:.55;cursor:not-allowed}:focus-visible{outline:3px solid var(--gold);outline-offset:3px}section,article{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:17px;margin:13px 0}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:10px}.grid article{margin:0}blockquote{border-left:3px solid var(--mint);margin:.6rem 0;padding-left:12px;color:#d6e5ea}label{display:block;margin:8px 0}select{display:block;width:100%;max-width:500px;padding:8px;margin-top:4px}strong{color:var(--gold)}footer{color:#bacbd5;margin-top:16px;font-size:.86rem}.muted{color:#bacbd5}ol{padding-left:26px}li{margin:8px 0}li span{color:var(--mint)}[hidden]{display:none!important}
+</style>
+<main><div class="tag">NEXTDEVELOPER · ORTAK SENTETİK DENEY</div><h1>Kurs bekleme sırası</h1><p>Dört yaklaşım, aynı vaka ve aynı kontrol girdileri. Yalnızca kararın nasıl sunulduğu değişir.</p>
+<nav aria-label="Karşılaştırma yaklaşımları"><a href="?model=gemini">Gemini</a><a href="?model=chatgpt">ChatGPT</a><a href="?model=claude">Claude</a><a href="?model=codex">Codex</a></nav>
+<section><h2>Ortak kanıt</h2><p class="muted">Sentetik KURS-08 / r01 · Gözlem beyanı, bağımsız inceleme yok</p><blockquote id="evidence"></blockquote><label for="case">Vaka</label><select id="case"><option value="resolved">Yönerge kuyruğu çözdü</option><option value="capacity">Kuyruk var, boş yer yok</option><option value="exclusion">Boş yer dağıtılmadı, öğrenciler dışlandı</option></select></section>
+<section><h2 id="lens"></h2><div id="lens-content"></div></section>
+<section><h2>Önerilen adım</h2><p id="step" role="status"></p><button type="button" id="preview">İnsan incelemesi örneği</button> <button type="button" disabled>NextLife’a ekle · kapalı</button><p id="gate" hidden role="status">Önizleme onay vermez. Yetkili insan aynı vaka, revizyon ve gözlemi değerlendirmelidir.</p></section>
+<footer>Ağ çağrısı, kayıt, gerçek öğrenci verisi veya onay yoktur. Yaklaşımlar tasarım hipotezidir; insan etkisi ölçülmedi.</footer></main>
+<script>
+'use strict';
+const lookup=id=>document.getElementById(id);
+const models=['gemini','chatgpt','claude','codex'];
+const chosen=new URLSearchParams(location.search).get('model');
+const model=models.includes(chosen)?chosen:'gemini';
+document.querySelector('a[href="?model='+model+'"]').setAttribute('aria-current','page');
+const cases={
+ resolved:{quote:'Yönerge sadeleştirildikten sonra kuyruk sona erdi; boş kontenjan sorunu yok.',decision:'Yazılımsız çözümü sürdür. Yeni uygulama geliştirme.',risk:'Kuyruğun bitmesi, yönergeye erişemeyenlerin bulunmadığını göstermez.',opportunity:'Sade yönergeyi koru; yazılım gerekçesi yok.',human:'Başvuruya erişemeyen olup olmadığı bilinmiyor.'},
+ capacity:{quote:'Kuyruk sürüyor ama hiçbir kontenjan boşalmadı.',decision:'Kapasiteyi doğrula ve bekleme kuralını açıkla. Yazılım boş yer oluşturmaz.',risk:'Sıra aracı, kontenjan yokluğunu çözmez.',opportunity:'Dolu kontenjan ile bekleyen sayısını ayrı izle.',human:'Bekleyenlere gerçekçi bilgi ver; kimlerin erişemediği bilinmiyor.'},
+ exclusion:{quote:'Boşalan yerler zamanında dağıtılmadı; bazı öğrenciler sıraya giremedi.',decision:'Önce dağıtım kuralını ve itiraz yolunu incele. Gerekirse en dar yerel taslağı dene.',risk:'Yanlış sıra kuralı, dışlanmayı otomatikleştirebilir.',opportunity:'Boş yer, bildirim ve atama zamanını ayırarak kontrol et.',human:'Dışlanma gözlendi; kimin neden sıraya giremediği ve itirazın yolu incelenmeli.'}
+};
+const titles={gemini:'Risk, fırsat ve insan etkisi',chatgpt:'Tek karar kaydı',claude:'Kim sıraya giremedi?',codex:'Kuyruk kapansa da erişim riski kalabilir'};
+function card(title,body){const a=document.createElement('article'),h=document.createElement('h3'),p=document.createElement('p');h.textContent=title;p.textContent=body;a.append(h,p);return a;}
+function render(){
+ const key=lookup('case').value,d=cases[key],target=lookup('lens-content');
+ lookup('lens').textContent=titles[model];lookup('evidence').textContent=d.quote;lookup('step').textContent=d.decision;lookup('gate').hidden=true;target.replaceChildren();target.className='';
+ if(model==='gemini'){target.className='grid';target.append(card('Risk',d.risk),card('Fırsat',d.opportunity),card('İnsan etkisi',d.human));}
+ if(model==='chatgpt'){const l=document.createElement('ol');for(const [label,body] of [['01 · Gözlem',d.quote],['02 · Bu gözleme bağlı karar',d.decision],['03 · Açık soru',d.human]]){const item=document.createElement('li'),name=document.createElement('span');name.textContent=label+': ';item.append(name,document.createTextNode(body));l.append(item);}target.append(l);}
+ if(model==='claude'){target.className='grid';target.append(card('Erişemeyenler',d.human),card('İtiraz yolu',key==='exclusion'?'Önce sıra dışında kalan kişinin itirazı, sıra kuralı ve süreç sahibinin incelemesi görünür olmalı.':'Erişim sorunu bildiren kişinin itirazı için sorumlu rol gösterilmeli. Kişi bilgisi istenmez.'));}
+ if(model==='codex'){target.className='grid';target.append(card('Süreç durumu',key==='resolved'?'Kuyruk çözüldü → çözüm kapanabilir.':key==='capacity'?'Boş yer yok → kapasite sorunu açık.':'Dağıtım sorunu açık → kapatma yok.'),card('Erişim riski durumu',key==='resolved'?'Açık / bilinmiyor: kuyruk kapanırken erişim riski işaretli kalır.':d.risk));}
+}
+lookup('case').onchange=render;lookup('preview').onclick=()=>{lookup('gate').hidden=!lookup('gate').hidden;};render();
+</script></html>

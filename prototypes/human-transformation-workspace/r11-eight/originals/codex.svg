@@ -1,0 +1,239 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 800" width="1280" height="800" role="img" aria-labelledby="title desc">
+  <title id="title">NextDeveloper — Kurs kaydı karar masası</title>
+  <desc id="desc">Üç sentetik kurs kaydı vakasından talimat düzeltmesi seçili. Kuyruk çözüldü, erişim riski bilinmiyor. Örnek kanıtlar ve temsili insan incelemesi gösteriliyor. NextLife bağlantısı kapalı.</desc>
+  <defs>
+    <pattern id="dots" width="16" height="16" patternUnits="userSpaceOnUse">
+      <circle cx="1" cy="1" r="0.85" fill="#CAD3E0"/>
+    </pattern>
+    <pattern id="hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(35)">
+      <path d="M0 0V7" stroke="#D4A238" stroke-width="2" opacity=".32"/>
+    </pattern>
+    <linearGradient id="nav" x1="0" y1="0" x2="1" y2="0">
+      <stop stop-color="#101B30"/>
+      <stop offset="1" stop-color="#172741"/>
+    </linearGradient>
+    <style>
+      text{font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;fill:#17243B;text-rendering:geometricPrecision}
+      .white{fill:#FFF}
+      .muted{fill:#57677E}
+      .quiet{fill:#6A7890}
+      .blue{fill:#244FCB}
+      .green{fill:#087355}
+      .amber{fill:#8B5607}
+      .small{font-size:12px}
+      .body{font-size:14px}
+      .medium{font-weight:500}
+      .bold{font-weight:650}
+      .heavy{font-weight:750}
+      .label{font-size:11px;font-weight:700;letter-spacing:1.35px}
+      .mono{font-family:"SFMono-Regular",Consolas,"Liberation Mono",monospace}
+      .line{stroke:#DDE3EC;stroke-width:1}
+      .icon{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+    </style>
+  </defs>
+
+  <rect width="1280" height="800" fill="#F2F5F9"/>
+  <rect width="1280" height="72" fill="url(#nav)"/>
+
+  <g transform="translate(36 19)">
+    <rect width="34" height="34" rx="10" fill="#A8F0D1"/>
+    <path d="M8 25V9L17 18 26 9V25" fill="none" stroke="#13243B" stroke-width="3.1" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="17" cy="24" r="2.2" fill="#13243B"/>
+  </g>
+  <text x="82" y="43" class="white heavy" font-size="21" letter-spacing="-.7">NextDeveloper</text>
+  <path d="M255 23V49" stroke="#42516A"/>
+  <text x="279" y="42" font-size="14" font-weight="600" fill="#C8D3E6">Karar masası</text>
+  <g transform="translate(867 21)">
+    <rect width="159" height="30" rx="15" fill="#253A55" stroke="#405571"/>
+    <g class="icon" color="#B5C8E4" transform="translate(13 7)">
+      <path d="M5 1H11M7 1V6L2 13Q1 15 4 15H12Q15 15 14 13L9 6V1M5 10H11" stroke-width="1.5"/>
+    </g>
+    <text x="37" y="20" font-size="12" font-weight="600" fill="#D5E1F3">Sentetik senaryo</text>
+  </g>
+  <path d="M1048 23V49" stroke="#42516A"/>
+  <g transform="translate(1071 20)">
+    <g class="icon" color="#A7B6CB" transform="translate(0 6)">
+      <path d="M3 3L17 17M7 5L10 2M13 5L16 2M5 7L3 9Q0 12 4 16Q8 20 11 17L13 15M9 3L17 11M2 18L4 16"/>
+    </g>
+    <text x="30" y="21" font-size="14" font-weight="600" fill="#CED8E8">NextLife</text>
+    <rect x="101" y="5" width="39" height="22" rx="11" fill="#43526B"/>
+    <circle cx="112" cy="16" r="8" fill="#BFCBDB"/>
+    <text x="150" y="21" font-size="12" fill="#B9C6D9">Kapalı</text>
+  </g>
+
+  <text x="36" y="121" font-size="31" class="heavy" letter-spacing="-1.1">Kurs kaydı incelemesi</text>
+  <text x="37" y="149" font-size="15" class="muted">Bir vaka seçin, kanıtı değerlendirin ve sonraki adıma karar verin.</text>
+  <g transform="translate(1015 105)">
+    <rect width="229" height="38" rx="9" fill="#E7EDF5" stroke="#D8E0EB"/>
+    <g class="icon" color="#53647B" transform="translate(15 10)">
+      <path d="M9 1L16 4V9Q16 14 9 18Q2 14 2 9V4Z"/>
+      <path d="M6 9L8 11 12 7"/>
+    </g>
+    <text x="43" y="24" class="muted bold" font-size="13">Kişisel veri içermez</text>
+    <circle cx="207" cy="19" r="3.5" fill="#71849B"/>
+  </g>
+
+  <rect x="36" y="177" width="308" height="558" rx="16" fill="#FFF" stroke="#DCE3ED"/>
+  <text x="56" y="211" class="label muted">VAKALAR</text>
+  <rect x="282" y="193" width="42" height="25" rx="7" fill="#EDF1F7"/>
+  <text x="303" y="210" text-anchor="middle" class="muted bold" font-size="13">03</text>
+
+  <rect x="49" y="232" width="282" height="141" rx="12" fill="#EEF3FF" stroke="#315DDA" stroke-width="1.6"/>
+  <rect x="49" y="252" width="4" height="101" rx="2" fill="#315DDA"/>
+  <text x="67" y="257" class="mono blue bold" font-size="12">VAKA 01</text>
+  <g transform="translate(243 242)">
+    <rect width="72" height="23" rx="6" fill="#2A54CC"/>
+    <path d="M10 11L13 14 18 8" fill="none" stroke="white" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="25" y="16" class="white bold" font-size="11">Seçili</text>
+  </g>
+  <text x="67" y="291" font-size="17" class="heavy" letter-spacing="-.35">Talimat düzeltildi</text>
+  <text x="67" y="316" class="body muted">Kayıt kuyruğu çözüldü.</text>
+  <g transform="translate(67 333)">
+    <circle cx="8" cy="8" r="7" fill="#FFEDC6" stroke="#CD8E22"/>
+    <text x="8" y="12" text-anchor="middle" font-size="11" class="amber heavy">?</text>
+    <text x="23" y="13" font-size="12" class="amber bold">Erişim riski bilinmiyor</text>
+  </g>
+
+  <rect x="49" y="385" width="282" height="117" rx="12" fill="#FFF" stroke="#DBE2EC"/>
+  <text x="67" y="410" class="mono quiet bold" font-size="12">VAKA 02</text>
+  <path d="M303 401L309 407 303 413" class="icon" color="#8290A5"/>
+  <text x="67" y="440" font-size="17" class="heavy" letter-spacing="-.35">Boş yer yok</text>
+  <text x="67" y="463" font-size="13.5" class="muted">Kontenjan dolu olduğu için</text>
+  <text x="67" y="482" font-size="13.5" class="muted">yeni kayıt alınamıyor.</text>
+
+  <rect x="49" y="514" width="282" height="135" rx="12" fill="#FFF" stroke="#DBE2EC"/>
+  <text x="67" y="540" class="mono quiet bold" font-size="12">VAKA 03</text>
+  <path d="M303 531L309 537 303 543" class="icon" color="#8290A5"/>
+  <text x="67" y="570" font-size="17" class="heavy" letter-spacing="-.35">Hatalı dağıtım</text>
+  <text x="67" y="594" font-size="13.5" class="muted">Yerler yanlış dağıtıldığı için</text>
+  <text x="67" y="614" font-size="13.5" class="muted">bazı kişiler kursa katılamadı.</text>
+
+  <path d="M56 672H324" class="line"/>
+  <g transform="translate(57 693)" class="icon" color="#62758F">
+    <rect x="1" y="1" width="15" height="15" rx="4"/>
+    <path d="M5 8L8 11 13 5"/>
+  </g>
+  <text x="83" y="706" font-size="12.5" class="muted medium">Her vaka ayrı değerlendirilir.</text>
+
+  <rect x="364" y="177" width="880" height="321" rx="16" fill="#FFF" stroke="#DCE3ED"/>
+  <text x="388" y="208" class="label blue">VAKA 01  /  ETKİN İNCELEME</text>
+  <text x="388" y="242" font-size="25" class="heavy" letter-spacing="-.75">Kuyruk çözüldü. Erişim hâlâ belirsiz.</text>
+  <text x="388" y="267" font-size="14" class="muted">Talimatın düzelmesi, herkesin kayıt olabildiğini tek başına göstermiyor.</text>
+
+  <g transform="translate(1089 195)">
+    <rect width="131" height="28" rx="7" fill="#F0F3F8"/>
+    <g class="icon" color="#5F7089" transform="translate(11 6)">
+      <path d="M2 2H14V14H2ZM5 6H11M5 10H9" stroke-width="1.5"/>
+    </g>
+    <text x="34" y="19" class="muted bold" font-size="12">Örnek kanıt</text>
+  </g>
+
+  <rect x="388" y="287" width="832" height="153" rx="12" fill="#F7F9FC" stroke="#E1E7F0"/>
+  <rect x="389" y="288" width="830" height="151" rx="11" fill="url(#dots)" opacity=".53"/>
+  <path d="M651 303V424M932 303V424" stroke="#D7DFEB" stroke-dasharray="4 5"/>
+
+  <text x="407" y="311" class="label muted">ÖNCE</text>
+  <text x="675" y="311" class="label green">DÜZELTME SONRASI</text>
+  <text x="955" y="311" class="label amber">AÇIK SORU</text>
+
+  <g transform="translate(409 327)">
+    <rect x="0" y="0" width="37" height="39" rx="6" fill="#DCE5F3" stroke="#899DBB"/>
+    <rect x="11" y="4" width="37" height="39" rx="6" fill="#E8EEF8" stroke="#899DBB"/>
+    <rect x="22" y="8" width="37" height="39" rx="6" fill="#FFF" stroke="#637DAB" stroke-width="1.5"/>
+    <path d="M31 20H50M31 26H46M31 32H41" stroke="#7890B8" stroke-width="2" stroke-linecap="round"/>
+    <path d="M69 26H111" fill="none" stroke="#95A7C0" stroke-width="2" stroke-dasharray="4 5"/>
+    <rect x="116" y="5" width="8" height="42" rx="4" fill="#D45C48"/>
+    <path d="M133 26H184" stroke="#C3CEDF" stroke-width="2" stroke-dasharray="4 5"/>
+    <circle cx="198" cy="26" r="13" fill="#FCE6E1" stroke="#D45C48"/>
+    <path d="M193 26H203" stroke="#B73F2D" stroke-width="2.5" stroke-linecap="round"/>
+  </g>
+  <text x="407" y="400" font-size="15" class="bold">Kayıtlar bekliyordu</text>
+  <text x="407" y="420" font-size="12.5" class="muted">Talimat anlaşılmıyordu.</text>
+
+  <g transform="translate(676 327)">
+    <path d="M0 26H222" stroke="#9BD7BF" stroke-width="3" stroke-linecap="round"/>
+    <path d="M54 21L60 26 54 31M138 21L144 26 138 31" stroke="#218866" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="2" y="7" width="33" height="38" rx="6" fill="#FFF" stroke="#318A71" stroke-width="1.5"/>
+    <path d="M10 17H26M10 23H22M10 30L14 34 24 25" fill="none" stroke="#218363" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="81" y="7" width="33" height="38" rx="6" fill="#FFF" stroke="#318A71" stroke-width="1.5"/>
+    <path d="M89 17H105M89 23H101M89 30L93 34 103 25" fill="none" stroke="#218363" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="192" cy="26" r="23" fill="#D8F4E8" stroke="#188463" stroke-width="1.5"/>
+    <path d="M182 26L189 33 202 19" fill="none" stroke="#087355" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <text x="675" y="400" font-size="15" class="green bold">Kuyruk çözüldü</text>
+  <text x="675" y="420" font-size="12.5" class="muted">Talimat düzeltildi.</text>
+
+  <g transform="translate(956 327)">
+    <path d="M1 26H71" stroke="#B6C2D4" stroke-width="2" stroke-dasharray="5 5"/>
+    <path d="M67 21L73 26 67 31" fill="none" stroke="#8D9DB6" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="83" y="3" width="107" height="46" rx="9" fill="#FFF4DB" stroke="#C08A29" stroke-width="1.5" stroke-dasharray="5 4"/>
+    <rect x="84" y="4" width="105" height="44" rx="8" fill="url(#hatch)"/>
+    <circle cx="136" cy="26" r="17" fill="#FFF8E8" stroke="#DBAC53"/>
+    <text x="136" y="34" text-anchor="middle" class="amber heavy" font-size="23">?</text>
+    <path d="M199 26H232" stroke="#B6C2D4" stroke-width="2" stroke-dasharray="5 5"/>
+  </g>
+  <text x="955" y="400" font-size="15" class="amber bold">Erişim riski bilinmiyor</text>
+  <text x="955" y="420" font-size="12.5" class="muted">Katılamayan var mı?</text>
+
+  <g transform="translate(389 458)" class="icon" color="#687B97">
+    <circle cx="8" cy="8" r="7"/>
+    <path d="M8 7V11M8 4.5V4.6" stroke-width="1.9"/>
+  </g>
+  <text x="413" y="471" font-size="13" class="muted">Kanıt sınırı</text>
+  <path d="M489 458V474" stroke="#C9D3E2"/>
+  <text x="503" y="471" font-size="13" class="bold">Başarısız kayıt denemelerine ilişkin bilgi yok.</text>
+
+  <rect x="364" y="514" width="880" height="221" rx="16" fill="#FFF" stroke="#DCE3ED"/>
+  <g transform="translate(388 534)">
+    <rect width="33" height="33" rx="9" fill="#EAF0FF"/>
+    <g class="icon" color="#2954CF" transform="translate(6 6)">
+      <circle cx="9" cy="6" r="3.5"/>
+      <path d="M2 18V16Q2 12 9 12Q12 12 13 13M14 17L16 19 21 13"/>
+    </g>
+  </g>
+  <text x="433" y="557" font-size="19" class="heavy" letter-spacing="-.4">Bir sonraki adımı seçin</text>
+  <g transform="translate(1007 537)">
+    <rect width="213" height="26" rx="13" fill="#F0F3F8"/>
+    <circle cx="15" cy="13" r="4" fill="#73839B"/>
+    <text x="28" y="17.5" font-size="12" class="muted bold">Temsili insan incelemesi</text>
+  </g>
+
+  <rect x="388" y="581" width="407" height="82" rx="11" fill="#F0F5FF" stroke="#315DDA" stroke-width="1.5"/>
+  <circle cx="410" cy="604" r="9" fill="#FFF" stroke="#315DDA" stroke-width="1.8"/>
+  <circle cx="410" cy="604" r="5" fill="#315DDA"/>
+  <text x="430" y="609" font-size="15" class="blue heavy">Erişimi ayrıca incele</text>
+  <text x="430" y="631" font-size="13" class="muted">Başarısız kayıt denemelerini ve katılım</text>
+  <text x="430" y="649" font-size="13" class="muted">engellerini kontrol et.</text>
+  <path d="M761 598L766 603 776 593" fill="none" stroke="#315DDA" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <rect x="807" y="581" width="413" height="82" rx="11" fill="#FFF" stroke="#D7DFEB"/>
+  <circle cx="830" cy="604" r="9" fill="#FFF" stroke="#98A7BD" stroke-width="1.6"/>
+  <text x="850" y="609" font-size="15" class="bold">Ek kanıt bekle</text>
+  <text x="850" y="631" font-size="13" class="muted">Yeni bilgi gelene kadar vakayı açık tut.</text>
+  <text x="850" y="649" font-size="13" class="muted">Erişim riski belirsiz kalır.</text>
+
+  <path d="M388 679H1220" class="line"/>
+  <g transform="translate(389 693)" class="icon" color="#63758F">
+    <rect x="2" y="7" width="14" height="11" rx="2.5"/>
+    <path d="M5 7V5A4 4 0 0 1 13 5V7M9 11V14"/>
+  </g>
+  <text x="416" y="707" font-size="13" class="muted">Yalnızca örnek seçim. Gerçek işlem yapılmaz.</text>
+  <g transform="translate(989 688)">
+    <rect width="231" height="33" rx="8" fill="#E9EDF3" stroke="#DCE2EB"/>
+    <g transform="translate(14 7)" class="icon" color="#7C899D">
+      <path d="M2 2L17 17M7 4L9 2M12 5L15 2M5 7L3 9Q0 12 4 16Q8 20 11 17L13 15M9 3L17 11M2 18L4 16" stroke-width="1.6"/>
+    </g>
+    <text x="42" y="21.5" font-size="12.5" font-weight="650" fill="#69788F">NextLife devre dışı</text>
+    <path d="M204 13L210 19M210 13L204 19" stroke="#8A98AD" stroke-width="1.7" stroke-linecap="round"/>
+  </g>
+
+  <path d="M36 756H1244" stroke="#D7DFE9"/>
+  <g transform="translate(37 771)">
+    <circle cx="6" cy="6" r="5" fill="none" stroke="#71839D" stroke-width="1.4"/>
+    <circle cx="6" cy="6" r="1.8" fill="#71839D"/>
+  </g>
+  <text x="56" y="781" font-size="12" class="muted">Örnek ortam</text>
+  <circle cx="142" cy="777" r="1.8" fill="#93A1B5"/>
+  <text x="155" y="781" font-size="12" class="muted">Tüm vakalar sentetiktir.</text>
+  <text x="1244" y="781" text-anchor="end" font-size="12" class="muted">Karar insana aittir. Otomatik aktarım kapalıdır.</text>
+</svg>

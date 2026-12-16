@@ -1,0 +1,40 @@
+<!doctype html><html lang="tr"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>NextDeveloper · Sekiz Tasarım</title>
+<style>
+:root{color-scheme:dark;background:#101820;color:#edf5f4;font:16px/1.55 system-ui;--line:#405762;--mint:#a2dfcc}*{box-sizing:border-box}body{max-width:1280px;margin:auto;padding:clamp(16px,4vw,52px)}header,article{background:#192933;border:1px solid var(--line);border-radius:16px;padding:clamp(14px,2vw,24px)}h1,h2,h3,p{margin:.45rem 0}header p,section>p,footer{color:#bdcdd1}blockquote{margin:12px 0 0;border-inline-start:3px solid var(--mint);padding-left:12px}section{margin:27px 0}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,265px),1fr));gap:14px}.thumb{min-height:165px;margin:12px 0;background:#101c24;border:1px solid var(--line);border-radius:11px;display:grid;place-items:center;padding:8px}.thumb a{width:100%}.thumb img{display:block;width:100%;height:auto;max-height:330px;object-fit:contain}.placeholder{padding:10px;color:#c6d4d7}.label{font-size:.73rem;color:var(--mint);font-weight:750;letter-spacing:.08em;text-transform:uppercase}.action{display:inline-block;border:1px solid var(--line);border-radius:8px;padding:6px 10px;color:#fff;text-decoration:none}.action:hover{border-color:var(--mint)}a:focus-visible{outline:3px solid #eecf95;outline-offset:3px}[hidden]{display:none!important}
+</style>
+<header><p class="label">NextDeveloper · Tasarım karşılaştırması</p><h1>Sekiz tasarım, tek sentetik vaka</h1><p>Bu galeri, HumanAI’nin çalışan yorumlarını modellerin bağımsız tasarım görsellerinden ayırır. Eksik görseller tamamlanmış sayılmaz.</p><blockquote><strong>Ortak vaka:</strong> Yönerge sadeleşince kuyruk düzeldi; kuyruğa hiç giremeyenler için erişim durumu bilinmiyor.</blockquote></header>
+<main>
+<section aria-labelledby="implemented"><h2 id="implemented">A · HumanAI’nin uyguladığı prototipler</h2><p>Model önerilerinden esinlenerek HumanAI tarafından kodlandı. Görseller, aynı vakada alınan gerçek Chrome ekran görüntüleridir.</p><div class="grid" id="human"></div></section>
+<section aria-labelledby="original"><h2 id="original">B · Modellerin bağımsız tasarım görselleri</h2><p>Bu alan yalnızca modelin kendisinin ürettiği özgün görseli gösterir. Görsel, çalışan ürün veya insan testi değildir.</p><p id="received" aria-live="polite"></p><div class="grid" id="models"></div></section>
+</main><footer>Sentetik karşılaştırma. Galeri seçimleri kaydetmez; gerçek kurum işlemi veya onay yapmaz.</footer>
+<script>
+'use strict';
+const entries=[
+ {id:'gemini',name:'Gemini',source:'Gemini.jpg',original:'gemini.svg',format:'Gemini · Antigravity SVG'},
+ {id:'chatgpt',name:'ChatGPT',source:'chatgpt.jpg',original:'chatgpt.png',format:'ChatGPT · PNG'},
+ {id:'claude',name:'Claude',source:'claude.jpg',original:'claude.svg',format:'Claude · Antigravity SVG'},
+ {id:'codex',name:'Codex',source:'codex.jpg',original:'codex.svg',format:'Codex · SVG'}
+];
+let ready=0;
+const el=(tag,text)=>{const node=document.createElement(tag);if(text)node.textContent=text;return node;};
+const link=(label,href)=>{const a=el('a',label);a.href=href;a.className='action';return a;};
+const count=()=>{document.getElementById('received').textContent=ready+' / 4 özgün model görseli hazır.';};
+count();
+for(const data of entries){
+ for(const kind of ['human','models']){
+ const human=kind==='human',card=el('article'),src=human?'standard/'+data.id+'-resolved.jpg':'originals/'+data.original;
+ card.append(el('p',human?'HumanAI uygulaması':'Bağımsız model görseli'),el('h3',data.name));card.firstElementChild.className='label';
+ const figure=el('div');figure.className='thumb';
+ const missing=el('p',human?'Chrome ekran görüntüsü bulunamadı.':'Özgün görsel henüz eklenmedi.');missing.className='placeholder';
+ const show=el('a');show.href=src;show.hidden=true;
+ const img=el('img');img.alt=data.name+(human?' esintili HumanAI prototipinin Chrome ekran görüntüsü':' tarafından üretilen bağımsız tasarım görseli');show.append(img);
+ img.onload=()=>{missing.hidden=true;show.hidden=false;if(!human){ready++;count();}}
+ img.onerror=()=>{missing.hidden=false;show.hidden=true;};
+ img.src=src;
+ figure.append(missing,show);card.append(figure);
+ if(!human)card.append(el('p',data.format+' · Sentetik model taslağı. Görseldeki örnek sayılar ve doğrulama ifadeleri test kanıtı değildir.'));
+ if(human)card.append(link('Çalışan prototipi aç','../r09-compare/index.html?model='+data.id));
+ document.getElementById(kind).append(card);
+ }
+}
+</script></html>

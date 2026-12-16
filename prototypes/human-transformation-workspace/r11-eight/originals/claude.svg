@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="760" viewBox="0 0 1200 760" role="img" aria-labelledby="t d">
+<title id="t">NextDeveloper Kurs kayıt kuyruğu</title>
+<desc id="d">Kuyruk düzeldi, erişim bilinmiyor. Kanıtı gör ve karar taslağı önizlemesi.</desc>
+<rect width="1200" height="760" fill="#f4f1ea"/>
+<rect x="0" y="0" width="1200" height="72" fill="#1f2a37"/>
+<circle cx="44" cy="36" r="14" fill="#f2b84b"/>
+<path d="M38 36 L44 28 L50 36 L44 44 Z" fill="#1f2a37"/>
+<text x="70" y="44" font-family="sans-serif" font-size="24" font-weight="700" fill="#ffffff">NextDeveloper</text>
+<text x="1160" y="44" text-anchor="end" font-family="sans-serif" font-size="15" fill="#c9d1da">Türkçe çalışma alanı · sentetik veri</text>
+
+<text x="48" y="130" font-family="sans-serif" font-size="34" font-weight="700" fill="#1f2a37">Kurs kayıt kuyruğu</text>
+<text x="48" y="162" font-family="sans-serif" font-size="16" fill="#5b6672">Talimatlar sadeleştirildi; kuyruğa erişimin herkes için açık olup olmadığı henüz doğrulanmadı.</text>
+
+<rect x="48" y="196" width="340" height="250" rx="14" fill="#ffffff" stroke="#cfd6dd" stroke-width="2"/>
+<rect x="48" y="196" width="10" height="250" rx="5" fill="#2f9e6f"/>
+<text x="80" y="236" font-family="sans-serif" font-size="14" font-weight="700" fill="#5b6672">DURUM</text>
+<circle cx="96" cy="288" r="22" fill="#2f9e6f"/>
+<path d="M85 288 L93 297 L108 279" fill="none" stroke="#ffffff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="130" y="296" font-family="sans-serif" font-size="28" font-weight="700" fill="#1f6f4f">Kuyruk düzeldi</text>
+<text x="80" y="340" font-family="sans-serif" font-size="16" fill="#3b4652">Sadeleşen talimatlarla kayıt akışı</text>
+<text x="80" y="364" font-family="sans-serif" font-size="16" fill="#3b4652">artık anlaşılır ilerliyor.</text>
+<rect x="80" y="390" width="276" height="10" rx="5" fill="#e3e8ec"/>
+<rect x="80" y="390" width="232" height="10" rx="5" fill="#2f9e6f"/>
+
+<rect x="430" y="196" width="340" height="250" rx="14" fill="#ffffff" stroke="#cfd6dd" stroke-width="2"/>
+<rect x="430" y="196" width="10" height="250" rx="5" fill="#d98a1f"/>
+<text x="462" y="236" font-family="sans-serif" font-size="14" font-weight="700" fill="#5b6672">İHTİYAÇ</text>
+<path d="M478 262 L504 310 L452 310 Z" fill="#d98a1f"/>
+<rect x="476" y="278" width="4" height="16" fill="#ffffff"/>
+<rect x="476" y="299" width="4" height="4" fill="#ffffff"/>
+<text x="520" y="296" font-family="sans-serif" font-size="28" font-weight="700" fill="#9a5e0c">Erişim bilinmiyor</text>
+<text x="462" y="340" font-family="sans-serif" font-size="16" fill="#3b4652">Bazı kişiler kuyruğa hiç</text>
+<text x="462" y="364" font-family="sans-serif" font-size="16" fill="#3b4652">katılamıyor olabilir.</text>
+<g>
+<circle cx="476" cy="408" r="9" fill="#d98a1f"/><circle cx="504" cy="408" r="9" fill="#d98a1f"/><circle cx="532" cy="408" r="9" fill="#d98a1f"/>
+<circle cx="560" cy="408" r="9" fill="none" stroke="#d98a1f" stroke-width="2" stroke-dasharray="3 3"/>
+<circle cx="588" cy="408" r="9" fill="none" stroke="#d98a1f" stroke-width="2" stroke-dasharray="3 3"/>
+</g>
+<text x="612" y="413" font-family="sans-serif" font-size="14" fill="#5b6672">?</text>
+
+<rect x="812" y="196" width="340" height="250" rx="14" fill="#ffffff" stroke="#cfd6dd" stroke-width="2"/>
+<rect x="812" y="196" width="10" height="250" rx="5" fill="#3a6ea5"/>
+<text x="844" y="236" font-family="sans-serif" font-size="14" font-weight="700" fill="#5b6672">KANIT</text>
+<rect x="844" y="260" width="276" height="22" rx="5" fill="#e8eef5"/>
+<rect x="844" y="292" width="220" height="22" rx="5" fill="#e8eef5"/>
+<rect x="844" y="324" width="248" height="22" rx="5" fill="#e8eef5"/>
+<rect x="844" y="260" width="90" height="22" rx="5" fill="#bcd0e6"/>
+<rect x="844" y="292" width="140" height="22" rx="5" fill="#bcd0e6"/>
+<rect x="844" y="324" width="60" height="22" rx="5" fill="#bcd0e6"/>
+<rect x="844" y="378" width="170" height="44" rx="22" fill="#3a6ea5"/>
+<text x="929" y="406" text-anchor="middle" font-family="sans-serif" font-size="17" font-weight="700" fill="#ffffff">Kanıtı gör</text>
+
+<path d="M218 446 L218 490 L600 490 M600 446 L600 490 M982 446 L982 490 L600 490 M600 490 L600 520" fill="none" stroke="#9aa5b1" stroke-width="3" stroke-linejoin="round"/>
+
+<rect x="48" y="520" width="1104" height="190" rx="16" fill="#ffffff" stroke="#1f2a37" stroke-width="2" stroke-dasharray="8 6"/>
+<text x="80" y="562" font-family="sans-serif" font-size="14" font-weight="700" fill="#5b6672">KARAR</text>
+<text x="80" y="604" font-family="sans-serif" font-size="28" font-weight="700" fill="#1f2a37">Karar taslağı önizlemesi</text>
+<text x="80" y="640" font-family="sans-serif" font-size="16" fill="#3b4652">Taslak: erişim doğrulanana kadar kuyruğun tam çözüldüğü varsayılmaz.</text>
+<text x="80" y="666" font-family="sans-serif" font-size="16" fill="#3b4652">İnsan yalnızca önizler; yayın, onay ve kayıt bu ekranda yoktur.</text>
+<rect x="800" y="560" width="316" height="116" rx="10" fill="#f4f1ea" stroke="#cfd6dd" stroke-width="2"/>
+<rect x="822" y="582" width="200" height="12" rx="6" fill="#9aa5b1"/>
+<rect x="822" y="606" width="260" height="10" rx="5" fill="#cfd6dd"/>
+<rect x="822" y="626" width="230" height="10" rx="5" fill="#cfd6dd"/>
+<rect x="822" y="646" width="120" height="10" rx="5" fill="#cfd6dd"/>
+<text x="1094" y="594" text-anchor="end" font-family="sans-serif" font-size="12" font-weight="700" fill="#9a5e0c">TASLAK</text>
+</svg>
