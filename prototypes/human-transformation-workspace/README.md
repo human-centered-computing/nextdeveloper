@@ -33,3 +33,7 @@ Open `http://localhost:8795/` on the same computer. Stop the server with Ctrl+C.
 - **Doğrulama:** Yerel ekran açıldı, yazılımsız yol seçildi ve gerçek onay/dağıtım yapmayan inceleme gösterildi. Mobil CSS bir tasarım hedefidir; gerçek mobil kurum akışı doğrulanmadı.
 
 Bu dal bir deney tasarımı ve görsel referanstır, çalışır ürün veya yayına alınmış modül değildir. Ana dala alınmaz.
+
+## İkinci tasarım sürümü
+
+[Görüşler, model referansları ve test sonuçları](ROUND-02.tr.md)
