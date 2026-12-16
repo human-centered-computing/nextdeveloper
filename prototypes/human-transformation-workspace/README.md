@@ -32,3 +32,7 @@ Open `http://localhost:8795/` on the same computer. Stop the server with Ctrl+C.
 - **İnsan:** Etkilenen kişileri ve gerekçeli itirazı görünür tut; gerçek onayı yapay zekâya devretme.
 
 **Görsel karşılık:** Üç açılır değerlendirme alanı ve sağdaki kanıt/yetki paneli. Yerelde sayfa açıldı ve İnsan merkezi açılıp incelendi. Bu sentetik önizleme, tasarım görüşünün arayüz karşılığıdır; görüşün doğru olduğuna veya insan faydasına dair ölçüm değildir.
+
+## İkinci tasarım sürümü
+
+[Görüşler, model referansları ve test sonuçları](ROUND-02.tr.md)
