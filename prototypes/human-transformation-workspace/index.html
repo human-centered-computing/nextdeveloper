@@ -22,6 +22,17 @@
  <p id="build-note">Risk, fırsat ve insan etkisini değerlendirdikten sonra ortak gerekçeyi burada yazın.</p>
  <label for="build-reason"><strong>Yazılımsız çözüm neden yeterli değil? (zorunlu)</strong></label>
  <textarea id="build-reason" maxlength="500" aria-describedby="build-note build-status" aria-required="true" placeholder="Hangi ihtiyaç karşılanmadı?"></textarea>
+ <p>Kanıtı ortak gerekçeye bağlayın: gösterilen risk, fırsat ve insan etkisi ile henüz bilinmeyenler ayrı kalsın.</p>
+ <label for="evidence-state"><strong>Yazılımsız denemenin kanıt durumu</strong></label>
+ <select id="evidence-state">
+ <option value="missing">Kanıt eksik</option>
+ <option value="planned">Ölçüm planlandı</option>
+ <option value="observed">Sonuç gözlendi (beyan)</option>
+ </select>
+ <div id="observation-group" hidden>
+ <label for="observation"><strong>Ne denendi ve hangi sonuç gözlendi? (zorunlu)</strong></label>
+ <textarea id="observation" maxlength="500" aria-required="true" placeholder="Örn. Aynı basılı liste iki başvuru türüne gitti; bir türde doğru belge listesi iletilmedi."></textarea>
+ </div>
  <p id="build-status" role="status">İnceleme örneğini açmak için gerekçe yazın.</p>
  </section>
  <div class="decision"><div><strong>İnsan incelemesi</strong><br><small>Görüntülemek veya yol seçmek karar kaydetmez.</small></div><button class="action primary" id="review" type="button" disabled>İnceleme örneğini aç</button></div>
@@ -53,13 +64,18 @@ document.addEventListener('keydown',e=>{if(e.defaultPrevented||e.repeat||e.isCom
 function update(){
  const building=selected==='build';
  const missing=!by('build-reason').value.trim();
+ const observed=by('evidence-state').value==='observed';
+ const hasObservation=!!by('observation').value.trim();
  by('build-gate').hidden=!building;
- by('build-status').textContent=missing?'İnceleme örneğini açmak için gerekçe yazın.':'Gerekçe girildi. İçeriğinin yeterliliği insan incelemesinde değerlendirilir.';
- by('review').disabled=!selected||!by('need').value.trim()||(building&&missing);
+ by('observation-group').hidden=!observed;
+ by('build-status').textContent=missing?'Geliştirme gerekçesi eksik.':!observed?'Henüz gözlem kaydı yok. Kanıtı tamamla yolu açık.':!hasObservation?'Gözlenen sonucu yazın.':'İnceleme örneği açılabilir. Beyanı insan değerlendirir; bu ekran kanıtı doğrulamaz.';
+ by('review').disabled=!selected||!by('need').value.trim()||(building&&(missing||!observed||!hasObservation));
  by('gate').hidden=true;
  }
 choices.forEach(button=>button.addEventListener('click',()=>{selected=button.dataset.path;choices.forEach(c=>c.setAttribute('aria-pressed',String(c===button)));by('result').textContent=options[selected][0];by('reason').textContent=options[selected][1];update();if(selected==='build')by('build-reason').focus();}));
 by('need').oninput=update;
 by('build-reason').oninput=update;
+by('evidence-state').onchange=update;
+by('observation').oninput=update;
 by('review').onclick=()=>{if(!by('review').disabled)by('gate').hidden=!by('gate').hidden;};
 </script></html>
