@@ -41,3 +41,5 @@ Bu dal bir deney tasarımı ve görsel referanstır, çalışır ürün veya yay
 [Üç merkezli ve merkezsiz tartışmanın yan yana sonuçları](SONUCLAR.tr.md)
 
 [Üçüncü tasarım sürümü: iki sonuç, görüşler ve yerel kabul](ROUND-03.tr.md)
+
+[Dördüncü tasarım sürümü: erişilebilirlik, iki sonuç ve yerel kabul](ROUND-04.tr.md)
