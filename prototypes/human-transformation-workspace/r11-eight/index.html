@@ -33,6 +33,7 @@ for(const data of entries){
  img.src=src;
  figure.append(missing,show);card.append(figure);
  if(!human)card.append(el('p',data.format+' · Sentetik model taslağı. Görseldeki örnek sayılar ve doğrulama ifadeleri test kanıtı değildir.'));
+ if(!human)card.append(link('Görselden kodlanan önizleme','companions/index.html?model='+data.id));
  if(human)card.append(link('Çalışan prototipi aç','../r09-compare/index.html?model='+data.id));
  document.getElementById(kind).append(card);
  }
