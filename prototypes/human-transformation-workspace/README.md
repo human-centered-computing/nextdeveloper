@@ -39,3 +39,5 @@ Bu dal bir deney tasarımı ve görsel referanstır, çalışır ürün veya yay
 [Görüşler, model referansları ve test sonuçları](ROUND-02.tr.md)
 
 [Üç merkezli ve merkezsiz tartışmanın yan yana sonuçları](SONUCLAR.tr.md)
+
+[Üçüncü tasarım sürümü: iki sonuç, görüşler ve yerel kabul](ROUND-03.tr.md)
