@@ -84,10 +84,11 @@ public class DeliveryWorkflowService {
         var result=new LinkedHashMap<String,Object>(state);
         result.put("managed",true); result.put("enabled",enabled);
         var task=workflow.inspectTask(taskId).task();
-        boolean localNextCode = NextCodeTarget.REPOSITORY.equalsIgnoreCase(task.getSpec().repositoryRef())
+        boolean localNextCode = NextCodeTarget.REPOSITORY.equalsIgnoreCase(canonicalRepository(task.getSpec().repositoryRef()))
             && !gate.workspacePath(taskId).isBlank();
         result.put("nextCodeLocalSave",localNextCode);
         result.put("canSaveNextCode",enabled && localNextCode && canOperateDelivery(actor,task));
+        result.put("publicationState",publicationState(task,gate.candidate(taskId),state.get("publication_json")));
         for(Role role:DeliveryGate.ROLES) {
             try { gate.approved(taskId,role); }
             catch(DomainRuleException e) { result.put("nextRole",role.name());return result; }
@@ -250,25 +251,21 @@ public class DeliveryWorkflowService {
     private Map<String,Object> saveApprovedCandidate(ActorPrincipal actor,String task,boolean nextCodeOnly) {
         var current=operator(actor,task);
         var workspace=gate.workspacePath(task);
-        if(nextCodeOnly && (!NextCodeTarget.REPOSITORY.equalsIgnoreCase(current.getSpec().repositoryRef()) || workspace.isBlank()))
+        boolean localTarget=NextCodeTarget.REPOSITORY.equalsIgnoreCase(canonicalRepository(current.getSpec().repositoryRef()));
+        if(nextCodeOnly && (!localTarget || workspace.isBlank()))
             throw new DomainRuleException(ErrorCode.VALIDATION_ERROR,"Select a project bound to an institution NextCode application");
         requireApproved(current);gate.release(task,current.getCurrentRevisionId());
         claim(task,"PUBLISH");
         try {
             current=operator(actor,task);requireApproved(current);gate.release(task,current.getCurrentRevisionId());
             var body=candidateBody(task);
-            if(nextCodeOnly && !Objects.equals(workspace,body.get("workspacePath")))
+            if(localTarget && (workspace.isBlank() || !Objects.equals(workspace,body.get("workspacePath"))))
                 throw new DomainRuleException(ErrorCode.STALE_REVISION,"Candidate does not match the project application scope");
+            var run=gate.candidate(task);
             var result=bridge.call(nextCodeOnly ? "save-nextcode" : "publish",body);
-            if(!gate.candidate(task).finalCommitSha().equals(result.get("pushedCommitSha")))
-                throw new DomainRuleException(ErrorCode.STALE_REVISION,"Published commit does not match approved candidate");
-            if(nextCodeOnly && (!"LOCAL_NEXTCODE".equals(result.get("storageBackend")) ||
-                    !Boolean.TRUE.equals(result.get("githubSyncPending")) ||
-                    !(result.get("nextCodeHandoff") instanceof Map<?,?> receipt) ||
-                    !"AWAITING_GITHUB_APPROVAL".equals(receipt.get("status")) ||
-                    !Objects.equals(workspace,receipt.get("workspacePath")) ||
-                    !Objects.equals(body.get("finalCommitSha"),receipt.get("finalCommitSha"))))
-                throw new DomainRuleException(ErrorCode.CHECK_UNAVAILABLE,"Institution NextCode did not attest the approved local save");
+            if(localTarget ? !nextCodeReceipt(current,run,workspace,result) : !githubReceipt(current,run,result))
+                throw new DomainRuleException(ErrorCode.CHECK_UNAVAILABLE,
+                    "Storage bridge did not attest the exact approved candidate; reconcile before retry");
             jdbc.sql("UPDATE delivery_tasks SET publication_json=:result WHERE task_id=:task").param("task",task).param("result",json(result)).update();
             return result;
         } finally { unlock(task); }
@@ -282,7 +279,9 @@ public class DeliveryWorkflowService {
             if("DEPLOYED".equals(state.get("release_status"))) return parse((String)state.get("release_json"));
             if(!"NOT_STARTED".equals(state.get("release_status")))
                 throw new DomainRuleException(ErrorCode.CONFLICTING_REPLAY,"Release requires operator reconciliation; never retry an ambiguous deployment");
-            if(state.get("publication_json")==null) throw new DomainRuleException(ErrorCode.REQUIRED_CHECKS_INCOMPLETE,"Publish the exact candidate first");
+            // A local save is useful review material, not publication proof or deployment authorization.
+            if(!"GITHUB_PROPOSAL_PUBLISHED".equals(publicationState(current,gate.candidate(task),state.get("publication_json"))))
+                throw new DomainRuleException(ErrorCode.REQUIRED_CHECKS_INCOMPLETE,"Exact GitHub proposal publication receipt required");
             String request="release-"+UUID.randomUUID();
             jdbc.sql("UPDATE delivery_tasks SET release_status='DEPLOYING',release_request_id=:request,release_actor=:actor WHERE task_id=:task")
                 .param("task",task).param("request",request).param("actor",actor.actorId()).update();
@@ -321,6 +320,54 @@ public class DeliveryWorkflowService {
                     DecisionType.REQUEST_CHANGES,"Human requested recovery of interrupted candidate execution","Prior process lease was abandoned; no release authorization inferred");
             return Map.of("status","CHECKPOINT_RECOVERED","candidateInterrupted",interruptedCandidate);
         } finally {unlock(task);}
+    }
+    private String publicationState(FactoryTask task,PipelineRunJdbcRepository.PipelineRunRecord run,Object stored) {
+        if(stored==null) return "NOT_RECORDED";
+        if(!(stored instanceof String json) || run==null || !Objects.equals(task.getCurrentRevisionId(),run.finalRevisionId()))
+            return "UNVERIFIED";
+        try {
+            var receipt=parse(json);
+            if(githubReceipt(task,run,receipt))return "GITHUB_PROPOSAL_PUBLISHED";
+            if(NextCodeTarget.REPOSITORY.equalsIgnoreCase(canonicalRepository(task.getSpec().repositoryRef()))
+                && nextCodeReceipt(task,run,gate.workspacePath(task.getSpec().taskId()),receipt))
+                return "LOCAL_NEXTCODE_AWAITING_GITHUB_APPROVAL";
+        } catch(IllegalStateException invalidReceipt) { /* Stored historical evidence is not authoritative. */ }
+        return "UNVERIFIED";
+    }
+    private boolean matchingCandidate(FactoryTask task,PipelineRunJdbcRepository.PipelineRunRecord run,Map<String,Object> receipt) {
+        return run!=null && receipt!=null && receipt.get("repositoryRef") instanceof String repo
+            && canonicalRepository(task.getSpec().repositoryRef()).equals(repo)
+            && matches(run.baseCommitSha(),receipt.get("baseCommitSha"))
+            && matches(run.finalCommitSha(),receipt.get("pushedCommitSha"))
+            && matches(run.branchName(),receipt.get("branchName"));
+    }
+    private boolean githubReceipt(FactoryTask task,PipelineRunJdbcRepository.PipelineRunRecord run,Map<String,Object> receipt) {
+        return matchingCandidate(task,run,receipt) && !receipt.containsKey("nextCodeHandoff")
+            && "GITHUB".equals(receipt.get("storageBackend"))
+            && Boolean.FALSE.equals(receipt.get("githubSyncPending"));
+    }
+    private boolean nextCodeReceipt(FactoryTask task,PipelineRunJdbcRepository.PipelineRunRecord run,
+            String workspace,Map<String,Object> receipt) {
+        return workspace!=null && !workspace.isBlank() && matchingCandidate(task,run,receipt)
+            && "LOCAL_NEXTCODE".equals(receipt.get("storageBackend"))
+            && Boolean.TRUE.equals(receipt.get("githubSyncPending"))
+            && receipt.get("nextCodeHandoff") instanceof Map<?,?> handoff
+            && "nextdeveloper-nextcode-handoff-v1".equals(handoff.get("schema"))
+            && "AWAITING_GITHUB_APPROVAL".equals(handoff.get("status"))
+            && handoff.get("repositoryRef") instanceof String repo && canonicalRepository(task.getSpec().repositoryRef()).equals(repo)
+            && Objects.equals(workspace,handoff.get("workspacePath"))
+            && Objects.equals(run.baseCommitSha(),handoff.get("baseCommitSha"))
+            && Objects.equals(run.finalCommitSha(),handoff.get("finalCommitSha"))
+            && Objects.equals(run.branchName(),handoff.get("localBranch"))
+            && handoff.get("materialDigest") instanceof String digest && digest.matches("[0-9a-f]{64}");
+    }
+    private static boolean matches(String expected,Object value) {
+        return expected!=null && !expected.isBlank() && expected.equals(value);
+    }
+    private static String canonicalRepository(String value) {
+        String cleaned=value.trim();
+        if(cleaned.endsWith(".git"))cleaned=cleaned.substring(0,cleaned.length()-4);
+        return cleaned.replaceAll("^/+|/+$","");
     }
     private void validateReceipt(Map<String,Object> request,Map<String,Object> result) {
         if(!Boolean.TRUE.equals(result.get("passed")) || !Objects.equals(request.get("finalCommitSha"),result.get("commitSha"))
