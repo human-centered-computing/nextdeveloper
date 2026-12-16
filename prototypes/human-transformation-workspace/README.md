@@ -40,3 +40,5 @@ Open `http://localhost:8795/` on the same computer. Stop the server with Ctrl+C.
 [Üç merkezli ve merkezsiz tartışmanın yan yana sonuçları](SONUCLAR.tr.md)
 
 [Üçüncü tasarım sürümü: iki sonuç, görüşler ve yerel kabul](ROUND-03.tr.md)
+
+[Dördüncü tasarım sürümü: erişilebilirlik, iki sonuç ve yerel kabul](ROUND-04.tr.md)
