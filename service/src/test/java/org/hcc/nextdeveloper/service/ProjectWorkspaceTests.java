@@ -29,7 +29,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @SpringBootTest(properties="nextdeveloper.roadmap.enabled=true") @AutoConfigureMockMvc @ActiveProfiles("test")
 class ProjectWorkspaceTests {
- @Autowired ProjectIntakeService intake;@Autowired FactoryWorkflowService workflow;@Autowired PipelineJobService jobs;
+ @Autowired AnalysisDraftService analysisDrafts;@Autowired ProjectIntakeService intake;@Autowired FactoryWorkflowService workflow;@Autowired PipelineJobService jobs;
  @Autowired org.springframework.jdbc.core.simple.JdbcClient db;@Autowired ModuleReportService reports;@Autowired GrantJdbcRepository grants;@Autowired ActorAuthenticationService auth;@Autowired MockMvc http;@Autowired ObjectMapper json;
  @MockitoBean NextProjectClient projects;@MockitoBean GitHubWorkspaceClient github;@MockitoBean AiProviderRouter providers;
  @MockitoBean DeliveryWorkflowService delivery;@MockitoBean NextHumanOversightPort oversight;@MockitoBean DeliveryBridgeClient roadmapBridge;
@@ -62,6 +62,284 @@ class ProjectWorkspaceTests {
   assertThrows(DomainRuleException.class,()->intake.requireFresh("Bearer fixture",id));
   assertThrows(DomainRuleException.class,()->intake.create(operator(),"Bearer fixture",project,key,request()));
  }
+ Map<String,Object> exportWithDevelopment(String digest,Object development){
+  var result=new HashMap<>(export(digest));
+  @SuppressWarnings("unchecked")
+  var projectFields=new HashMap<>((Map<String,Object>)result.get("project"));
+  projectFields.put("development",development);
+  result.put("project",projectFields);
+  return result;
+ }
+ @Test void intakeBindsCanonicalModuleSelectedInNextProject() {
+  when(projects.exportProject("Bearer fixture",project)).thenReturn(exportWithDevelopment("a".repeat(64),
+   Map.of("path","NEXTDEVELOPER","moduleName","NextCode")));
+  String key=UUID.randomUUID().toString();
+  String id=(String)intake.create(operator(),"Bearer fixture",project,key,request()).get("taskId");
+  assertEquals("NextCode",intake.binding(id).orElseThrow().get("canonical_module"));
+  assertDoesNotThrow(()->intake.requireFresh("Bearer fixture",id));
+  assertEquals(id,intake.create(operator(),"Bearer fixture",project,key,request()).get("taskId"));
+  verify(github,times(1)).resolveRepositoryHead("human-centered-computing/nextcode");
+ }
+ @Test void intakeRejectsMismatchedModuleBeforeGitOrWrites() {
+  when(projects.exportProject("Bearer fixture",project)).thenReturn(exportWithDevelopment("a".repeat(64),
+   Map.of("path","NEXTDEVELOPER","moduleName","NextOther")));
+  var rejected=assertThrows(DomainRuleException.class,()->intake.create(operator(),"Bearer fixture",project,UUID.randomUUID().toString(),request()));
+  assertEquals(DomainRuleException.ErrorCode.VALIDATION_ERROR,rejected.getCode());
+  assertTrue(rejected.getMessage().contains("must match"));
+  verifyNoInteractions(github,delivery,roadmapBridge);
+  assertEquals(0,db.sql("SELECT COUNT(*) FROM factory_project_bindings WHERE project_id=:project").param("project",project).query(Integer.class).single());
+  assertEquals(0,db.sql("SELECT COUNT(*) FROM factory_tasks WHERE project_id=:project").param("project",project).query(Integer.class).single());
+ }
+ @Test void malformedExplicitDevelopmentSelectionNeverFallsBackToLegacy() {
+  for(Object value:Arrays.asList(null,"NEXTDEVELOPER",Map.of(),Map.of("moduleName","NextCode"),
+    Map.of("path","NEXTCODE","moduleName","NextCode"),Map.of("path","nextdeveloper","moduleName","NextCode"),
+    Map.of("path","NEXTDEVELOPER","moduleName",123),Map.of("path","NEXTDEVELOPER","moduleName","Next Code"),
+    Map.of("path","NEXTDEVELOPER","moduleName","NextCode","unexpected",true))) {
+   when(projects.exportProject("Bearer fixture",project)).thenReturn(exportWithDevelopment("a".repeat(64),value));
+   var rejected=assertThrows(DomainRuleException.class,()->intake.create(operator(),"Bearer fixture",project,UUID.randomUUID().toString(),request()));
+   assertEquals(DomainRuleException.ErrorCode.VALIDATION_ERROR,rejected.getCode());
+  }
+  verifyNoInteractions(github,delivery,roadmapBridge);
+  assertEquals(0,db.sql("SELECT COUNT(*) FROM factory_project_bindings WHERE project_id=:project").param("project",project).query(Integer.class).single());
+ }
+ @Test void freshCheckRejectsSelectionMismatchEvenIfExportDigestIsUnchanged() {
+  when(projects.exportProject("Bearer fixture",project)).thenReturn(exportWithDevelopment("a".repeat(64),
+   Map.of("path","NEXTDEVELOPER","moduleName","NextCode")));
+  String task=(String)intake.create(operator(),"Bearer fixture",project,UUID.randomUUID().toString(),request()).get("taskId");
+  when(projects.exportProject("Bearer fixture",project)).thenReturn(exportWithDevelopment("a".repeat(64),
+   Map.of("path","NEXTDEVELOPER","moduleName","NextOther")));
+  assertThrows(DomainRuleException.class,()->intake.requireFresh("Bearer fixture",task));
+  verify(github,times(1)).resolveRepositoryHead("human-centered-computing/nextcode");
+  verifyNoInteractions(delivery,roadmapBridge);
+ }
+
+ Jwt briefToken(String institution,String client,String audience,String role) {
+  return Jwt.withTokenValue("fixture").header("alg","RS256").subject("synthetic-viewer")
+   .issuer("https://identity.example.invalid/realms/synthetic").expiresAt(Instant.now().plusSeconds(600))
+   .audience(List.of(audience)).claim("azp",client).claim("institution_id",institution)
+   .claim("realm_access",Map.of("roles",List.of(role))).build();
+ }
+ @Test void authorizedPreRepositoryBriefIsOnlySourceInputAndNeverCreatesTask() {
+  when(projects.exportProject("Bearer fixture",project)).thenReturn(exportWithDevelopment("a".repeat(64),
+   Map.of("path","NEXTDEVELOPER","moduleName","NextCode")));
+  var brief=intake.prepareAnalysis(project,briefToken(INSTITUTION,"nextdeveloper-web","nextdeveloper-api","nextdeveloper.create"));
+  assertEquals("ANALYSIS_BRIEF_PREPARED",brief.state());
+  assertEquals(project,brief.projectId());assertEquals("NextCode",brief.canonicalModule());
+  assertEquals("a".repeat(64),brief.sourceDigest());
+  assertEquals(List.of("ORCHESTRATOR","ANALYST"),brief.planningStages());
+  assertEquals("Actual source problem, not browser text",brief.sourceInput().problem());
+  assertFalse(brief.analysisRequested());assertFalse(brief.humanReviewed());
+  assertFalse(brief.persisted());assertFalse(brief.repositoryRequired());
+  verify(projects).exportProject("Bearer fixture",project);
+  verifyNoInteractions(github,providers,oversight,delivery,roadmapBridge);
+  assertEquals(0,db.sql("SELECT COUNT(*) FROM factory_tasks WHERE project_id=:project").param("project",project).query(Integer.class).single());
+  assertEquals(0,db.sql("SELECT COUNT(*) FROM actors WHERE actor_id='synthetic-viewer'").query(Integer.class).single());
+ }
+ @Test void preRepositoryBriefRejectsNoRoleClientOrAudienceBeforeReadingSource() {
+  for(Jwt rejected:List.of(
+   briefToken(INSTITUTION,"nextdeveloper-web","nextdeveloper-api","nextdeveloper.view"),
+   briefToken(INSTITUTION,"other-client","nextdeveloper-api","nextdeveloper.create"),
+   briefToken(INSTITUTION,"nextdeveloper-web","unrelated-api","nextdeveloper.create"))) {
+   assertThrows(DomainRuleException.class,()->intake.prepareAnalysis(project,rejected));
+  }
+  assertThrows(DomainRuleException.class,()->intake.prepareAnalysis(project,null));
+  verifyNoInteractions(projects,github,providers,delivery,roadmapBridge);
+ }
+ @Test void preRepositoryBriefRejectsWrongInstitutionAndUnselectedOrUnversionedSource() {
+  Jwt user=briefToken(INSTITUTION,"nextdeveloper-web","nextdeveloper-api","nextdeveloper.create");
+  when(projects.exportProject("Bearer fixture",project)).thenReturn(exportWithDevelopment("a".repeat(64),
+   Map.of("path","NEXTDEVELOPER","moduleName","NextCode")));
+  assertThrows(DomainRuleException.class,()->intake.prepareAnalysis(project,
+   briefToken(UUID.randomUUID().toString(),"nextdeveloper-web","nextdeveloper-api","nextdeveloper.create")));
+  when(projects.exportProject("Bearer fixture",project)).thenReturn(export("a".repeat(64)));
+  assertThrows(DomainRuleException.class,()->intake.prepareAnalysis(project,user));
+  var unversioned=exportWithDevelopment("a".repeat(64),Map.of("path","NEXTDEVELOPER","moduleName","NextCode"));
+  unversioned.put("sourceVersion","unbound");
+  when(projects.exportProject("Bearer fixture",project)).thenReturn(unversioned);
+  assertThrows(DomainRuleException.class,()->intake.prepareAnalysis(project,user));
+  verifyNoInteractions(github,providers,delivery,roadmapBridge);
+ }
+ @Test void standalonePilotHeadersDoNotAuthorizePreRepositoryBrief()throws Exception{
+  http.perform(get("/api/v1/projects/"+project+"/analysis-brief")
+   .header("X-ND-Actor-Id",operator().actorId()).header("X-ND-Actor-Token","pilot-maint-token-01"))
+   .andExpect(status().isForbidden()).andExpect(jsonPath("$.errorCode").value("UNAUTHORIZED"));
+  verifyNoInteractions(projects,github,providers,delivery,roadmapBridge);
+ }
+
+ @Test void pendingAnalysisRequestsPersistMinimizedDataAndReplayByAuthorizedScope() {
+  var export=exportWithDevelopment("a".repeat(64),Map.of("path","NEXTDEVELOPER","moduleName","NextCode"));
+  @SuppressWarnings("unchecked")
+  var projectFields=(Map<String,Object>)export.get("project");
+  projectFields.put("feedbackLinks",List.of("synthetic-private-reference"));
+  when(projects.exportProject("Bearer fixture",project)).thenReturn(export);
+  Jwt user=briefToken(INSTITUTION,"nextdeveloper-web","nextdeveloper-api","nextdeveloper.create");
+  var expected=new ProjectIntakeService.AnalysisSelection("NextCode","a".repeat(64));
+  String key=UUID.randomUUID().toString();
+  var printed=intake.requestAnalysis(project,key,expected,user);
+  assertEquals("REQUESTED",printed.status());assertFalse(printed.replayed());
+  assertFalse(printed.humanReviewed());assertFalse(printed.automatedWorkStarted());
+  var replay=intake.requestAnalysis(project,key,expected,user);
+  assertEquals(printed.requestId(),replay.requestId());assertTrue(replay.replayed());
+  var rows=db.sql("SELECT * FROM factory_analysis_requests WHERE project_id=:project")
+    .param("project",project).query().listOfRows();
+  assertEquals(1,rows.size());
+  var stored=rows.getFirst();
+  assertEquals(Set.of("request_id","institution_id","project_id","canonical_module","source_digest","requested_by_subject","request_key","status","requested_at"),stored.keySet());
+  assertEquals(user.getSubject(),stored.get("requested_by_subject"));
+  assertEquals(INSTITUTION,stored.get("institution_id"));
+  assertEquals("a".repeat(64),stored.get("source_digest"));
+  assertFalse(stored.toString().contains("synthetic-private-reference"));
+  assertEquals(0,db.sql("SELECT COUNT(*) FROM factory_tasks WHERE project_id=:project").param("project",project).query(Integer.class).single());
+  assertEquals(0,db.sql("SELECT COUNT(*) FROM actors WHERE actor_id='synthetic-viewer'").query(Integer.class).single());
+  verifyNoInteractions(github,providers,oversight,delivery,roadmapBridge);
+ }
+ @Test void pendingAnalysisRejectsForeignInstitutionStaleModuleOrDigestAndConflictingReplay() {
+  when(projects.exportProject("Bearer fixture",project)).thenReturn(exportWithDevelopment("a".repeat(64),
+   Map.of("path","NEXTDEVELOPER","moduleName","NextCode")));
+  Jwt user=briefToken(INSTITUTION,"nextdeveloper-web","nextdeveloper-api","nextdeveloper.create");
+  Jwt outsider=briefToken(UUID.randomUUID().toString(),"nextdeveloper-web","nextdeveloper-api","nextdeveloper.create");
+  String key=UUID.randomUUID().toString();
+  var expected=new ProjectIntakeService.AnalysisSelection("NextCode","a".repeat(64));
+  assertEquals(DomainRuleException.ErrorCode.WRONG_PROJECT,
+   assertThrows(DomainRuleException.class,()->intake.requestAnalysis(project,key,expected,outsider)).getCode());
+  for(var stale:List.of(new ProjectIntakeService.AnalysisSelection("NextOther","a".repeat(64)),
+                        new ProjectIntakeService.AnalysisSelection("NextCode","b".repeat(64)))) {
+   assertEquals(DomainRuleException.ErrorCode.STALE_REVISION,
+     assertThrows(DomainRuleException.class,()->intake.requestAnalysis(project,key,stale,user)).getCode());
+  }
+  assertEquals(0,db.sql("SELECT COUNT(*) FROM factory_analysis_requests WHERE project_id=:project").param("project",project).query(Integer.class).single());
+  var created=intake.requestAnalysis(project,key,expected,user);
+  when(projects.exportProject("Bearer fixture",project)).thenReturn(exportWithDevelopment("b".repeat(64),
+    Map.of("path","NEXTDEVELOPER","moduleName","NextCode")));
+  assertEquals(DomainRuleException.ErrorCode.CONFLICTING_REPLAY,
+    assertThrows(DomainRuleException.class,()->intake.requestAnalysis(project,key,
+      new ProjectIntakeService.AnalysisSelection("NextCode","b".repeat(64)),user)).getCode());
+  assertEquals(created.sourceDigest(),db.sql("SELECT source_digest FROM factory_analysis_requests WHERE request_id=:id")
+    .param("id",created.requestId()).query(String.class).single());
+  verifyNoInteractions(github,providers,oversight,delivery,roadmapBridge);
+ }
+ @Test void pendingAnalysisIsNotAuthorizedByStandalonePilotHeaders()throws Exception {
+  http.perform(post("/api/v1/projects/"+project+"/analysis-requests")
+   .header("X-ND-Actor-Id",operator().actorId()).header("X-ND-Actor-Token","pilot-maint-token-01")
+   .header("Idempotency-Key",UUID.randomUUID().toString()).contentType("application/json")
+   .content(json.writeValueAsString(new ProjectIntakeService.AnalysisSelection("NextCode","a".repeat(64)))))
+   .andExpect(status().isForbidden()).andExpect(jsonPath("$.errorCode").value("UNAUTHORIZED"));
+  verifyNoInteractions(projects,github,providers,delivery,roadmapBridge);
+ }
+ @Test void concurrentIdenticalAnalysisRequestsLeaveOnePendingRecord()throws Exception {
+  when(projects.exportProject("Bearer fixture",project)).thenReturn(exportWithDevelopment("a".repeat(64),
+   Map.of("path","NEXTDEVELOPER","moduleName","NextCode")));
+  Jwt user=briefToken(INSTITUTION,"nextdeveloper-web","nextdeveloper-api","nextdeveloper.create");
+  var expected=new ProjectIntakeService.AnalysisSelection("NextCode","a".repeat(64));
+  String key=UUID.randomUUID().toString();
+  try(var pool=java.util.concurrent.Executors.newFixedThreadPool(2)){
+   var first=pool.submit(()->intake.requestAnalysis(project,key,expected,user));
+   var second=pool.submit(()->intake.requestAnalysis(project,key,expected,user));
+   var a=first.get(5,java.util.concurrent.TimeUnit.SECONDS);var b=second.get(5,java.util.concurrent.TimeUnit.SECONDS);
+   assertEquals(a.requestId(),b.requestId());assertNotEquals(a.replayed(),b.replayed());
+  }
+  assertEquals(1,db.sql("SELECT COUNT(*) FROM factory_analysis_requests WHERE project_id=:project")
+   .param("project",project).query(Integer.class).single());
+  verifyNoInteractions(github,providers,delivery,roadmapBridge);
+ }
+
+ Jwt draftToken(String subject,String institution,String... roles) {
+  return Jwt.withTokenValue("fixture").header("alg","RS256").subject(subject)
+   .issuer("https://identity.example.invalid/realms/synthetic").expiresAt(Instant.now().plusSeconds(600))
+   .audience(List.of("nextdeveloper-api")).claim("azp","nextdeveloper-web").claim("institution_id",institution)
+   .claim("realm_access",Map.of("roles",List.of(roles))).build();
+ }
+ String requestForDraft(Jwt owner) {
+  when(projects.exportProject("Bearer fixture",project)).thenReturn(exportWithDevelopment("a".repeat(64),
+   Map.of("path","NEXTDEVELOPER","moduleName","NextCode")));
+  return intake.requestAnalysis(project,UUID.randomUUID().toString(),
+    new ProjectIntakeService.AnalysisSelection("NextCode","a".repeat(64)),owner).requestId();
+ }
+ @Test void privateHumanDraftsRemainImmutableAndRequireIndependentReviewForEachRevision() {
+  Jwt owner=draftToken("synthetic-author",INSTITUTION,"nextdeveloper.create");
+  Jwt reviewer=draftToken("synthetic-reviewer",INSTITUTION,"nextdeveloper.review");
+  String request=requestForDraft(owner);
+  var one=analysisDrafts.save(project,request,new AnalysisDraftService.DraftSubmission(0,"Synthetic human analysis v1"),owner);
+  assertEquals(1,one.revision());assertEquals("DRAFT",one.status());assertFalse(one.humanReviewed());
+  assertFalse(one.publicationAuthorized());
+  assertEquals(one,analysisDrafts.read(project,request,0,reviewer));
+  var reviewed=analysisDrafts.review(project,request,1,
+   new AnalysisDraftService.ReviewSubmission(one.bodyDigest(),"ANALYSIS_APPROVED"),reviewer);
+  assertEquals("ANALYSIS_APPROVED",reviewed.status());assertTrue(reviewed.humanReviewed());
+  assertFalse(reviewed.publicationAuthorized());
+  var two=analysisDrafts.save(project,request,new AnalysisDraftService.DraftSubmission(1,"Synthetic human analysis v2"),owner);
+  assertEquals(2,two.revision());assertNotEquals(one.bodyDigest(),two.bodyDigest());
+  assertEquals("DRAFT",two.status());assertFalse(two.humanReviewed());
+  var historical=analysisDrafts.read(project,request,1,owner);
+  assertFalse(historical.current());assertEquals(one.body(),historical.body());
+  assertEquals("ANALYSIS_APPROVED",historical.status());
+  assertEquals(two,analysisDrafts.read(project,request,0,owner));
+  assertEquals(DomainRuleException.ErrorCode.STALE_REVISION,
+   assertThrows(DomainRuleException.class,()->analysisDrafts.review(project,request,1,
+    new AnalysisDraftService.ReviewSubmission(one.bodyDigest(),"ANALYSIS_APPROVED"),reviewer)).getCode());
+  assertEquals(2,db.sql("SELECT COUNT(*) FROM factory_analysis_revisions WHERE request_id=:request").param("request",request).query(Integer.class).single());
+  assertEquals(1,db.sql("SELECT COUNT(*) FROM factory_analysis_reviews WHERE request_id=:request").param("request",request).query(Integer.class).single());
+  assertEquals(0,db.sql("SELECT COUNT(*) FROM factory_tasks WHERE project_id=:project").param("project",project).query(Integer.class).single());
+  verifyNoInteractions(github,providers,oversight,delivery,roadmapBridge);
+ }
+ @Test void draftBodiesCannotBeReadOrChangedByOtherAuthorsOrInstitutions() {
+  Jwt owner=draftToken("synthetic-author",INSTITUTION,"nextdeveloper.create");
+  Jwt other=draftToken("synthetic-other-writer",INSTITUTION,"nextdeveloper.create");
+  String request=requestForDraft(owner);
+  var saved=analysisDrafts.save(project,request,new AnalysisDraftService.DraftSubmission(0,"Synthetic restricted-draft placeholder"),owner);
+  assertEquals(DomainRuleException.ErrorCode.WRONG_PROJECT,
+   assertThrows(DomainRuleException.class,()->analysisDrafts.read(project,request,1,other)).getCode());
+  assertEquals(DomainRuleException.ErrorCode.WRONG_PROJECT,
+   assertThrows(DomainRuleException.class,()->analysisDrafts.save(project,request,new AnalysisDraftService.DraftSubmission(1,"Another actor tries to write"),other)).getCode());
+  Jwt foreign=draftToken("synthetic-other-institution",UUID.randomUUID().toString(),"nextdeveloper.review");
+  assertEquals(DomainRuleException.ErrorCode.WRONG_PROJECT,
+   assertThrows(DomainRuleException.class,()->analysisDrafts.read(project,request,1,foreign)).getCode());
+  assertEquals(DomainRuleException.ErrorCode.WRONG_PROJECT,
+   assertThrows(DomainRuleException.class,()->analysisDrafts.review(project,request,1,
+    new AnalysisDraftService.ReviewSubmission(saved.bodyDigest(),"ANALYSIS_APPROVED"),other)).getCode());
+  verifyNoInteractions(github,providers,delivery,roadmapBridge);
+ }
+ @Test void reviewsBlockSelfApprovalStaleDigestsAndRepeatedDecisions() {
+  Jwt owner=draftToken("synthetic-author",INSTITUTION,"nextdeveloper.create","nextdeveloper.review");
+  Jwt reviewer=draftToken("synthetic-reviewer",INSTITUTION,"nextdeveloper.review");
+  String request=requestForDraft(owner);
+  var saved=analysisDrafts.save(project,request,new AnalysisDraftService.DraftSubmission(0,"Synthetic analysis only"),owner);
+  var approval=new AnalysisDraftService.ReviewSubmission(saved.bodyDigest(),"ANALYSIS_APPROVED");
+  assertEquals(DomainRuleException.ErrorCode.SELF_APPROVAL_FORBIDDEN,
+   assertThrows(DomainRuleException.class,()->analysisDrafts.review(project,request,1,approval,owner)).getCode());
+  assertEquals(DomainRuleException.ErrorCode.STALE_REVISION,
+   assertThrows(DomainRuleException.class,()->analysisDrafts.review(project,request,1,
+    new AnalysisDraftService.ReviewSubmission("b".repeat(64),"ANALYSIS_APPROVED"),reviewer)).getCode());
+  var changes=analysisDrafts.review(project,request,1,
+    new AnalysisDraftService.ReviewSubmission(saved.bodyDigest(),"CHANGES_REQUESTED"),reviewer);
+  assertEquals("CHANGES_REQUESTED",changes.status());assertTrue(changes.humanReviewed());assertFalse(changes.publicationAuthorized());
+  assertEquals(DomainRuleException.ErrorCode.CONFLICTING_REPLAY,
+    assertThrows(DomainRuleException.class,()->analysisDrafts.review(project,request,1,approval,reviewer)).getCode());
+ }
+ @Test void changesToProjectSourceBlockReadingWritingAndReviewingTheOldDraft() {
+  Jwt owner=draftToken("synthetic-author",INSTITUTION,"nextdeveloper.create");
+  Jwt reviewer=draftToken("synthetic-reviewer",INSTITUTION,"nextdeveloper.review");
+  String request=requestForDraft(owner);
+  var saved=analysisDrafts.save(project,request,new AnalysisDraftService.DraftSubmission(0,"Synthetic analysis only"),owner);
+  when(projects.exportProject("Bearer fixture",project)).thenReturn(exportWithDevelopment("b".repeat(64),
+   Map.of("path","NEXTDEVELOPER","moduleName","NextCode")));
+  assertEquals(DomainRuleException.ErrorCode.STALE_REVISION,
+   assertThrows(DomainRuleException.class,()->analysisDrafts.read(project,request,1,owner)).getCode());
+  assertEquals(DomainRuleException.ErrorCode.STALE_REVISION,
+   assertThrows(DomainRuleException.class,()->analysisDrafts.save(project,request,new AnalysisDraftService.DraftSubmission(1,"Synthetic update"),owner)).getCode());
+  assertEquals(DomainRuleException.ErrorCode.STALE_REVISION,
+   assertThrows(DomainRuleException.class,()->analysisDrafts.review(project,request,1,
+    new AnalysisDraftService.ReviewSubmission(saved.bodyDigest(),"ANALYSIS_APPROVED"),reviewer)).getCode());
+ }
+ @Test void stalePriorRevisionDoesNotOverwritePrivateAnalysis() {
+  Jwt owner=draftToken("synthetic-author",INSTITUTION,"nextdeveloper.create");
+  String request=requestForDraft(owner);
+  var saved=analysisDrafts.save(project,request,new AnalysisDraftService.DraftSubmission(0,"Synthetic saved body"),owner);
+  assertEquals(DomainRuleException.ErrorCode.STALE_REVISION,
+   assertThrows(DomainRuleException.class,()->analysisDrafts.save(project,request,new AnalysisDraftService.DraftSubmission(0,"Synthetic stale draft"),owner)).getCode());
+  assertEquals(saved,analysisDrafts.read(project,request,1,owner));
+ }
+
  @Test void jobReturnsBeforeModelWorkRetainsStatusAndRevokesDelegation()throws Exception {
   String task=(String)intake.create(operator(),"Bearer fixture",project,UUID.randomUUID().toString(),request()).get("taskId");
   workflow.approveScope(operator(),task,"scope-"+task,"Fixture scope");
