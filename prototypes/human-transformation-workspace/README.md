@@ -32,3 +32,7 @@ Open `http://localhost:8795/` on the same computer. Stop the server with Ctrl+C.
 - Yazılım geliştirme bir varsayılan değil, kanıt ve insan kararı gerektiren ayrı bir seçenektir.
 
 **Görsel karşılık:** Merkez rolleri yerine iş sonucu ve araç etkisi yan yana; altında üç eylem yolu. Yerelde karşılaştırma görüldü ve yazılımsız yol seçildi. Kanıt, ekranın bu öneriyi nasıl somutlaştırdığını gösterir; etki ölçümü değildir.
+
+## İkinci tasarım sürümü
+
+[Görüşler, model referansları ve test sonuçları](ROUND-02.tr.md)

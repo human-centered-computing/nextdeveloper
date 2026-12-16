@@ -17,7 +17,14 @@
 <button class="path" data-path="build" aria-pressed="false"><span>03 · Gerekirse geliştir</span><strong>Geliştir</strong><small>En küçük yazılım çözümünü tasarla.</small></button>
 </div>
 <p class="result" id="result" role="status">Karşılaştırmaya başlamak için bir yol seçin.</p>
-<div class="decision"><div><strong>İnsan incelemesi</strong><br><small>Görüntülemek veya yol seçmek karar kaydetmez.</small></div><button class="action primary" id="review" type="button" disabled>İnceleme örneğini aç</button></div>
+<section class="gate" id="build-gate" aria-labelledby="build-heading" hidden>
+ <strong id="build-heading">Yol karşılaştırması · Geliştirme gerekçesi</strong>
+ <p id="build-note">Süreçteki iyileşmeyi aracın etkisiyle karıştırmayın; yazılımsız yolun hangi ihtiyacı karşılamadığını belirtin.</p>
+ <label for="build-reason"><strong>Yazılımsız çözüm neden yeterli değil? (zorunlu)</strong></label>
+ <textarea id="build-reason" maxlength="500" aria-describedby="build-note build-status" aria-required="true" placeholder="Hangi ihtiyaç karşılanmadı?"></textarea>
+ <p id="build-status" role="status">İnceleme örneğini açmak için gerekçe yazın.</p>
+ </section>
+ <div class="decision"><div><strong>İnsan incelemesi</strong><br><small>Görüntülemek veya yol seçmek karar kaydetmez.</small></div><button class="action primary" id="review" type="button" disabled>İnceleme örneğini aç</button></div>
 <p class="gate" id="gate" role="status" hidden>Bu yalnızca inceleme önizlemesidir. Yetkili insanın aynı revizyon, kapsam ve kanıtı değerlendirmesi gerekir. Buradan onay, kayıt veya dağıtım yapılamaz.</p>
 </main>
 <aside class="surface rail" id="rail" aria-label="Kanıt, gerekçe ve yetki"><div class="rail-head"><div><div class="eyebrow">Karar bağlamı</div><h2>Kanıt ve yetki</h2></div><button class="action" id="close" type="button" aria-label="Kanıt ve yetki panelini kapat">×</button></div>
@@ -43,8 +50,16 @@ mobile.addEventListener('change',e=>panel(!e.matches));
 by('toggle').onclick=()=>panel(by('rail').hidden,true);
 by('close').onclick=()=>panel(false,true);
 document.addEventListener('keydown',e=>{if(e.defaultPrevented||e.repeat||e.isComposing)return;if(e.altKey&&e.shiftKey&&!e.ctrlKey&&!e.metaKey&&e.code==='KeyA'){e.preventDefault();panel(by('rail').hidden,true);}else if(e.key==='Escape'&&!by('rail').hidden&&by('rail').contains(document.activeElement)){panel(false,true);}});
-function update(){by('review').disabled=!selected||!by('need').value.trim();by('gate').hidden=true;}
-choices.forEach(button=>button.addEventListener('click',()=>{selected=button.dataset.path;choices.forEach(c=>c.setAttribute('aria-pressed',String(c===button)));by('result').textContent=options[selected][0];by('reason').textContent=options[selected][1];update();}));
+function update(){
+ const building=selected==='build';
+ const missing=!by('build-reason').value.trim();
+ by('build-gate').hidden=!building;
+ by('build-status').textContent=missing?'İnceleme örneğini açmak için gerekçe yazın.':'Gerekçe girildi. İçeriğinin yeterliliği insan incelemesinde değerlendirilir.';
+ by('review').disabled=!selected||!by('need').value.trim()||(building&&missing);
+ by('gate').hidden=true;
+ }
+choices.forEach(button=>button.addEventListener('click',()=>{selected=button.dataset.path;choices.forEach(c=>c.setAttribute('aria-pressed',String(c===button)));by('result').textContent=options[selected][0];by('reason').textContent=options[selected][1];update();if(selected==='build')by('build-reason').focus();}));
 by('need').oninput=update;
+by('build-reason').oninput=update;
 by('review').onclick=()=>{if(!by('review').disabled)by('gate').hidden=!by('gate').hidden;};
 </script></html>
