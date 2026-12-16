@@ -7,17 +7,17 @@
 <header><div class="brand"><span>Next</span>Developer · Üç Merkez</div><div><span class="tag">SENTETİK VERİ · YEREL ÖNİZLEME</span> <button class="action" id="toggle" aria-controls="rail" aria-expanded="true" aria-keyshortcuts="Alt+Shift+A">Kanıt ve yetki</button></div></header>
 <div class="layout" id="layout">
 <main class="surface"><div class="eyebrow">01 / Önce insan ihtiyacı</div><h1>Yazılımla değil, ihtiyaçla başlayın.</h1><p class="muted">Bir kurumsal sorunu tarif edin. Kod yazmadan önce çözüm seçeneklerini ve insanlara etkisini karşılaştırın.</p>
-<div class="project"><span class="pill">Örnek proje · Öğrenci İşleri</span><span class="pill"><strong>Sentetik onaylı revizyon</strong> · KRG-014 / r03</span></div>
-<label for="need">Hangi sorunu çözmek istiyorsunuz?</label>
-<textarea id="need" maxlength="500">Öğrenciler burs başvurusu için eksik belgeleri son gün öğreniyor. Personel her hafta aynı soruları yanıtlıyor.</textarea>
+<div class="project"><span class="pill">Yazılım bilgisi gerekmez</span><span class="pill"><strong>Sentetik çalışma</strong> · ÖRNEK-06</span></div>
+<p class="muted">Önce kendi sözlerinizle anlatın. Bu önizleme serbest metinden otomatik uygulama üretmez; aşağıdaki iki sentetik örneği gösterir.</p><div class="project"><button type="button" class="action" id="library-case">Kütüphane örneğini dene</button><button type="button" class="action" id="course-case">Kurs örneğini dene</button></div><label for="need">Hangi sorunu çözmek istiyorsunuz?</label>
+<textarea id="need" maxlength="500" placeholder="Örn. Kurs dolduğunda sıradaki kişiyi bulmak zor."></textarea>
 <p class="muted"><small>Metin bu açık sekmede kalır. Yenilerseniz sentetik örneğe dönersiniz.</small></p>
-<section aria-labelledby="center-title" class="center-grid"><h2 id="center-title">Üç merkezden inceleme</h2><p class="muted"><small>Bunlar tasarım varsayımlarıdır, tartışmada doğrulanmış sonuçlar değildir.</small></p><details open><summary>Risk merkezi · Neyi kaybedebiliriz?</summary><p>Son gün hatırlatması herkese ulaşmayabilir; bildirim tek başına çözüm sayılmaz.</p></details><details><summary>Fırsat merkezi · Neyi iyileştirebiliriz?</summary><p>Basit belge listesi bir hafta denenebilir; tekrar sorulan soru sayısını ölçün.</p></details><details><summary>İnsan merkezi · Kimin deneyimi değişecek?</summary><p>Öğrenci ilk okumada gereksinimi anlamalı; personelin ek yükü ayrıca gözlenmeli.</p></details></section><div class="paths" aria-label="Çözüm yolları">
+<section aria-labelledby="center-title" class="center-grid"><h2 id="center-title">Üç merkezden inceleme</h2><p class="muted"><small>Bunlar tasarım varsayımlarıdır, tartışmada doğrulanmış sonuçlar değildir.</small></p><details open><summary>Risk merkezi · Neyi kaybedebiliriz?</summary><p>Son gün hatırlatması herkese ulaşmayabilir; bildirim tek başına çözüm sayılmaz.</p></details><details><summary>Fırsat merkezi · Neyi iyileştirebiliriz?</summary><p>Basit belge listesi bir hafta denenebilir; tekrar sorulan soru sayısını ölçün.</p></details><details><summary>İnsan merkezi · Kimin deneyimi değişecek?</summary><p>Kullanıcının yardımsız anlayışı ile personelin ek yükü ayrı gözlenmeli.</p></details></section><div class="paths" aria-label="Çözüm yolları">
 <button class="path" data-path="noncode" aria-pressed="false"><span>01 · En kolay deneme</span><strong>Yazılımsız çöz</strong><small>Süreç ve iletişim adımlarını sadeleştir.</small></button>
 <button class="path" data-path="evidence" aria-pressed="false"><span>02 · Belirsizliği azalt</span><strong>Kanıtı tamamla</strong><small>Sorunun nerede ve ne sıklıkla oluştuğunu ölç.</small></button>
-<button class="path" data-path="build" aria-pressed="false"><span>03 · Gerekirse geliştir</span><strong>Geliştir</strong><small>En küçük yazılım çözümünü tasarla.</small></button>
+<button class="path" data-path="build" aria-pressed="false"><span>03 · Gerekirse geliştir</span><strong>Uygulama taslağı oluştur</strong><small>En küçük yazılım çözümünü tasarla.</small></button>
 </div>
 <p class="result" id="result" role="status">Karşılaştırmaya başlamak için bir yol seçin.</p>
-<section class="gate" id="build-gate" aria-labelledby="build-heading" hidden>
+<section class="review-state" id="case-context" hidden><strong id="case-title"></strong><p id="case-why"></p><p id="case-accountability"></p></section><section class="gate" id="build-gate" aria-labelledby="build-heading" hidden>
  <strong id="build-heading">Ortak gerekçe · Karanlık, Aydınlık ve İnsan</strong>
  <p id="build-note">Risk, fırsat ve insan etkisini değerlendirdikten sonra ortak gerekçeyi burada yazın.</p>
  <label for="build-reason"><strong>Yazılımsız çözüm neden yeterli değil? (zorunlu)</strong></label>
@@ -32,7 +32,7 @@
  <p id="evidence-help">Ölçüm planı sonuç değildir. Gözlem yazmak bağımsız inceleme değildir.</p>
  <div id="observation-group" hidden>
  <label for="observation"><strong>Ne denendi ve hangi sonuç gözlendi? (zorunlu)</strong></label>
- <textarea id="observation" maxlength="500" aria-required="true" placeholder="Örn. Aynı basılı liste iki başvuru türüne gitti; bir türde doğru belge listesi iletilmedi."></textarea>
+ <textarea id="observation" maxlength="500" aria-required="true" placeholder="Örn. Sentetik kâğıt denemesinde iki sıra numarası karıştı."></textarea>
  </div>
  <p id="build-status" role="status">İnceleme örneğini açmak için gerekçe yazın.</p>
  </section>
@@ -43,13 +43,14 @@
  </div>
  <div class="decision"><div><strong>İnsan incelemesi</strong><br><small>Görüntülemek veya yol seçmek karar kaydetmez.</small></div><button class="action primary" id="review" type="button" disabled>Onay vermeden önizlemeyi aç</button></div>
 <p class="gate" id="gate" role="status" hidden>Bu yalnızca inceleme önizlemesidir. Bağımsız inceleme yapılmadı. Yetkili insanın aynı revizyon, kapsam ve kanıtı değerlendirmesi gerekir. Buradan onay, kayıt veya dağıtım yapılamaz.</p>
+<section class="review-state" aria-label="Çalışma aşamaları"><strong>1. Taslak · 2. Sentetik yerel deneme · 3. NextLife’a ekleme</strong><p>Bu ekran yalnızca taslak ve deneme yolunu gösterir. NextLife’a ekleme, ayrı yetki kontrolü ve insan onayı olmadan yapılamaz.</p><button type="button" class="action" disabled>NextLife’a ekle · Bu önizlemede kapalı</button></section>
 </main>
 <aside class="surface rail" id="rail" aria-label="Kanıt, gerekçe ve yetki"><div class="rail-head"><div><div class="eyebrow">Karar bağlamı</div><h2>Kanıt ve yetki</h2></div><button class="action" id="close" type="button" aria-label="Kanıt ve yetki panelini kapat">×</button></div>
-<details open><summary>Kanıt</summary><p class="muted">Sentetik örnekte 24 başvurunun 8’inde belge eksik. Bu tek örnek, kuruma genellenemez.</p></details>
+<details open><summary>Kanıt</summary><p class="muted">Örnekler kurgusaldır. Yazılımsız denemenin sonucu henüz gözlenmedi.</p></details>
 <details><summary>Gerekçe</summary><p class="muted" id="reason">Bir çözüm seçtiğinizde gerekçe burada görünecek.</p></details>
 <details><summary>Yetki</summary><p class="muted">Karar hakkı örneği: Kurumsal süreç sahibi. Teknik ekip önerir; karar vermez. Bu kayıt gerçek yetki vermez.</p></details>
-<details><summary>Kesin revizyon</summary><p class="muted">KRG-014 / r03 yalnızca örnektir; gerçek bir Kurul kararı değildir.</p></details>
-<details><summary>İtiraz yolu</summary><p class="muted">İtirazda etkilenen adımı, gerekçeyi ve KRG-014 / r03 etiketini belirtin. Süreç sahibi incelemeden karar örneği ilerlemez. Buradan itiraz gönderilmez.</p></details></aside></div><footer>Ağ çağrısı, depolama, gerçek kayıt, onay veya üretim erişimi yoktur. Kısayol: Alt+Shift+A.</footer></div>
+<details><summary>Kesin revizyon</summary><p class="muted">ÖRNEK-06 yalnızca örnektir; gerçek bir Kurul kararı değildir.</p></details>
+<details><summary>İtiraz yolu</summary><p class="muted">İtirazda etkilenen adımı, gerekçeyi ve ÖRNEK-06 etiketini belirtin. Süreç sahibi incelemeden karar örneği ilerlemez. Buradan itiraz gönderilmez.</p></details></aside></div><footer>Ağ çağrısı, depolama, gerçek kayıt, onay veya üretim erişimi yoktur. Kısayol: Alt+Shift+A.</footer></div>
 <script>
 'use strict';
 const by=id=>document.getElementById(id);
@@ -59,7 +60,20 @@ const options={
  build:['Yalnızca belge türünü doğrulayan küçük bir prototip tasarlayın. Başvuru kaydı veya kişisel belge yüklemeyin.','Basit süreç düzeltmesi yetmezse, en dar yazılımsal kapsamı ayrı insan incelemesine alın.']
 };
 const choices=[...document.querySelectorAll('[data-path]')];
-let selected='';
+let selected='',scenario='';
+const cases={
+ library:{title:'Kütüphane · önce yazılımsız çözüm',need:'Ziyaretçiler kütüphane kontrol listesindeki hangi işlemi önce yapacağını anlayamıyor.',choices:['Listeyi sadeleştir: her satırda tek işlem ve bir örnek göster.','İki örnek satırla hangi adımın ilk okumada anlaşıldığını sınamayı planla.','Bu vakada yeni uygulama gerekçelendirilmedi. Yazılımsız listeyi sadeleştir.'],rule:'Sorumlu rol: Kütüphane hizmet sorumlusu. Gerçek ziyaretçi bilgisi toplama.'},
+ course:{title:'Kurs · önce kâğıt sıra denemesi',need:'Kurs dolduğunda kimin sırada olduğunu takip etmek zorlaşıyor.',choices:['Kâğıt üzerinde kurgusal kayıtlarla sırayı dene.','Kontenjan dolduğunda sıra sapıyor mu, ölçümü planla.','Kâğıt denemesinin yetmediğine ilişkin gözlem varsa yalnız sıra atayan bir taslak düşün.'],rule:'Sorumlu rol: Kurs koordinatörü. Aynı kayıt zamanı kuralını uygula; sentetik sıra kodu dışında kişisel alan açma.'}
+};
+const lens={"library": "İnsan etkisi: Ziyaretçinin sırayı yardımsız anlaması. Fırsat: Sade liste. Risk: Yeni sistemle ek yük.", "course": "Karanlık: Sıra adaleti ve gereksiz kişisel veri. Aydınlık: Basit sıra takibi. İnsan: Anlaşılır kural ve insanın itiraz hakkı."};
+function setCase(key){
+ const c=cases[key];scenario=key;selected='';choices.forEach(x=>x.setAttribute('aria-pressed','false'));
+ by('need').value=c.need;by('case-title').textContent=c.title;by('case-why').textContent=lens[key];by('case-accountability').textContent=c.rule;by('case-context').hidden=false;
+ by('build-reason').value='';by('evidence-state').value='missing';by('observation').value='';
+ by('result').textContent=c.choices[0];by('reason').textContent='Yazılım gerekip gerekmediğine kanıtla karar verin.';update();
+}
+by('library-case').onclick=()=>setCase('library');
+by('course-case').onclick=()=>setCase('course');
 const mobile=matchMedia('(max-width:820px)');
 function panel(open,focus=false){by('rail').hidden=!open;by('layout').classList.toggle('solo',!open);by('toggle').setAttribute('aria-expanded',String(open));if(focus)(open?by('close'):by('toggle')).focus();}
 panel(!mobile.matches);
@@ -74,12 +88,12 @@ function update(){
  const hasObservation=!!by('observation').value.trim();
  by('build-gate').hidden=!building;
  by('observation-group').hidden=!observed;
- by('build-status').textContent=missing?'Geliştirme gerekçesi eksik.':!observed?'Henüz gözlem kaydı yok. Kanıtı tamamla yolu açık.':!hasObservation?'Gözlenen sonucu yazın.':'Yalnız önizleme açılabilir. Bağımsız inceleme yapılmadı; bu ekran kanıtı doğrulamaz.';
- by('review').disabled=!selected||!by('need').value.trim()||(building&&(missing||!observed||!hasObservation));
+ by('build-status').textContent=scenario!=='course'?'Bu örnekte uygulama denemesi açılmaz; yazılımsız çözümü veya kanıt toplamayı seçin.':missing?'Geliştirme gerekçesi eksik.':!observed?'Henüz gözlem kaydı yok. Kanıtı tamamla yolu açık.':!hasObservation?'Gözlenen sonucu yazın.':'Yalnız önizleme açılabilir. Bağımsız inceleme yapılmadı; bu ekran kanıtı doğrulamaz.';
+ by('review').disabled=!selected||!by('need').value.trim()||(building&&(scenario!=='course'||missing||!observed||!hasObservation));
  by('gate').hidden=true;
  }
-choices.forEach(button=>button.addEventListener('click',()=>{selected=button.dataset.path;choices.forEach(c=>c.setAttribute('aria-pressed',String(c===button)));by('result').textContent=options[selected][0];by('reason').textContent=options[selected][1];update();if(selected==='build')by('build-reason').focus();}));
-by('need').oninput=update;
+choices.forEach(button=>button.addEventListener('click',()=>{selected=button.dataset.path;choices.forEach(c=>c.setAttribute('aria-pressed',String(c===button)));by('result').textContent=scenario?cases[scenario].choices[['noncode','evidence','build'].indexOf(selected)]:(selected==='build'?'Önce bir yazılımsız denemeyi tarif edin. Bu örnek serbest metinden uygulama üretmez.':selected==='evidence'?'Gözlenecek tek bir sonucu belirleyin.':'Mevcut süreci veya talimatı iyileştirmeyi değerlendirin.');by('reason').textContent=options[selected][1];update();if(selected==='build')by('build-reason').focus();}));
+by('need').oninput=()=>{if(scenario&&by('need').value!==cases[scenario].need){scenario='';selected='';choices.forEach(x=>x.setAttribute('aria-pressed','false'));by('case-context').hidden=true;by('build-reason').value='';by('evidence-state').value='missing';by('observation').value='';by('result').textContent='İhtiyaç güncellendi. Yeniden bir yol seçin; örnek kanıt taşınmadı.';by('reason').textContent='Yeni ihtiyaç için önce çözüm yolunu seçin.';}update();};
 by('build-reason').oninput=update;
 by('evidence-state').onchange=update;
 by('observation').oninput=update;

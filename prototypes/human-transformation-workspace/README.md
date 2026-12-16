@@ -42,3 +42,5 @@ Open `http://localhost:8795/` on the same computer. Stop the server with Ctrl+C.
 [Üçüncü tasarım sürümü: iki sonuç, görüşler ve yerel kabul](ROUND-03.tr.md)
 
 [Dördüncü tasarım sürümü: erişilebilirlik, iki sonuç ve yerel kabul](ROUND-04.tr.md)
+
+[Altıncı tur: doğal dil, yazılımsız yol ve entegrasyon sınırı](ROUND-06.tr.md)
