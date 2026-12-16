@@ -1,0 +1,162 @@
+{
+  "defaults": [
+    "nextlife",
+    "nextdesign",
+    "nextid",
+    "postgresql"
+  ],
+  "labels": {
+    "nextlife": "NextLife",
+    "nextdesign": "NextDesign",
+    "nextid": "NextID",
+    "postgresql": "PostgreSQL",
+    "nextdeveloper": "NextDeveloper",
+    "nextproject": "NextProject",
+    "nextai": "NextAI",
+    "nextshield": "NextShield",
+    "nextsupport": "NextSupport",
+    "nextnotify": "NextNotify",
+    "nextagora": "NextAgora",
+    "nextapproval": "NextApproval",
+    "nextarchive": "NextArchive",
+    "nextaudit": "NextAudit",
+    "nextcode": "NextCode",
+    "nextcontribution": "NextContribution",
+    "nextdata": "NextData",
+    "nextdocs": "NextDocs",
+    "nextflow": "NextFlow",
+    "nextform": "NextForm",
+    "nextintegration": "NextIntegration",
+    "nextknowledge": "NextKnowledge",
+    "nextlog": "NextLog",
+    "nextmessage": "NextMessage",
+    "nextmonitor": "NextMonitor",
+    "nextorg": "NextOrg",
+    "nextperson": "NextPerson",
+    "nextreport": "NextReport",
+    "nextresult": "NextResult",
+    "nextrole": "NextRole",
+    "nextsearch": "NextSearch",
+    "nextstorage": "NextStorage",
+    "nexttask": "NextTask",
+    "nextview": "NextView",
+    "nextvoice": "NextVoice",
+    "nextvote": "NextVote",
+    "nextarchitecture": "NextArchitecture",
+    "nextcollect": "NextCollect",
+    "nextconfig": "NextConfig",
+    "nextcouncil": "NextCouncil",
+    "nextdevops": "NextDevOps",
+    "nexthuman": "NextHuman",
+    "nextledger": "NextLedger",
+    "nextopensource": "NextOpenSource",
+    "nextroadmap": "NextRoadmap",
+    "nextsecurity": "NextSecurity",
+    "nextvoicecenter": "NextVoiceCenter",
+    "nextvoiceresponse": "NextVoiceResponse",
+    "nextethics": "NextEthics",
+    "nextcatalog": "NextCatalog",
+    "nextevidence": "NextEvidence",
+    "nextsetup": "NextSetup",
+    "nextvision": "NextVision"
+  },
+  "targets": [
+    "nextdeveloper",
+    "nextproject",
+    "nextai",
+    "nextshield",
+    "nextsupport",
+    "nextnotify",
+    "nextagora",
+    "nextapproval",
+    "nextarchitecture",
+    "nextarchive",
+    "nextaudit",
+    "nextcatalog",
+    "nextcode",
+    "nextcollect",
+    "nextconfig",
+    "nextcontribution",
+    "nextcouncil",
+    "nextdata",
+    "nextdesign",
+    "nextdevops",
+    "nextdocs",
+    "nextethics",
+    "nextevidence",
+    "nextflow",
+    "nextform",
+    "nexthuman",
+    "nextid",
+    "nextintegration",
+    "nextknowledge",
+    "nextledger",
+    "nextlife",
+    "nextlog",
+    "nextmessage",
+    "nextmonitor",
+    "nextopensource",
+    "nextorg",
+    "nextperson",
+    "nextreport",
+    "nextresult",
+    "nextroadmap",
+    "nextrole",
+    "nextsearch",
+    "nextsecurity",
+    "nextsetup",
+    "nextstorage",
+    "nexttask",
+    "nextview",
+    "nextvision",
+    "nextvoice",
+    "nextvoicecenter",
+    "nextvoiceresponse",
+    "nextvote"
+  ],
+  "requirements": {
+    "nextdeveloper": [
+      "nextproject",
+      "nextai",
+      "nextshield"
+    ],
+    "nextproject": [
+      "nextid"
+    ],
+    "nextai": [
+      "nextid",
+      "nextshield"
+    ],
+    "nextshield": [
+      "nextid"
+    ],
+    "nextlife": [
+      "nextdesign",
+      "nextid"
+    ],
+    "nextdesign": [],
+    "nextid": [
+      "postgresql"
+    ],
+    "postgresql": [],
+    "nextsupport": [
+      "nextid",
+      "nextai"
+    ],
+    "nextnotify": [
+      "nextid"
+    ]
+  },
+  "guided": {
+    "version": "0.2.6",
+    "repo": "https://github.com/human-centered-computing/NextSetup",
+    "sha256": "6e3b338070f4a4db55fce353d14f55e0e608c29bc07459969a853c011fddd43d"
+  },
+  "workspaceRequired": [
+    "nextdeveloper"
+  ],
+  "sources": [
+    "NextAPI local test catalog",
+    "NextConfig module catalog"
+  ]
+}
