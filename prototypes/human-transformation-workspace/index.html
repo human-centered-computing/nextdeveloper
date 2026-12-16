@@ -1,0 +1,50 @@
+<!doctype html><html lang="tr"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>NextDeveloper · Dönüşüm Atölyesi</title>
+<style>
+:root{color-scheme:dark;--bg:#101a23;--panel:#17252f;--ink:#eef5f4;--muted:#aabcc3;--line:#344954;--warm:#efcc89;--mint:#95d5c2}*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 25% 0,#263742,transparent 55%),var(--bg);color:var(--ink);font:16px/1.55 system-ui,sans-serif}button,input,textarea{font:inherit}button{cursor:pointer}button:focus-visible,textarea:focus-visible,summary:focus-visible{outline:3px solid var(--warm);outline-offset:3px}[hidden]{display:none!important}.frame{max-width:1540px;margin:auto;padding:clamp(16px,3vw,48px)}header{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;padding-bottom:20px;border-bottom:1px solid var(--line)}.brand{font-weight:750;letter-spacing:-.02em;font-size:1.25rem}.brand span{color:var(--mint)}.tag{border:1px solid var(--line);border-radius:99px;padding:.3rem .75rem;font-size:.76rem;color:var(--mint);white-space:nowrap}.layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,325px);gap:24px;margin-top:32px}.layout.solo{grid-template-columns:1fr}.surface{background:color-mix(in srgb,var(--panel),transparent 8%);border:1px solid var(--line);border-radius:18px;padding:clamp(16px,2vw,30px)}.eyebrow{text-transform:uppercase;letter-spacing:.16em;font-weight:800;font-size:.72rem;color:var(--mint)}h1,h2,h3,p{margin:0}h1{font-family:Georgia,serif;letter-spacing:-.045em;font-weight:normal;font-size:clamp(2rem,5vw,4.65rem);line-height:1.02;margin:.55rem 0 1.1rem;max-width:15ch}.muted,small{color:var(--muted)}.project{display:flex;gap:12px;flex-wrap:wrap;margin-top:24px}.pill{background:#223540;border:1px solid var(--line);border-radius:9px;padding:.35rem .65rem;font-size:.82rem;color:var(--ink)}.pill strong{color:var(--warm)}label{display:block;font-weight:650;margin:24px 0 8px}textarea{display:block;width:100%;min-height:91px;background:#101e26;border:1px solid var(--line);color:var(--ink);border-radius:10px;padding:.75rem;resize:vertical}.paths{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:18px 0}.path{min-height:150px;text-align:left;border:1px solid var(--line);border-radius:13px;background:#172630;color:inherit;padding:14px}.path:hover,.path[aria-pressed=true]{border-color:var(--mint);background:#203942}.path span{display:block;color:var(--warm);font-weight:700;font-size:.8rem}.path strong{display:block;margin:.32rem 0}.path small{display:block;font-size:.86rem}.action{color:var(--ink);border:1px solid var(--line);background:#233743;border-radius:9px;padding:.47rem .75rem}.action.primary{background:var(--warm);color:#1f2830;border-color:var(--warm);font-weight:740}.action:disabled{opacity:.45;cursor:not-allowed}.decision{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;border-top:1px solid var(--line);padding-top:18px}.result{padding:14px;background:#20313a;border-radius:10px;margin:0 0 16px}.rail{align-self:start;display:grid;gap:17px}.rail h2{font-size:1.35rem}.rail details{border-top:1px solid var(--line);padding-top:11px}.rail summary{cursor:pointer;font-weight:650;color:var(--mint)}.rail details p{margin-top:.5rem}.rail-head{display:flex;align-items:start;justify-content:space-between;gap:8px}footer{font-size:.81rem;color:var(--muted);margin-top:20px}.gate{border:1px solid #8d744d;border-radius:10px;padding:12px;margin-top:12px;color:var(--warm)}
+@media(max-width:820px){.layout{display:block}.rail{position:fixed;z-index:3;bottom:0;left:0;right:0;max-height:60dvh;overflow:auto;border-radius:18px 18px 0 0;background:#14252f;box-shadow:0 -15px 100px #000b}.paths{grid-template-columns:1fr}.path{min-height:0}}
+</style>
+<div class="frame">
+<header><div class="brand"><span>Next</span>Developer · Dönüşüm Atölyesi</div><div><span class="tag">SENTETİK VERİ · YEREL ÖNİZLEME</span> <button class="action" id="toggle" aria-controls="rail" aria-expanded="true" aria-keyshortcuts="Alt+Shift+A">Kanıt ve yetki</button></div></header>
+<div class="layout" id="layout">
+<main class="surface"><div class="eyebrow">01 / Önce insan ihtiyacı</div><h1>Yazılımla değil, ihtiyaçla başlayın.</h1><p class="muted">Bir kurumsal sorunu tarif edin. Kod yazmadan önce çözüm seçeneklerini ve insanlara etkisini karşılaştırın.</p>
+<div class="project"><span class="pill">Örnek proje · Öğrenci İşleri</span><span class="pill"><strong>Sentetik onaylı revizyon</strong> · KRG-014 / r03</span></div>
+<label for="need">Hangi sorunu çözmek istiyorsunuz?</label>
+<textarea id="need" maxlength="500">Öğrenciler burs başvurusu için eksik belgeleri son gün öğreniyor. Personel her hafta aynı soruları yanıtlıyor.</textarea>
+<p class="muted"><small>Metin bu açık sekmede kalır. Yenilerseniz sentetik örneğe dönersiniz.</small></p>
+<div class="paths" aria-label="Çözüm yolları">
+<button class="path" data-path="noncode" aria-pressed="false"><span>01 · En kolay deneme</span><strong>Yazılımsız çöz</strong><small>Süreç ve iletişim adımlarını sadeleştir.</small></button>
+<button class="path" data-path="evidence" aria-pressed="false"><span>02 · Belirsizliği azalt</span><strong>Kanıtı tamamla</strong><small>Sorunun nerede ve ne sıklıkla oluştuğunu ölç.</small></button>
+<button class="path" data-path="build" aria-pressed="false"><span>03 · Gerekirse geliştir</span><strong>Geliştir</strong><small>En küçük yazılım çözümünü tasarla.</small></button>
+</div>
+<p class="result" id="result" role="status">Karşılaştırmaya başlamak için bir yol seçin.</p>
+<div class="decision"><div><strong>İnsan incelemesi</strong><br><small>Görüntülemek veya yol seçmek karar kaydetmez.</small></div><button class="action primary" id="review" type="button" disabled>İnceleme örneğini aç</button></div>
+<p class="gate" id="gate" role="status" hidden>Bu yalnızca inceleme önizlemesidir. Yetkili insanın aynı revizyon, kapsam ve kanıtı değerlendirmesi gerekir. Buradan onay, kayıt veya dağıtım yapılamaz.</p>
+</main>
+<aside class="surface rail" id="rail" aria-label="Kanıt, gerekçe ve yetki"><div class="rail-head"><div><div class="eyebrow">Karar bağlamı</div><h2>Kanıt ve yetki</h2></div><button class="action" id="close" type="button" aria-label="Kanıt ve yetki panelini kapat">×</button></div>
+<details open><summary>Kanıt</summary><p class="muted">Sentetik örnekte 24 başvurunun 8’inde belge eksik. Bu tek örnek, kuruma genellenemez.</p></details>
+<details><summary>Gerekçe</summary><p class="muted" id="reason">Bir çözüm seçtiğinizde gerekçe burada görünecek.</p></details>
+<details><summary>Yetki</summary><p class="muted">İnceleme rolü: İnsan süreç sahibi. Bu tasarım gerçek kullanıcı, yetki, politika veya karar kaydı okumaz.</p></details>
+<details><summary>Kesin revizyon</summary><p class="muted">KRG-014 / r03 yalnızca örnektir; gerçek bir Kurul kararı değildir.</p></details>
+</aside></div><footer>Ağ çağrısı, depolama, gerçek kayıt, onay veya üretim erişimi yoktur. Kısayol: Alt+Shift+A.</footer></div>
+<script>
+'use strict';
+const by=id=>document.getElementById(id);
+const options={
+ noncode:['Mevcut başvuru yazısına bir sayfalık belge listesi ekleyin; beş gönüllüyle ilk okumada anlaşılabilirliği sınayın.','En hızlı geri dönüş: yazılım beklemeden duyuru ve iş yükü ölçülebilir.'],
+ evidence:['Bir haftalık sentetik takipte eksik belge türünü ve başvuru adımını sınıflandırın; tekrar ölçüm planını yazın.','Önce yanlış varsayımı elemek, kapsam dışı geliştirme ihtimalini azaltır.'],
+ build:['Yalnızca belge türünü doğrulayan küçük bir prototip tasarlayın. Başvuru kaydı veya kişisel belge yüklemeyin.','Basit süreç düzeltmesi yetmezse, en dar yazılımsal kapsamı ayrı insan incelemesine alın.']
+};
+const choices=[...document.querySelectorAll('[data-path]')];
+let selected='';
+const mobile=matchMedia('(max-width:820px)');
+function panel(open,focus=false){by('rail').hidden=!open;by('layout').classList.toggle('solo',!open);by('toggle').setAttribute('aria-expanded',String(open));if(focus)(open?by('close'):by('toggle')).focus();}
+panel(!mobile.matches);
+mobile.addEventListener('change',e=>panel(!e.matches));
+by('toggle').onclick=()=>panel(by('rail').hidden,true);
+by('close').onclick=()=>panel(false,true);
+document.addEventListener('keydown',e=>{if(e.defaultPrevented||e.repeat||e.isComposing)return;if(e.altKey&&e.shiftKey&&!e.ctrlKey&&!e.metaKey&&e.code==='KeyA'){e.preventDefault();panel(by('rail').hidden,true);}else if(e.key==='Escape'&&!by('rail').hidden&&by('rail').contains(document.activeElement)){panel(false,true);}});
+function update(){by('review').disabled=!selected||!by('need').value.trim();by('gate').hidden=true;}
+choices.forEach(button=>button.addEventListener('click',()=>{selected=button.dataset.path;choices.forEach(c=>c.setAttribute('aria-pressed',String(c===button)));by('result').textContent=options[selected][0];by('reason').textContent=options[selected][1];update();}));
+by('need').oninput=update;
+by('review').onclick=()=>{if(!by('review').disabled)by('gate').hidden=!by('gate').hidden;};
+</script></html>
