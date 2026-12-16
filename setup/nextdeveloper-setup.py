@@ -24,6 +24,7 @@ PINNED_SHA = "6e3b338070f4a4db55fce353d14f55e0e608c29bc07459969a853c011fddd43d"
 MAX_ARCHIVE = 32 * 1024 * 1024
 MAX_UNPACKED = 96 * 1024 * 1024
 MODULE = re.compile(r"[a-z][a-z0-9-]{1,47}\Z")
+NEW_MODULE = re.compile(r"next[a-z0-9]{2,32}\Z")
 
 
 def identifier(value):
@@ -53,10 +54,12 @@ def load_catalog(path=CATALOG):
     return data
 
 
-def build_plan(data, selections):
+def build_plan(data, selections, new_module=None):
     targets = data["targets"]
-    if not selections or len(selections) > 12 or any(not identifier(x) or x not in targets for x in selections):
+    if (not selections and new_module is None) or len(selections)>64 or any(not identifier(x) or x not in targets for x in selections):
         raise ValueError("Select one or more modules declared in this release catalog.")
+    if new_module is not None and (not isinstance(new_module,str) or not NEW_MODULE.fullmatch(new_module) or new_module in set(targets)|set(data["defaults"])):
+        raise ValueError("Use a new Next module id containing only lower-case letters and digits.")
     order, visiting, done = [], set(), set()
 
     def visit(module):
@@ -72,7 +75,8 @@ def build_plan(data, selections):
         order.append(module)
 
     selected = [target for target in targets if target in selections]
-    for module in list(data["defaults"]) + list(data.get("workspaceRequired", ())) + selected:
+    reviewed = data["requirements"]
+    for module in list(data["defaults"]) + list(data.get("workspaceRequired", ())) + [m for m in selected if m in reviewed]:
         visit(module)
     defaults = set(data["defaults"])
     workspace_required = set(data.get("workspaceRequired", ()))
@@ -85,6 +89,8 @@ def build_plan(data, selections):
         "relatedModules": [module for module in extras if module not in selected and module not in workspace_required],
         "desktopInstallOrder": order,
         "pendingModuleInstall": extras,
+        "newModuleIntent": new_module,
+        "dependencyReviewPending": [m for m in selected if m not in reviewed] + ([new_module] if new_module else []),
         "coreLauncherAvailable": True,
         "fullModuleInstallVerified": False,
         "moduleInstallBlock": "No reviewed desktop release installs this complete selected-module set.",
@@ -169,12 +175,13 @@ def start_core():
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--module", action="append", help="Select a module from the fixed setup catalog; can be repeated.")
+    parser.add_argument("--new-module", help="Plan a new module id. Does not create files or a repository.")
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--start-core", action="store_true", help="Explicitly start the verified NextSetup core launcher.")
     modes.add_argument("--install-selected", action="store_true", help="Fail closed until the entire module set has a verified release.")
     args = parser.parse_args(argv)
     try:
-        plan = build_plan(load_catalog(), args.module or ["nextdeveloper"])
+        plan = build_plan(load_catalog(), args.module or ([] if args.new_module is not None else ["nextdeveloper"]), args.new_module)
         print(json.dumps(plan, ensure_ascii=False, indent=2), flush=True)
         if args.install_selected:
             raise ValueError(plan["moduleInstallBlock"])

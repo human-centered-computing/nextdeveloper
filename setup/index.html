@@ -1,11 +1,11 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" dir="ltr">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
-<title>NextDeveloper · Desktop Setup</title>
+<title data-i18n="pageTitle">NextDeveloper · Desktop Setup</title>
 <link rel="stylesheet" href="setup.css">
 <script defer src="setup.js"></script>
 </head>
@@ -13,25 +13,51 @@
 <main>
 <header class="hero">
 <div class="top">
-<p class="brand">NEXTDEVELOPER <span>DESKTOP</span></p>
-<label class="language"><span data-i18n="language">Language</span><select id="lang" aria-label="Language"><option value="en">English</option><option value="tr">Türkçe</option></select></label>
+<p class="brand">NEXTDEVELOPER <span data-i18n="desktop">Desktop</span></p>
+<label class="language"><span data-i18n="language">Language</span><select id="lang" aria-label="Language" data-i18n-aria="language">
+<option value="en" lang="en">English</option>
+<option value="tr" lang="tr">Türkçe</option>
+<option value="de" lang="de">Deutsch</option>
+<option value="ar" lang="ar" dir="rtl">العربية</option>
+<option value="ku" lang="ku">Kurmancî</option>
+<option value="es" lang="es">Español</option>
+<option value="ja" lang="ja">日本語</option>
+<option value="zh-CN" lang="zh-CN">简体中文</option>
+<option value="fr" lang="fr">Français</option>
+<option value="ru" lang="ru">Русский</option>
+</select></label>
 </div>
 <h1 data-i18n="title">Set up your development workspace</h1>
 <p data-i18n="intro">Choose one or more modules. Review the default environment and their extra dependencies before running the approved installer on your computer.</p>
 <p class="notice" data-i18n="boundary">This GitHub Pages guide cannot run Docker, sign you in, install packages or read your computer. Run the approved command yourself in Terminal. Never paste passwords or private wizard links here.</p>
 </header>
 <noscript><p>This wizard needs JavaScript for its module preview and command copy. Use the <a href="https://human-centered-computing.github.io/NextSetup/">official NextSetup installer</a> to continue.</p></noscript>
-<ol class="steps" aria-label="Setup steps">
+<ol class="steps" aria-label="Setup steps" data-i18n-aria="stepsLabel">
 <li><section class="card" aria-labelledby="choose-title">
 <h2 id="choose-title" data-i18n="chooseTitle">1. Choose the modules to develop</h2>
 <p data-i18n="chooseHelp">The default modules are installed by the approved NextSetup profile. They cannot be deselected.</p>
-<fieldset id="modules"><legend class="form-label" data-i18n="target">Target modules</legend><p id="catalog-status" role="status">Loading…</p></fieldset>
+<fieldset id="modules" disabled>
+<legend class="form-label" data-i18n="target">Target modules</legend>
+<label class="form-label" for="module-search" data-i18n="findModules">Find a module</label>
+<input id="module-search" type="search" aria-describedby="module-search-status">
+<p id="module-search-status" role="status"></p>
+<p id="catalog-status" role="status" data-i18n="catalogLoading">Loading…</p>
+<div id="module-options" class="module-options"></div>
+<label class="confirmation"><input type="checkbox" id="new-on"><span data-i18n="newModule">New module</span></label>
+<div id="new-fields" hidden>
+<label class="form-label" for="new-module" data-i18n="newModuleName">New module code</label>
+<input id="new-module" type="text" maxlength="36" placeholder="nextsample" autocomplete="off" spellcheck="false" autocapitalize="off" aria-describedby="new-module-help new-module-status">
+<p id="new-module-help" data-i18n="newModuleHelp">Plan only; this does not create a repository or install a module.</p>
+<p id="new-module-status" role="status"></p>
+</div>
+</fieldset>
 <div class="split">
 <div><h3 data-i18n="base">Default environment · fixed</h3><ul id="defaults"><li>NextLife</li><li>NextDesign</li><li>NextID</li><li>PostgreSQL</li></ul></div>
 <div><h3 data-i18n="required">Development workspace · required</h3><ul id="required"><li>NextDeveloper</li></ul></div>
 <div><h3 data-i18n="extra">Additional dependencies · transitive</h3><ul id="dependencies"></ul></div>
 </div>
 <p id="recipe" class="status" role="status"></p>
+<p id="dependency-status" class="status" role="status"></p>
 </section></li>
 <li><section class="card" aria-labelledby="prepare-title">
 <h2 id="prepare-title" data-i18n="prepareTitle">2. Check your desktop</h2>
@@ -45,7 +71,7 @@
 <li><a href="https://docs.docker.com/engine/install/">Docker Engine · Linux</a></li>
 </ul></div>
 </div>
-<pre id="preflight" tabindex="0"><code>docker info
+<pre dir="ltr" id="preflight" tabindex="0"><code>docker info
 docker compose version
 python3 --version</code></pre>
 </section></li>
@@ -54,20 +80,20 @@ python3 --version</code></pre>
 <p data-i18n="installHelp">Read the plan first. Use the guided installer on this desktop, choose an authorized profile, and approve installation in its private local wizard. An existing profile should not be reinstalled to fix a missing module.</p>
 <h3 data-i18n="desktopFiles">Desktop planner files</h3>
 <p data-i18n="downloadsHelp">Download both files into the same folder, open Terminal in that folder, and copy the selected-module plan command. The plan does not start Docker.</p>
-<p><a href="./nextdeveloper-setup.py" download>nextdeveloper-setup.py</a> · <a href="./catalog.json" download>catalog.json</a></p>
-<pre id="plan-command" tabindex="0" hidden></pre>
+<p><a href="./nextdeveloper-setup.py" download dir="ltr">nextdeveloper-setup.py</a> · <a href="./catalog.json" download dir="ltr">catalog.json</a></p>
+<pre dir="ltr" id="plan-command" tabindex="0" hidden></pre>
 <button id="copy-plan" type="button" data-i18n="copyPlan" disabled>Copy plan command</button>
 <p id="plan-copy-status" role="status"></p>
 <p><a href="https://human-centered-computing.github.io/NextSetup/" data-i18n="official">Open the official NextSetup installer</a> · <a href="https://github.com/human-centered-computing/NextSetup/releases/tag/hc-nextsetup-v0.2.6" data-i18n="release">Pinned desktop release</a></p>
 <label class="confirmation"><input type="checkbox" id="approved"><span data-i18n="confirm">I will review the selected local profile and run this command myself.</span></label>
 <h3 id="command-title" data-i18n="coreCommand">Desktop planner · start approved core/profile</h3>
 <p id="install-status" class="status" role="status"></p>
-<pre id="command" tabindex="0" hidden></pre>
+<pre dir="ltr" id="command" tabindex="0" hidden></pre>
 <button id="copy" type="button" data-i18n="copy" disabled>Copy command</button>
 <p id="copy-status" class="status" aria-live="polite"></p>
 <details id="official-alternative" hidden>
 <summary data-i18n="alternate">Alternative: official pinned Mac command</summary>
-<pre id="official-command" tabindex="0"></pre>
+<pre dir="ltr" id="official-command" tabindex="0"></pre>
 </details>
 <p data-i18n="localWizard">Open the full “Private local wizard” URL printed in Terminal on the same computer. Keep Terminal open. Do not share that URL.</p>
 </section></li>
