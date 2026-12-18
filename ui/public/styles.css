@@ -717,6 +717,35 @@ code {
   outline-offset: 2px;
 }
 
+.outcome-guide {
+  border-inline-start: 3px solid var(--nl-primary);
+  padding-inline-start: .75rem;
+  color: var(--nl-text);
+  font-size: .85rem;
+  overflow-wrap: anywhere;
+}
+
+.outcome-guide p {
+  margin-block: 0 .5rem;
+}
+
+.outcome-guide summary {
+  cursor: pointer;
+  inline-size: fit-content;
+  max-inline-size: 100%;
+  min-block-size: 1.5rem;
+  font-weight: 650;
+}
+
+.outcome-guide summary:focus-visible {
+  outline: 2px solid var(--nl-primary);
+  outline-offset: 2px;
+}
+
+.outcome-guide details[open] summary {
+  margin-block-end: .5rem;
+}
+
 /* Buttons */
 .btn {
   display: inline-flex;
