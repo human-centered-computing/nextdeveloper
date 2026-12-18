@@ -155,7 +155,18 @@
                     <textarea name="naturalLanguageNeed" id="propose-need" dir="auto" rows="3" required data-i18n-placeholder="placeholderNeed" placeholder="Describe what people need; the factory plans, executes, tests, and proposes a reviewed revision..."></textarea>
                   </label>
                   <label><span data-i18n="workspaceClarification">Your clarification (separate from source)</span><textarea name="clarification" id="propose-clarification" rows="3"></textarea></label>
-                  <label><span data-i18n="workspaceAcceptance">Acceptance criteria</span><textarea name="acceptanceCriteria" rows="3" required></textarea></label>
+                  <label>
+                    <span data-i18n="workspaceAcceptance">Acceptance criteria</span>
+                    <textarea name="acceptanceCriteria" rows="3" aria-describedby="acceptance-outcome-hint" required></textarea>
+                  </label>
+                  <div class="outcome-guide">
+                    <p id="acceptance-outcome-hint" data-i18n="acceptanceOutcomeHint">Describe what an affected person can do, when, and how a reviewer could observe it.</p>
+                    <details>
+                      <summary data-i18n="acceptanceOutcomeSummary">See an example of an observable outcome</summary>
+                      <p data-i18n="acceptanceOutcomeExample">Example: A student can confirm their registration status using only a keyboard. Record the task result and any barrier; a passing build is not the same as this outcome.</p>
+                      <p data-i18n="acceptanceOutcomeBoundary">This guidance does not change the authorized scope or replace independent human review.</p>
+                    </details>
+                  </div>
                   <label><span data-i18n="workspaceScope">Authorized scope</span><textarea name="approvedScope" rows="2" required></textarea></label>
                   <label>
                     <span data-i18n="fieldPurpose">Purpose</span>
