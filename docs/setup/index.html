@@ -56,6 +56,10 @@
 <div><h3 data-i18n="required">Development workspace · required</h3><ul id="required"><li>NextDeveloper</li></ul></div>
 <div><h3 data-i18n="extra">Additional dependencies · transitive</h3><ul id="dependencies"></ul></div>
 </div>
+<h3 id="source-title" data-i18n="guideSources">Repositories for selected modules</h3>
+<ul id="module-sources" aria-labelledby="source-title"></ul>
+<p><a href="https://github.com/human-centered-computing?tab=repositories" data-i18n="guideDirectory">Browse GitHub repositories</a></p>
+<p data-i18n="guideClone">On GitHub, use Code to copy the clone command for a repository you can access. Run it locally and follow that repository’s README.</p>
 <p id="recipe" class="status" role="status"></p>
 <p id="dependency-status" class="status" role="status"></p>
 </section></li>
@@ -105,6 +109,12 @@ python3 --version</code></pre>
 <li data-i18n="workflow">Select an authorized project, or create a project if your role allows it. Start Analysis in NextDeveloper. Review the exact locally tested revision before any GitHub publication.</li>
 </ol>
 <p><a class="button" href="http://nextlife.localhost/nextdeveloper" data-i18n="open">Open NextDeveloper on this desktop</a> <a href="http://nextlife.localhost/nextdeveloper/alt-calisma" data-i18n="workspace">Open the local Workspace</a></p>
+<aside aria-labelledby="local-dev-title">
+<h3 id="local-dev-title" data-i18n="localDevTitle">Local developer pilot</h3>
+<p data-i18n="localDevHelp">For a disposable developer workspace, follow the NextSetup developer guide. Its local superadmin uses a unique password generated per installation. It is not an institution account. Keep its credentials off GitHub.</p>
+<p><a href="https://github.com/human-centered-computing/NextSetup" data-i18n="localDevLink">Open NextSetup on GitHub</a></p>
+<p data-i18n="localDevLimits">The pilot starts the baseline only. A repository link is not proof that its features are installed or enabled. Start and verify additional module services using their own instructions.</p>
+</aside>
 <p data-i18n="empty">If no project appears or a module is unavailable, check its authorized profile. This page creates no real project, account or role and never enables publication.</p>
 </section></li>
 </ol>

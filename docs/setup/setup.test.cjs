@@ -122,13 +122,19 @@ test("switching language updates RTL and labels without changing selected module
   app.wire(doc);
   const modules=els.get("module-options");
   assert.equal(modules.children.length,catalog.targets.length);
+  assert.deepEqual(els.get("module-sources").children.map(item=>item.children[0].href), [
+    "https://github.com/human-centered-computing/nextdeveloper"
+  ]);
   const find=id=>modules.children.find(item=>item.children[0].value===id).children[0];
   const unreviewed=find("nextcode");unreviewed.checked=true;unreviewed.trigger("change");
+  assert.equal(els.get("module-sources").children.some(item=>item.children[0].textContent==="NextCode"),
+    Boolean(app.moduleSource("nextcode")));
   const onboarding=els.get("new-on");onboarding.checked=true;onboarding.trigger("change");
   const intent=els.get("new-module");intent.value="NextExample";intent.trigger("input");
   const approve=els.get("approved");approve.checked=true;approve.trigger("change");
   const command=els.get("command").textContent;
   assert.match(command,/--module nextcode --new-module nextexample --start-core/);
+  assert.ok(!els.get("module-sources").children.some(item=>item.children[0].href.endsWith("/nextexample")));
   const lang=els.get("lang");lang.value="ar";lang.trigger("change");
   assert.equal(doc.documentElement.dir,"rtl");
   assert.equal(doc.documentElement.lang,"ar");
@@ -145,4 +151,14 @@ test("switching language updates RTL and labels without changing selected module
   intent.value="nextdeveloper";intent.trigger("input");
   assert.equal(els.get("command").hidden,true);
   assert.equal(els.get("copy-plan").disabled,true);
+});
+
+test("public clone links only accept a canonical module repository on the fixed GitHub organization",()=>{
+  assert.equal(app.moduleSource("nextsetup"),"https://github.com/human-centered-computing/NextSetup");
+  assert.equal(app.moduleSource("postgresql"),null);
+  assert.equal(app.moduleSource("nextexample"),null);
+  for(const name of ["other/nextid","https://example.invalid/nextid","nextid?x=1","nextid#demo","wrong"]) {
+    const unsafe={targets:["nextid"],publicSourceRepositories:{nextid:name}};
+    assert.equal(app.moduleSource("nextid",unsafe),null);
+  }
 });
