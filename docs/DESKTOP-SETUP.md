@@ -31,6 +31,20 @@ or local machine metadata, and runs no Docker commands.
    if permitted), and start Analysis. A local page HTTP 200 is only a routing
    check, not authentication or integration acceptance.
 
+## Local developer pilot
+
+The selected-module source list links verified public GitHub repositories. For
+other modules, use the GitHub repository directory and clone only a repository
+you are authorized to access. Follow that module’s README to build and run it.
+
+For an isolated development workspace, refer to the developer guide in
+[NextSetup](https://github.com/human-centered-computing/NextSetup). The local
+`superadmin` is a synthetic test identity with a unique password generated per
+installation. It provides local test privileges only, not institution or
+production access. Keep credentials on the local machine and out of GitHub.
+The pilot starts the baseline, not every module in the catalog. Additional
+services must be started and verified separately.
+
 Project flow: Analysis → Design → NextCode → local RUN/TEST → independent
 review of the exact revision → explicitly authorized GitHub publication.
 Production settings and release remain separate. Protect the active Docker

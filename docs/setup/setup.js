@@ -599,6 +599,98 @@
     "intent": "Намерение для плана"
   }
 })) Object.assign(locale[id],extras);
+  for (const [id,extras] of Object.entries({
+  "en": {
+    "guideSources": "Repositories for selected modules",
+    "guideDirectory": "Browse GitHub repositories",
+    "guideClone": "On GitHub, use Code to copy the clone command for a repository you can access. Run it locally and follow that repository’s README.",
+    "localDevTitle": "Local developer pilot",
+    "localDevHelp": "For a disposable developer workspace, follow the NextSetup developer guide. Its local superadmin uses a unique password generated per installation. It is not an institution account. Keep its credentials off GitHub.",
+    "localDevLink": "Open NextSetup on GitHub",
+    "localDevLimits": "The pilot starts the baseline only. A repository link is not proof that its features are installed or enabled. Start and verify additional module services using their own instructions."
+  },
+  "tr": {
+    "guideSources": "Seçilen modüllerin depoları",
+    "guideDirectory": "GitHub depolarına göz at",
+    "guideClone": "GitHub’da erişebildiğiniz deponun Code menüsünden klonlama komutunu kopyalayın. Komutu bilgisayarınızda çalıştırın ve deponun README dosyasını izleyin.",
+    "localDevTitle": "Yerel geliştirici pilotu",
+    "localDevHelp": "Geçici bir geliştirme ortamı için NextSetup geliştirici kılavuzunu izleyin. Yerel superadmin hesabı her kurulumda üretilen benzersiz bir parola kullanır. Bu bir kurum hesabı değildir. Kimlik bilgilerini GitHub’a koymayın.",
+    "localDevLink": "NextSetup’ı GitHub’da aç",
+    "localDevLimits": "Pilot yalnızca temel ortamı başlatır. Bir depo bağlantısı, özelliklerin kurulu veya etkin olduğunu göstermez. Ek modül servislerini kendi yönergeleriyle başlatıp doğrulayın."
+  },
+  "de": {
+    "guideSources": "Repositorys der ausgewählten Module",
+    "guideDirectory": "GitHub-Repositorys durchsuchen",
+    "guideClone": "Kopieren Sie unter Code den Klonbefehl eines zugänglichen Repositorys. Führen Sie ihn lokal aus und folgen Sie dessen README.",
+    "localDevTitle": "Lokaler Entwicklerpilot",
+    "localDevHelp": "Folgen Sie der NextSetup-Entwickleranleitung. Der lokale superadmin ist kein Institutionskonto und erhält pro Installation ein neues Passwort. Zugangsdaten gehören nicht auf GitHub.",
+    "localDevLink": "NextSetup auf GitHub öffnen",
+    "localDevLimits": "Der Pilot startet nur die Basis. Ein Repository-Link bestätigt keine Installation. Zusätzliche Dienste gemäß eigener Anleitung starten und prüfen."
+  },
+  "ar": {
+    "guideSources": "مستودعات الوحدات المحددة",
+    "guideDirectory": "تصفح مستودعات GitHub",
+    "guideClone": "انسخ أمر الاستنساخ من قائمة Code لمستودع يمكنك الوصول إليه. نفّذه محليًا واتبع تعليمات README.",
+    "localDevTitle": "تجربة تطوير محلية",
+    "localDevHelp": "اتبِع دليل NextSetup للمطورين. يُنشأ لكل تثبيت رمز مرور فريد لحساب superadmin المحلي، وهو ليس حسابًا مؤسسيًا. لا تضع بيانات الدخول على GitHub.",
+    "localDevLink": "افتح NextSetup على GitHub",
+    "localDevLimits": "تشغّل التجربة المكونات الأساسية فقط. رابط المستودع لا يثبت تثبيت الميزات. شغّل الخدمات الإضافية وتحقق منها وفق تعليماتها."
+  },
+  "ku": {
+    "guideSources": "Depoyên modulên hilbijartî",
+    "guideDirectory": "Li depoyên GitHub binêre",
+    "guideClone": "Ji menuya Code ya depoyeke ku tu dikarî bibînî fermana klonkirinê kopî bike, li ser komputera xwe bimeşîne û README bişopîne.",
+    "localDevTitle": "Ceribandina herêmî ya pêşdebirinê",
+    "localDevHelp": "Rêbera NextSetup bişopîne. Ji bo her sazkirinê şîfreyeke nû ji bo superadmin ya herêmî tê çêkirin. Ev hesabê saziyê nîne. Agahiyên têketinê nexîne GitHub.",
+    "localDevLink": "NextSetup li GitHub veke",
+    "localDevLimits": "Ceribandin tenê bingeha pergalê dide destpêkirin. Girêdana depoyê ne delîla sazkirinê ye. Xizmetên din li gorî rêberên wan biceribîne."
+  },
+  "es": {
+    "guideSources": "Repositorios de los módulos seleccionados",
+    "guideDirectory": "Explorar repositorios en GitHub",
+    "guideClone": "En Code, copia el comando para clonar un repositorio al que tengas acceso. Ejecútalo localmente y sigue su README.",
+    "localDevTitle": "Piloto local de desarrollo",
+    "localDevHelp": "Sigue la guía de NextSetup. El superadmin local recibe una contraseña única por instalación; no es una cuenta institucional. No subas credenciales a GitHub.",
+    "localDevLink": "Abrir NextSetup en GitHub",
+    "localDevLimits": "El piloto arranca solo el entorno base. Un enlace no acredita una instalación. Inicia y verifica los servicios adicionales según sus instrucciones."
+  },
+  "ja": {
+    "guideSources": "選択したモジュールのリポジトリ",
+    "guideDirectory": "GitHub リポジトリを参照",
+    "guideClone": "アクセスできるリポジトリの Code メニューからクローン用コマンドをコピーします。ローカルで実行し、README に従ってください。",
+    "localDevTitle": "ローカル開発パイロット",
+    "localDevHelp": "NextSetup の開発ガイドに従ってください。ローカル superadmin は組織アカウントではなく、インストールごとに固有のパスワードを使います。認証情報を GitHub に載せないでください。",
+    "localDevLink": "GitHub で NextSetup を開く",
+    "localDevLimits": "パイロットで起動するのは基本環境のみです。リンクはインストールの証明ではありません。追加サービスは個別の手順で起動し、確認してください。"
+  },
+  "zh-CN": {
+    "guideSources": "所选模块的仓库",
+    "guideDirectory": "浏览 GitHub 仓库",
+    "guideClone": "从有权访问的 GitHub 仓库的 Code 菜单复制克隆命令，在本地运行，并遵循仓库中的 README。",
+    "localDevTitle": "本地开发试点",
+    "localDevHelp": "请遵循 NextSetup 开发指南。每次安装都会为本地 superadmin 生成唯一密码。它不是机构账户。请勿将凭据上传到 GitHub。",
+    "localDevLink": "在 GitHub 打开 NextSetup",
+    "localDevLimits": "试点只启动基础环境。仓库链接不代表功能已安装或启用。请按各模块说明启动并验证其他服务。"
+  },
+  "fr": {
+    "guideSources": "Dépôts des modules sélectionnés",
+    "guideDirectory": "Parcourir les dépôts GitHub",
+    "guideClone": "Dans Code, copiez la commande de clonage d’un dépôt auquel vous avez accès. Exécutez-la localement et suivez son README.",
+    "localDevTitle": "Pilote de développement local",
+    "localDevHelp": "Suivez le guide NextSetup. Le superadmin local reçoit un mot de passe unique à chaque installation. Ce n’est pas un compte institutionnel. Ne publiez aucun identifiant sur GitHub.",
+    "localDevLink": "Ouvrir NextSetup sur GitHub",
+    "localDevLimits": "Le pilote ne démarre que le socle. Un lien ne prouve aucune installation. Démarrez et vérifiez les services supplémentaires selon leur documentation."
+  },
+  "ru": {
+    "guideSources": "Репозитории выбранных модулей",
+    "guideDirectory": "Посмотреть репозитории GitHub",
+    "guideClone": "В меню Code скопируйте команду клонирования доступного репозитория. Выполните её локально и следуйте README.",
+    "localDevTitle": "Локальный пилот для разработчиков",
+    "localDevHelp": "Следуйте руководству NextSetup. Локальный superadmin получает уникальный пароль при каждой установке и не является учётной записью учреждения. Не публикуйте данные доступа на GitHub.",
+    "localDevLink": "Открыть NextSetup на GitHub",
+    "localDevLimits": "Пилот запускает только базовую среду. Ссылка не подтверждает установку. Дополнительные службы запускайте и проверяйте по их документации."
+  }
+})) Object.assign(locale[id],extras);
   const supported=Object.freeze(["en","tr","de","ar","ku","es","ja","zh-CN","fr","ru"]);
   function resolveLocale(requested) {
     const lang=supported.includes(requested)?requested:"en";
@@ -691,6 +783,14 @@
       '  tar -xzf "'+archive+'"', "  cd NextSetup", "  exec python3 bootstrap/guided.py", ")"
     ].join("\n");
   }
+  function moduleSource(id, profile=catalog) {
+    if (!profile.targets.includes(id)) return null;
+    const sources=profile.publicSourceRepositories || {};
+    if (!Object.hasOwn(sources,id)) return null;
+    const name=sources[id];
+    if (typeof name!=="string" || !/^next[a-z0-9]+$/i.test(name) || name.toLowerCase()!==id) return null;
+    return "https://github.com/human-centered-computing/"+name;
+  }
   function wire(doc) {
     const $=id=>doc.getElementById(id);
     const lang=$("lang"), modules=$("modules"), platform=$("platform"), ok=$("approved");
@@ -719,6 +819,13 @@
       choices.forEach(({control,item})=>{item.hidden=!!query && !label(control.value).toLowerCase().includes(query) && !control.value.includes(query);});
       $("module-search-status").textContent=choices.some(({item})=>!item.hidden)?"":t("noMatch");
       const selected=choices.filter(({control})=>control.checked).map(({control})=>control.value);
+      $("module-sources").replaceChildren(...selected.flatMap(id=>{
+        const url=moduleSource(id);
+        if (!url) return [];
+        const li=doc.createElement("li"), link=doc.createElement("a");
+        link.href=url; link.textContent=label(id); li.append(link);
+        return [li];
+      }));
       $("new-fields").hidden=!newOn.checked;
       newCode.disabled=!newOn.checked;
       let intent="", invalidIntent=false;
@@ -771,5 +878,5 @@
     copyHandler(copyPlan,planCommand,$("plan-copy-status"));
     change();
   }
-  return Object.freeze({dependencyPlan,plannerCommand,macGuidedCommand,wire,wireCatalogFailure,resolveLocale,applyLocale,normalizeNewModule,supported,locale});
+  return Object.freeze({dependencyPlan,plannerCommand,macGuidedCommand,wire,wireCatalogFailure,resolveLocale,applyLocale,normalizeNewModule,moduleSource,supported,locale});
 });
